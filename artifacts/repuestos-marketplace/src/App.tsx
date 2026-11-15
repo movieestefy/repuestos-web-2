@@ -22,11 +22,13 @@ import { ProtectedRoute } from '@/components/shared/protected-route';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
+// Static import for Landing Page to achieve immediate paint and optimal LCP
+import HomePage from '@/pages/home-page';
+
 /* -------------------------------------------------------------------------- */
-/*  Lazy-loaded page components (code-split per route)                        */
+/*  Lazy-loaded secondary page components (code-split per route)              */
 /* -------------------------------------------------------------------------- */
 
-const HomePage = lazy(() => import('@/pages/home-page'));
 const ProductPage = lazy(() => import('@/pages/product-page'));
 const CartPage = lazy(() => import('@/pages/cart-page'));
 const CheckoutPage = lazy(() => import('@/pages/checkout-page'));
@@ -83,78 +85,80 @@ function SuspenseFrame({ children }: { children: React.ReactNode }) {
 
 function RoutedApp() {
   return (
-    <Switch>
-      {/* Auth pages render without AppFrame */}
-      <Route path="/sign-in/*?">
-        <Suspense fallback={<PageLoader />}><SignInPage /></Suspense>
-      </Route>
-      <Route path="/sign-up/*?">
-        <Suspense fallback={<PageLoader />}><SignUpPage /></Suspense>
-      </Route>
+    <Suspense fallback={<PageLoader />}>
+      <Switch>
+        {/* Auth pages render without AppFrame */}
+        <Route path="/sign-in/*?">
+          <SignInPage />
+        </Route>
+        <Route path="/sign-up/*?">
+          <SignUpPage />
+        </Route>
 
-      {/* Customer-facing pages */}
-      <Route path="/">
-        <SuspenseFrame><HomePage /></SuspenseFrame>
-      </Route>
-      <Route path="/product/:id">
-        <SuspenseFrame><ProductPage /></SuspenseFrame>
-      </Route>
-      <Route path="/cart">
-        <SuspenseFrame><CartPage /></SuspenseFrame>
-      </Route>
-      <Route path="/checkout">
-        <SuspenseFrame><CheckoutPage /></SuspenseFrame>
-      </Route>
-      <Route path="/orders">
-        <SuspenseFrame>
-          <ProtectedRoute>
-            <OrdersPage />
-          </ProtectedRoute>
-        </SuspenseFrame>
-      </Route>
-      <Route path="/orders/:id">
-        <SuspenseFrame>
-          <ProtectedRoute>
-            <OrderDetailPage />
-          </ProtectedRoute>
-        </SuspenseFrame>
-      </Route>
+        {/* Customer-facing pages */}
+        <Route path="/">
+          <AppFrame><HomePage /></AppFrame>
+        </Route>
+        <Route path="/product/:id">
+          <SuspenseFrame><ProductPage /></SuspenseFrame>
+        </Route>
+        <Route path="/cart">
+          <SuspenseFrame><CartPage /></SuspenseFrame>
+        </Route>
+        <Route path="/checkout">
+          <SuspenseFrame><CheckoutPage /></SuspenseFrame>
+        </Route>
+        <Route path="/orders">
+          <SuspenseFrame>
+            <ProtectedRoute>
+              <OrdersPage />
+            </ProtectedRoute>
+          </SuspenseFrame>
+        </Route>
+        <Route path="/orders/:id">
+          <SuspenseFrame>
+            <ProtectedRoute>
+              <OrderDetailPage />
+            </ProtectedRoute>
+          </SuspenseFrame>
+        </Route>
 
-      {/* Admin/operational pages */}
-      <Route path="/dashboard">
-        <SuspenseFrame>
-          <ProtectedRoute allowedRoles={['admin', 'merchant']}>
-            <DashboardPage />
-          </ProtectedRoute>
-        </SuspenseFrame>
-      </Route>
-      <Route path="/inventory">
-        <SuspenseFrame>
-          <ProtectedRoute allowedRoles={['admin', 'merchant']}>
-            <InventoryPage />
-          </ProtectedRoute>
-        </SuspenseFrame>
-      </Route>
-      <Route path="/payments">
-        <SuspenseFrame>
-          <ProtectedRoute allowedRoles={['admin', 'merchant']}>
-            <PaymentsPage />
-          </ProtectedRoute>
-        </SuspenseFrame>
-      </Route>
-      <Route path="/settings">
-        <SuspenseFrame>
-          <ProtectedRoute>
-            <SettingsPage />
-          </ProtectedRoute>
-        </SuspenseFrame>
-      </Route>
+        {/* Admin/operational pages */}
+        <Route path="/dashboard">
+          <SuspenseFrame>
+            <ProtectedRoute allowedRoles={['admin', 'merchant']}>
+              <DashboardPage />
+            </ProtectedRoute>
+          </SuspenseFrame>
+        </Route>
+        <Route path="/inventory">
+          <SuspenseFrame>
+            <ProtectedRoute allowedRoles={['admin', 'merchant']}>
+              <InventoryPage />
+            </ProtectedRoute>
+          </SuspenseFrame>
+        </Route>
+        <Route path="/payments">
+          <SuspenseFrame>
+            <ProtectedRoute allowedRoles={['admin', 'merchant']}>
+              <PaymentsPage />
+            </ProtectedRoute>
+          </SuspenseFrame>
+        </Route>
+        <Route path="/settings">
+          <SuspenseFrame>
+            <ProtectedRoute>
+              <SettingsPage />
+            </ProtectedRoute>
+          </SuspenseFrame>
+        </Route>
 
-      {/* Fallback */}
-      <Route>
-        <SuspenseFrame><NotFound /></SuspenseFrame>
-      </Route>
-    </Switch>
+        {/* Fallback */}
+        <Route>
+          <SuspenseFrame><NotFound /></SuspenseFrame>
+        </Route>
+      </Switch>
+    </Suspense>
   );
 }
 

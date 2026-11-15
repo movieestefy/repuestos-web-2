@@ -28,21 +28,36 @@ import { useDebounce } from '@/hooks/use-debounce';
 
 /**
  * Skeleton placeholder displayed while the product catalog is loading.
+ * Renders 12 skeleton cards matching the default pageSize=12 with fixed min-height
+ * to reserve the exact layout geometry and eliminate Cumulative Layout Shift (CLS).
  */
 export function CatalogSkeleton() {
   return (
     <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-      {[1, 2, 3, 4].map((item) => (
+      {Array.from({ length: 12 }).map((_, index) => (
         <div
-          key={item}
-          className="overflow-hidden rounded-2xl border border-card-border bg-card"
-          data-testid={`skeleton-product-${item}`}
+          key={index}
+          className="flex min-h-[340px] flex-col overflow-hidden rounded-2xl border border-card-border bg-card shadow-xs"
+          data-testid={`skeleton-product-${index + 1}`}
         >
-          <div className="h-44 animate-pulse bg-muted" />
-          <div className="space-y-3 p-4">
-            <div className="h-3 w-20 animate-pulse rounded bg-muted" />
-            <div className="h-5 w-4/5 animate-pulse rounded bg-muted" />
-            <div className="h-9 w-full animate-pulse rounded bg-muted" />
+          <div className="h-44 w-full animate-pulse bg-muted shrink-0" />
+          <div className="flex flex-1 flex-col justify-between p-4">
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="h-3 w-16 animate-pulse rounded bg-muted" />
+                <div className="h-4 w-4 animate-pulse rounded-full bg-muted" />
+              </div>
+              <div className="h-5 w-4/5 animate-pulse rounded bg-muted" />
+              <div className="h-3.5 w-1/2 animate-pulse rounded bg-muted" />
+              <div className="h-4 w-24 animate-pulse rounded-full bg-muted" />
+            </div>
+            <div className="mt-4 flex items-center justify-between pt-2">
+              <div className="space-y-1">
+                <div className="h-5 w-16 animate-pulse rounded bg-muted" />
+                <div className="h-2.5 w-12 animate-pulse rounded bg-muted" />
+              </div>
+              <div className="h-8 w-20 animate-pulse rounded-md bg-muted" />
+            </div>
           </div>
         </div>
       ))}

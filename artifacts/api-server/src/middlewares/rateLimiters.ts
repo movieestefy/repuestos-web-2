@@ -2,10 +2,20 @@
  * @file rateLimiters.ts
  * Layered rate-limiting middleware using express-rate-limit.
  * Defends against DDoS, inventory hoarding, bank reference brute forcing, and admin abuse.
+ *
+ * Configurable via DISABLE_RATE_LIMIT=true (especially useful for automated test suites or development).
  */
 
 import rateLimit from "express-rate-limit";
 import type { Request, Response } from "express";
+
+/**
+ * Checks if rate limiting is explicitly disabled via environment configuration.
+ * Always active in production unless explicitly opted out with DISABLE_RATE_LIMIT=true.
+ */
+export const isRateLimitDisabled = (): boolean => {
+  return process.env.DISABLE_RATE_LIMIT === "true";
+};
 
 /**
  * 1. Global Read Limiter:
@@ -21,6 +31,7 @@ export const globalLimiter = rateLimit({
     error: "Demasiadas peticiones desde esta IP. Intenta de nuevo en 15 minutos.",
   },
   skip: (req: Request) => {
+    if (isRateLimitDisabled()) return true;
     // Skip health check or internal proxy paths
     return req.path === "/health" || req.path.startsWith("/__clerk");
   },
@@ -36,6 +47,7 @@ export const checkoutAndPaymentLimiter = rateLimit({
   max: 10,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: () => isRateLimitDisabled(),
   keyGenerator: (req: Request): string => {
     const user = (req as Request & { user?: { id?: string } }).user;
     return user?.id ? `user_${user.id}` : (req.ip || "unknown_ip");
@@ -57,6 +69,7 @@ export const adminLimiter = rateLimit({
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: () => isRateLimitDisabled(),
   message: {
     error: "Demasiadas operaciones administrativas. Intenta de nuevo en 15 minutos.",
   },

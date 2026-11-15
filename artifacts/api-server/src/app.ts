@@ -1,4 +1,4 @@
-import express, { type Express } from "express";
+import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import compression from "compression";
@@ -19,7 +19,7 @@ const app: Express = express();
 // Trust reverse proxies (Cloudflare, Load Balancers, Replit edge) to read real client IPs
 app.set("trust proxy", 1);
 
-// HTTP Security headers (X-Frame-Options, XSS, HSTS, Content-Type sniffing prevention)
+// HTTP Security headers (OWASP ZAP Plugin 10055: Explicit directives without fallback)
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
@@ -27,6 +27,10 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"],
+        objectSrc: ["'none'"],
         imgSrc: [
           "'self'",
           "data:",
@@ -38,6 +42,42 @@ app.use(
     },
   })
 );
+
+// Global Security Middleware (OWASP ZAP Plugins 10063 & 10049)
+// Injects Permissions-Policy and Anti-Cache headers for private/mutation routes
+app.use((req: Request, res: Response, next: NextFunction) => {
+  // Plugin 10063: Permissions-Policy
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), browsing-topics=(), payment=(), usb=()"
+  );
+
+  const urlPath = req.originalUrl || req.path;
+
+  // Skip Clerk proxy to prevent interfering with Clerk's upstream headers
+  if (!urlPath.startsWith("/api/__clerk")) {
+    const sensitivePrefixes = [
+      "/api/orders",
+      "/api/auth",
+      "/api/admin",
+      "/api/merchant",
+    ];
+
+    const isSensitivePath = sensitivePrefixes.some((prefix) =>
+      urlPath.startsWith(prefix)
+    );
+    const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
+
+    // Plugin 10049: Anti-Cache headers for sensitive endpoints and mutating operations
+    if (isSensitivePath || isMutation) {
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate, private");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
+    }
+  }
+
+  next();
+});
 
 // Gzip / Deflate compression for response payloads (speeds up JSON responses for high concurrency)
 app.use(compression());
@@ -122,6 +162,26 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 // Rate limiting: Global tier for all API endpoints
 app.use("/api", globalLimiter);
 
+// Register application API routes
 app.use("/api", router);
+
+// Eliminación de 404 HTML nativo de Express (OWASP ZAP Hardening):
+// Garantiza respuestas JSON con cabeceras de seguridad activas en rutas no encontradas
+app.use((_req: Request, res: Response) => {
+  res.status(404).json({
+    error: "NotFound",
+    message: "Ruta no encontrada",
+  });
+});
+
+// Centralized error handler avoiding fallback to Express native HTML finalhandler
+app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  logger.error({ err }, "Unhandled server error caught in Express pipeline");
+  const statusCode = typeof err?.status === "number" ? err.status : 500;
+  res.status(statusCode).json({
+    error: err?.name || "InternalServerError",
+    message: err?.message || "Error interno del servidor",
+  });
+});
 
 export default app;

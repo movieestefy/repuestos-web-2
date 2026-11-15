@@ -95,9 +95,19 @@ export function AppHeader() {
       <div className="border-b border-sidebar-border/60 bg-black/15 py-1.5 text-xs text-sidebar-foreground/80">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-10">
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="font-mono text-[11px] sm:text-xs">
-              Tasa del día: <strong className="text-secondary">{todayRate?.value ? `Bs. ${Number(todayRate.value).toFixed(2)}` : 'Actualizando...'}</strong> / $1 USD
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span className="font-mono text-[11px] sm:text-xs min-h-[20px] min-w-[225px] inline-flex items-center">
+              {todayRate?.value ? (
+                <>
+                  Tasa del día: <strong className="ml-1 text-secondary">Bs. {Number(todayRate.value).toFixed(2)}</strong>&nbsp;/ $1 USD
+                </>
+              ) : (
+                <span className="inline-flex items-center gap-1.5">
+                  <span>Tasa del día:</span>
+                  <span className="h-3.5 w-16 animate-pulse rounded bg-sidebar-foreground/20" />
+                  <span>/ $1 USD</span>
+                </span>
+              )}
             </span>
           </div>
           <div className="hidden items-center gap-3 font-mono text-[11px] text-sidebar-foreground/70 sm:flex">

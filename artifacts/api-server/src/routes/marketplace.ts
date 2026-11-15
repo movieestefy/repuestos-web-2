@@ -40,6 +40,14 @@ import { requireAuth, optionalUser, MASTER_EMAIL, invalidateUserCache, type Requ
 import { checkoutAndPaymentLimiter, adminLimiter } from "../middlewares/rateLimiters";
 import { uploadReceiptToDrive } from "../services/googleDrive";
 import { parseProductFile } from "../services/productImport";
+import {
+  getTodayRateCache,
+  setTodayRateCache,
+  invalidateTodayRateCache,
+  getProductsDefaultPageCache,
+  setProductsDefaultPageCache,
+  invalidateProductsCache,
+} from "../lib/cache";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -315,6 +323,12 @@ router.get("/dashboard/summary", requireAuth, async (req, res, next) => {
 
 router.get("/rates/today", async (_req, res, next) => {
   try {
+    const cachedRate = getTodayRateCache();
+    if (cachedRate) {
+      res.json(cachedRate);
+      return;
+    }
+
     const [rate] = await db
       .select()
       .from(exchangeRatesTable)
@@ -325,7 +339,9 @@ router.get("/rates/today", async (_req, res, next) => {
       res.status(404).json({ error: "No hay una tasa configurada para hoy." });
       return;
     }
-    res.json({ ...rate, value: Number(rate.value) });
+    const formattedRate = { ...rate, value: Number(rate.value) };
+    setTodayRateCache(formattedRate);
+    res.json(formattedRate);
   } catch (error) {
     next(error);
   }
@@ -358,6 +374,9 @@ const setExchangeRateHandler = async (req: any, res: any, next: any) => {
         set: { value: body.value, currency: body.currency, updatedBy: user?.id ?? null },
       })
       .returning();
+
+    // Invalidate cached exchange rate immediately
+    invalidateTodayRateCache();
 
     res.status(201).json({ ...rate, value: Number(rate.value) });
   } catch (error) {
@@ -545,6 +564,23 @@ router.get("/products", async (req, res, next) => {
     const query = ListProductsQueryParams.parse(req.query);
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 12;
+
+    // Fast-path caching for default public catalog landing page (Lighthouse optimization)
+    const isDefaultCatalogQuery =
+      page === 1 &&
+      pageSize === 12 &&
+      !query.category &&
+      !query.search &&
+      !query.merchantId;
+
+    if (isDefaultCatalogQuery) {
+      const cachedCatalog = getProductsDefaultPageCache();
+      if (cachedCatalog) {
+        res.json(cachedCatalog);
+        return;
+      }
+    }
+
     const filters = [eq(productsTable.isVisible, true)];
 
     if (query.category) filters.push(eq(productsTable.category, query.category));
@@ -570,10 +606,16 @@ router.get("/products", async (req, res, next) => {
       db.select({ value: count() }).from(productsTable).where(and(...filters)),
     ]);
 
-    res.json({
+    const responsePayload = {
       items: await Promise.all(rows.map(decorateProduct)),
       ...pageInfo(page, pageSize, Number(totals[0]?.value ?? 0)),
-    });
+    };
+
+    if (isDefaultCatalogQuery) {
+      setProductsDefaultPageCache(responsePayload);
+    }
+
+    res.json(responsePayload);
   } catch (error) {
     next(error);
   }
@@ -610,6 +652,9 @@ router.post("/products", requireAuth, async (req, res, next) => {
       .insert(productsTable)
       .values({ ...body, merchantId: user.merchantId })
       .returning();
+
+    // Invalidate cached product catalog immediately
+    invalidateProductsCache();
 
     res.status(201).json(await decorateProduct(product));
   } catch (error) {
@@ -653,6 +698,9 @@ router.patch("/products/:productId", requireAuth, async (req, res, next) => {
       return;
     }
 
+    // Invalidate cached product catalog immediately
+    invalidateProductsCache();
+
     res.json(await decorateProduct(product));
   } catch (error) {
     next(error);
@@ -693,6 +741,9 @@ router.delete("/products/:productId", requireAuth, async (req, res, next) => {
       res.status(404).json({ error: "Repuesto no encontrado o no pertenece a tu tienda." });
       return;
     }
+
+    // Invalidate cached product catalog immediately
+    invalidateProductsCache();
 
     res.status(204).send();
   } catch (error) {
@@ -781,6 +832,11 @@ router.post("/products/import", requireAuth, upload.single("file"), async (req, 
           },
         });
       importedCount++;
+    }
+
+    if (importedCount > 0) {
+      // Invalidate cached catalog so imported items/quantities are visible immediately
+      invalidateProductsCache();
     }
 
     res.json({
@@ -1062,6 +1118,9 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
       return newOrder;
     });
 
+    // Invalidate products catalog cache immediately so decremented stock is reflected (prevents phantom stock)
+    invalidateProductsCache();
+
     res.status(201).json(await decorateOrder(order));
   } catch (error: any) {
     if (error?.statusCode === 409) {
@@ -1293,6 +1352,9 @@ router.post("/orders/:orderId/cancel", requireAuth, async (req, res, next) => {
 
       return updated;
     });
+
+    // Invalidate products catalog cache so restored stock is immediately available
+    invalidateProductsCache();
 
     res.json(await decorateOrder(cancelledOrder));
   } catch (error: any) {

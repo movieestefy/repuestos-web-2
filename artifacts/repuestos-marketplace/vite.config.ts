@@ -14,6 +14,18 @@ if (Number.isNaN(port) || port <= 0) {
 
 const basePath = process.env.BASE_PATH || '/';
 
+const securityHeaders = {
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy':
+    'camera=(), microphone=(), geolocation=(), browsing-topics=(), payment=()',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  'Cross-Origin-Resource-Policy': 'cross-origin',
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.clerk.accounts.dev https://challenges.cloudflare.com; connect-src 'self' http://localhost:5000 https://*.onrender.com https://*.clerk.accounts.dev https://clerk-telemetry.com; img-src 'self' data: blob: https://images.unsplash.com https://drive.google.com https://*.googleusercontent.com https://img.clerk.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; frame-src 'self' https://*.clerk.accounts.dev https://challenges.cloudflare.com; frame-ancestors 'none'; form-action 'self'; base-uri 'self';",
+};
+
 export default defineConfig({
   base: basePath,
   plugins: [
@@ -50,12 +62,40 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalizedId = id.replace(/\\/g, '/');
+          if (
+            normalizedId.includes('node_modules/react/') ||
+            normalizedId.includes('node_modules/react-dom/') ||
+            normalizedId.includes('node_modules/scheduler/')
+          ) {
+            return 'react-vendor';
+          }
+          if (normalizedId.includes('node_modules/@clerk/')) {
+            return 'clerk-vendor';
+          }
+          if (normalizedId.includes('node_modules/@tanstack/')) {
+            return 'query-vendor';
+          }
+          if (normalizedId.includes('node_modules/@radix-ui/')) {
+            return 'radix-vendor';
+          }
+          if (normalizedId.includes('node_modules/lucide-react/')) {
+            return 'icons-vendor';
+          }
+        },
+      },
+    },
   },
   server: {
     port,
     strictPort: true,
     host: '0.0.0.0',
     allowedHosts: true,
+    headers: securityHeaders,
     fs: {
       strict: true,
     },
@@ -70,5 +110,6 @@ export default defineConfig({
     port,
     host: '0.0.0.0',
     allowedHosts: true,
+    headers: securityHeaders,
   },
 });

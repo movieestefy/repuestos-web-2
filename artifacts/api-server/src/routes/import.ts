@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import zlib from "zlib";
 import { db, productsTable, type InsertProduct } from "@workspace/db";
 import { requireAuth, type RequestWithUser } from "./auth";
+import { invalidateProductsCache } from "../lib/cache";
 
 const router: IRouter = Router();
 
@@ -378,6 +379,9 @@ router.post("/products/import", requireAuth, async (req: Request, res: Response,
           });
       }
     });
+
+    // Invalidate products catalog cache so newly imported items/stock are reflected immediately
+    invalidateProductsCache();
 
     res.json({
       success: true,

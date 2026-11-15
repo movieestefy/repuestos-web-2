@@ -8,7 +8,7 @@ import { Logo } from '@/components/layout/logo';
 
 export function AppFooter() {
   return (
-    <footer className="mt-20 border-t border-border bg-primary text-primary-foreground">
+    <footer className="mt-20 shrink-0 border-t border-border bg-primary text-primary-foreground">
       <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.4fr_.8fr_.8fr] lg:px-10">
         <div>
           <Logo />

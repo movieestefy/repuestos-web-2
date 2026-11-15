@@ -10,6 +10,7 @@
 import { and, eq, lt, sql } from "drizzle-orm";
 import { db, orderItemsTable, ordersTable, paymentsTable, productsTable } from "@workspace/db";
 import { logger } from "../lib/logger";
+import { invalidateProductsCache } from "../lib/cache";
 
 const EXPIRATION_WINDOW_MS = 45 * 60 * 1000; // 45 minutes threshold
 const CHECK_INTERVAL_MS = 3 * 60 * 1000; // Run every 3 minutes (SRE anti-hoarding worker)
@@ -91,6 +92,11 @@ export async function expireStaleOrders(): Promise<number> {
 
         cancelledCount++;
       });
+    }
+
+    if (cancelledCount > 0) {
+      // Invalidate products catalog cache immediately so restored inventory is visible
+      invalidateProductsCache();
     }
 
     logger.info(

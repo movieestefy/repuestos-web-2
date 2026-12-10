@@ -8,7 +8,10 @@
 import type { OrderItemInput } from './orderItemInput';
 
 export interface OrderInput {
-  /** @minItems 1 */
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
   items: OrderItemInput[];
   /**
      * @minLength 2
@@ -27,4 +30,9 @@ export interface OrderInput {
   deliveryCity: string;
   /** @maxLength 500 */
   pickupNotes?: string;
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  idempotencyKey?: string;
 }

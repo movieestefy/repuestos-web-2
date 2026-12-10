@@ -24,7 +24,27 @@ tags:
     description: Admin overview
   - name: administration
     description: Master administration settings
+  - name: pricing
+    description: Super-administrator markup rules
 paths:
+  /part-requests:
+    post:
+      operationId: createPartRequest
+      tags: [orders]
+      summary: Submit a spare-part request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartRequestCreateInput"
+      responses:
+        "201":
+          description: Part request created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartRequestUpdateResult"
   /healthz:
     get:
       operationId: healthCheck
@@ -244,6 +264,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Order"
+  /part-requests/{requestId}:
+    patch:
+      operationId: updatePartRequest
+      tags: [orders]
+      summary: Update a part request and record an approved quote
+      parameters:
+        - $ref: "#/components/parameters/PartRequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartRequestUpdateInput"
+      responses:
+        "200":
+          description: Part request updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartRequestUpdateResult"
+  /admin/part-requests/{requestId}/status:
+    patch:
+      operationId: updateAdminPartRequest
+      tags: [administration]
+      summary: Update a part request through the admin route
+      parameters:
+        - $ref: "#/components/parameters/PartRequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartRequestUpdateInput"
+      responses:
+        "200":
+          description: Part request updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartRequestUpdateResult"
   /payments:
     get:
       operationId: listPayments
@@ -404,6 +464,78 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminUser"
+  /admin/pricing/rules:
+    get:
+      operationId: listPriceMarkupRules
+      tags: [pricing]
+      summary: List markup rules for the super administrator
+      responses:
+        "200":
+          description: Pricing rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PriceMarkupRule"
+  /admin/pricing/preview:
+    post:
+      operationId: previewPriceMarkup
+      tags: [pricing]
+      summary: Preview a markup rule without changing products
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PriceMarkupPreviewInput"
+      responses:
+        "200":
+          description: Preview of affected prices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceMarkupPreview"
+  /admin/pricing/apply:
+    post:
+      operationId: applyPriceMarkup
+      tags: [pricing]
+      summary: Apply a previewed markup rule atomically
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PriceMarkupApplyInput"
+      responses:
+        "200":
+          description: Rule applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceMarkupApplyResult"
+        "409":
+          description: Product set changed since preview
+  /products/import:
+    post:
+      operationId: importProducts
+      tags: [catalog]
+      summary: Import merchant inventory from a CSV or Excel file
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductImportInput"
+      responses:
+        "200":
+          description: Import results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductImportResult"
+        "400":
+          description: Invalid file or rows
 components:
   parameters:
     Search:
@@ -451,6 +583,13 @@ components:
       required: true
       schema:
         type: string
+    PartRequestId:
+      name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   schemas:
     HealthStatus:
       type: object
@@ -565,6 +704,8 @@ components:
         category: { type: string }
         description: { type: string }
         priceUsd: { type: number, format: double }
+        basePriceUsd: { type: number, minimum: 0 }
+        markupPercent: { type: number, minimum: 0, maximum: 500 }
         stock: { type: integer }
         imageUrl: { type: ["string", "null"] }
         isVisible: { type: boolean }
@@ -572,25 +713,27 @@ components:
       required: [id, merchantId, merchantName, name, sku, category, description, priceUsd, stock, imageUrl, isVisible, condition]
     ProductInput:
       type: object
+      additionalProperties: false
       properties:
         name: { type: string, minLength: 2, maxLength: 140 }
         sku: { type: string, minLength: 1, maxLength: 60 }
         category: { type: string, minLength: 2, maxLength: 60 }
         description: { type: string, maxLength: 1000 }
-        priceUsd: { type: number, minimum: 0 }
-        stock: { type: integer, minimum: 0 }
+        basePriceUsd: { type: number, minimum: 0, maximum: 999999999.99 }
+        stock: { type: integer, minimum: 0, maximum: 1000000 }
         imageUrl: { type: ["string", "null"] }
         isVisible: { type: boolean }
         condition: { type: string, enum: [new, used, refurbished] }
-      required: [name, sku, category, description, priceUsd, stock, isVisible, condition]
+      required: [name, sku, category, description, basePriceUsd, stock, isVisible, condition]
     ProductUpdate:
       type: object
+      additionalProperties: false
       properties:
         name: { type: string, minLength: 2, maxLength: 140 }
         category: { type: string, minLength: 2, maxLength: 60 }
         description: { type: string, maxLength: 1000 }
-        priceUsd: { type: number, minimum: 0 }
-        stock: { type: integer, minimum: 0 }
+        basePriceUsd: { type: number, minimum: 0, maximum: 999999999.99 }
+        stock: { type: integer, minimum: 0, maximum: 1000000 }
         imageUrl: { type: ["string", "null"] }
         isVisible: { type: boolean }
         condition: { type: string, enum: [new, used, refurbished] }
@@ -625,12 +768,14 @@ components:
       enum: [pending_payment, paid, preparing, ready, delivered, cancelled]
     OrderStatusInput:
       type: object
+      additionalProperties: false
       properties:
         status:
           $ref: "#/components/schemas/OrderStatus"
       required: [status]
     OrderItemInput:
       type: object
+      additionalProperties: false
       properties:
         productId: { type: string }
         quantity: { type: integer, minimum: 1, maximum: 20 }
@@ -645,18 +790,130 @@ components:
         unitPriceUsd: { type: number }
         subtotalUsd: { type: number }
       required: [id, productId, productName, quantity, unitPriceUsd, subtotalUsd]
+    PriceMarkupScope:
+      type: string
+      enum: [global, category, match]
+    PriceMarkupRule:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        scope: { $ref: "#/components/schemas/PriceMarkupScope" }
+        matcher: { type: string, maxLength: 120 }
+        markupPercent: { type: number, minimum: 0, maximum: 500 }
+        isActive: { type: boolean }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, scope, matcher, markupPercent, isActive, createdBy, createdAt]
+    PriceMarkupPreviewInput:
+      type: object
+      additionalProperties: false
+      properties:
+        scope: { $ref: "#/components/schemas/PriceMarkupScope" }
+        matcher: { type: string, maxLength: 120 }
+        markupPercent: { type: number, minimum: 0, maximum: 500 }
+      required: [scope, markupPercent]
+    PriceMarkupApplyInput:
+      type: object
+      additionalProperties: false
+      properties:
+        scope: { $ref: "#/components/schemas/PriceMarkupScope" }
+        matcher: { type: string, maxLength: 120 }
+        markupPercent: { type: number, minimum: 0, maximum: 500 }
+        expectedProductCount: { type: integer, minimum: 0, maximum: 1000 }
+        previewToken: { type: string, minLength: 64, maxLength: 64 }
+      required: [scope, markupPercent, expectedProductCount, previewToken]
+    PriceMarkupPreviewItem:
+      type: object
+      properties:
+        productId: { type: string, format: uuid }
+        name: { type: string }
+        sku: { type: string }
+        basePriceUsd: { type: number }
+        currentPriceUsd: { type: number }
+        newPriceUsd: { type: number }
+        currentMarkupPercent: { type: number }
+        newMarkupPercent: { type: number }
+      required: [productId, name, sku, basePriceUsd, currentPriceUsd, newPriceUsd, currentMarkupPercent, newMarkupPercent]
+    PriceMarkupPreview:
+      type: object
+      properties:
+        matchedProductCount: { type: integer }
+        changedProductCount: { type: integer }
+        previewToken: { type: string, minLength: 64, maxLength: 64 }
+        sample:
+          type: array
+          items: { $ref: "#/components/schemas/PriceMarkupPreviewItem" }
+      required: [matchedProductCount, changedProductCount, previewToken, sample]
+    PriceMarkupApplyResult:
+      type: object
+      properties:
+        rule: { $ref: "#/components/schemas/PriceMarkupRule" }
+        affectedProducts: { type: integer }
+        changedProducts: { type: integer }
+      required: [rule, affectedProducts, changedProducts]
+    ProductImportInput:
+      type: object
+      additionalProperties: false
+      properties:
+        fileData: { type: string, minLength: 1, maxLength: 10000000 }
+        fileName: { type: string, minLength: 1, maxLength: 120 }
+      required: [fileData, fileName]
+    ProductImportResult:
+      type: object
+      properties:
+        success: { type: boolean }
+        importedCount: { type: integer }
+        errorsCount: { type: integer }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              row: { type: integer }
+              error: { type: string }
+            required: [row, error]
+      required: [success, importedCount, errorsCount, errors]
     OrderInput:
       type: object
+      additionalProperties: false
       properties:
         items:
           type: array
           minItems: 1
+          maxItems: 50
           items: { $ref: "#/components/schemas/OrderItemInput" }
         customerName: { type: string, minLength: 2, maxLength: 120 }
         customerPhone: { type: string, minLength: 7, maxLength: 30 }
         deliveryCity: { type: string, minLength: 2, maxLength: 80 }
         pickupNotes: { type: string, maxLength: 500 }
+        idempotencyKey: { type: string, minLength: 8, maxLength: 128 }
       required: [items, customerName, customerPhone, deliveryCity]
+    PartRequestUpdateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [pending, contacted, resolved] }
+        merchantId: { type: ["string", "null"], format: uuid }
+        saleAmountUsd: { type: number, minimum: 0.01, maximum: 999999999.99 }
+      required: [status]
+    PartRequestCreateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        customerName: { type: string, minLength: 2, maxLength: 120 }
+        contactPhone: { type: string, minLength: 7, maxLength: 32 }
+        partDescription: { type: string, minLength: 2, maxLength: 500 }
+        motorcycleModel: { type: string, minLength: 2, maxLength: 120 }
+      required: [customerName, contactPhone, partDescription, motorcycleModel]
+    PartRequestUpdateResult:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, contacted, resolved] }
+        assignedMerchantId: { type: ["string", "null"] }
+        saleAmountUsd: { type: ["number", "null"] }
+        createdOrderId: { type: ["string", "null"], format: uuid }
+      required: [id, status]
     Order:
       type: object
       properties:

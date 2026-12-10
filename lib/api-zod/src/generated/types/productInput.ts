@@ -25,9 +25,15 @@ export interface ProductInput {
   category: string;
   /** @maxLength 1000 */
   description: string;
-  /** @minimum 0 */
-  priceUsd: number;
-  /** @minimum 0 */
+  /**
+     * @minimum 0
+     * @maximum 999999999.99
+     */
+  basePriceUsd: number;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
   stock: number;
   /** @nullable */
   imageUrl?: string | null;

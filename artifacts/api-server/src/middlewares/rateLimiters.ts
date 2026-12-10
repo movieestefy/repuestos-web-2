@@ -74,3 +74,22 @@ export const adminLimiter = rateLimit({
     error: "Demasiadas operaciones administrativas. Intenta de nuevo en 15 minutos.",
   },
 });
+
+/**
+ * 4. Inventory File Import Limiter:
+ * Five imports per 15 minutes per authenticated user or source IP.
+ */
+export const fileImportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => isRateLimitDisabled(),
+  keyGenerator: (req: Request): string => {
+    const user = (req as Request & { user?: { id?: string } }).user;
+    return user?.id ? `user_${user.id}` : (req.ip || "unknown_ip");
+  },
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({ error: "Alcanzaste el límite de importaciones. Intenta de nuevo en 15 minutos." });
+  },
+});

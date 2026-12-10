@@ -9,6 +9,7 @@
   },
   "scripts": {
     "migrate": "node migrate.mjs",
+    "migrate-pricing-snapshots": "node migrate_pricing_snapshots.mjs",
     "push": "node migrate.mjs",
     "push-force": "node migrate.mjs",
     "generate": "drizzle-kit generate --config ./drizzle.config.ts"

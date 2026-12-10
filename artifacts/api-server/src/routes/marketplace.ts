@@ -6,6 +6,8 @@ import {
   CreateExchangeRateBody,
   CreateProductBody,
   CreateOrderBody,
+  CreatePartRequestBody,
+  ImportProductsBody,
   GetProductParams,
   GetOrderParams,
   ListProductsQueryParams,
@@ -17,6 +19,8 @@ import {
   UpdateOrderStatusBody,
   UpdateOrderStatusParams,
   UpdatePaymentReceiverBody,
+  UpdatePartRequestBody,
+  UpdatePartRequestParams,
   CreateDeliveryLocationBody,
   UpdateDeliveryLocationBody,
   UpdateDeliveryLocationParams,
@@ -34,6 +38,7 @@ import {
   partRequestsTable,
   paymentsTable,
   paymentReceiverSettingsTable,
+  priceMarkupRulesTable,
   productsTable,
   usersTable,
 } from "@workspace/db";
@@ -44,10 +49,21 @@ import {
   syncClerkPublicMetadata,
   type RequestWithUser,
 } from "./auth";
-import { checkoutAndPaymentLimiter, adminLimiter } from "../middlewares/rateLimiters";
+import { checkoutAndPaymentLimiter, adminLimiter, fileImportLimiter } from "../middlewares/rateLimiters";
 import { hasPlatformAdminRole, hasSuperAdminRole } from "../lib/authorization";
+import {
+  calculatePublicPrice,
+  MAX_BASE_PRICE_USD,
+  MAX_MARKUP_TARGET_PRODUCTS,
+  resolveMarkupPercent,
+  roundUsd,
+} from "../lib/pricing";
 import { uploadReceiptToDrive } from "../services/googleDrive";
-import { parseProductFile } from "../services/productImport";
+import {
+  decodeProductImportData,
+  parseProductFile,
+  ProductImportFileError,
+} from "../services/productImport";
 import {
   getTodayRateCache,
   setTodayRateCache,
@@ -108,7 +124,10 @@ function publicUser(user: typeof usersTable.$inferSelect) {
  * Augments raw product row with numeric price conversion and merchant reputation stats.
  * PRIVACY REQUIREMENT: Company names are NOT displayed in the public catalog.
  */
-async function decorateProduct(product: typeof productsTable.$inferSelect) {
+async function decorateProduct(
+  product: typeof productsTable.$inferSelect,
+  viewer?: MarketplaceUser | null,
+) {
   const [[merchant], [ratingStats]] = await Promise.all([
     db
       .select({
@@ -127,9 +146,15 @@ async function decorateProduct(product: typeof productsTable.$inferSelect) {
       .where(eq(orderRatingsTable.toMerchantId, product.merchantId)),
   ]);
 
+  const canSeeBasePrice =
+    isSuperAdmin(viewer) ||
+    (viewer?.role === "merchant" && viewer.merchantId === product.merchantId);
+  const { basePriceUsd, markupPercent, ...publicProduct } = product;
   return {
-    ...product,
+    ...publicProduct,
     priceUsd: Number(product.priceUsd),
+    ...(canSeeBasePrice ? { basePriceUsd: Number(basePriceUsd) } : {}),
+    ...(isSuperAdmin(viewer) ? { markupPercent: Number(markupPercent) } : {}),
     // PRIVACY: Hide private company name from catalog before payment confirmation
     merchantName: "Comercio Verificado",
     merchantRating: ratingStats?.avgScore ? Number(ratingStats.avgScore) : 5.0,
@@ -146,7 +171,16 @@ async function decorateProduct(product: typeof productsTable.$inferSelect) {
  */
 async function decorateOrder(order: typeof ordersTable.$inferSelect) {
   const items = await db
-    .select()
+    .select({
+      id: orderItemsTable.id,
+      orderId: orderItemsTable.orderId,
+      productId: orderItemsTable.productId,
+      merchantId: orderItemsTable.merchantId,
+      productName: orderItemsTable.productName,
+      quantity: orderItemsTable.quantity,
+      unitPriceUsd: orderItemsTable.unitPriceUsd,
+      subtotalUsd: orderItemsTable.subtotalUsd,
+    })
     .from(orderItemsTable)
     .where(eq(orderItemsTable.orderId, order.id));
 
@@ -380,7 +414,7 @@ const setExchangeRateHandler = async (req: any, res: any, next: any) => {
       return;
     }
 
-    const body = CreateExchangeRateBody.parse(req.body);
+    const body = CreateExchangeRateBody.strict().parse(req.body);
     const [rate] = await db
       .insert(exchangeRatesTable)
       .values({
@@ -404,9 +438,9 @@ const setExchangeRateHandler = async (req: any, res: any, next: any) => {
   }
 };
 
-router.post("/rates/today", requireAuth, setExchangeRateHandler);
-router.post("/exchange-rates", requireAuth, setExchangeRateHandler);
-router.put("/exchange-rates", requireAuth, setExchangeRateHandler);
+router.post("/rates/today", requireAuth, adminLimiter, setExchangeRateHandler);
+router.post("/exchange-rates", requireAuth, adminLimiter, setExchangeRateHandler);
+router.put("/exchange-rates", requireAuth, adminLimiter, setExchangeRateHandler);
 router.get("/exchange-rates", async (req, res, next) => {
   try {
     const rates = await db
@@ -450,7 +484,7 @@ router.put("/payment-receiver", requireAuth, adminLimiter, async (req, res, next
       res.status(403).json({ error: "Solo el Superadministrador puede editar los datos receptores." });
       return;
     }
-    const body = UpdatePaymentReceiverBody.parse(req.body);
+    const body = UpdatePaymentReceiverBody.strict().parse(req.body);
 
     let verifiedQrSha256 = (body as any).qrSha256 || null;
     const qrImageData = (body as any).qrImageData;
@@ -531,14 +565,14 @@ router.get("/delivery-locations", async (_req, res, next) => {
   }
 });
 
-router.post("/delivery-locations", requireAuth, async (req, res, next) => {
+router.post("/delivery-locations", requireAuth, adminLimiter, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
     if (!isSuperAdmin(user)) {
       res.status(403).json({ error: "Solo el Superadministrador puede habilitar ciudades." });
       return;
     }
-    const body = CreateDeliveryLocationBody.parse(req.body);
+    const body = CreateDeliveryLocationBody.strict().parse(req.body);
     const [location] = await db.insert(deliveryLocationsTable).values(body).returning();
     res.status(201).json(location);
   } catch (error: any) {
@@ -550,7 +584,7 @@ router.post("/delivery-locations", requireAuth, async (req, res, next) => {
   }
 });
 
-router.patch("/delivery-locations/:locationId", requireAuth, async (req, res, next) => {
+router.patch("/delivery-locations/:locationId", requireAuth, adminLimiter, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
     if (!isSuperAdmin(user)) {
@@ -558,7 +592,7 @@ router.patch("/delivery-locations/:locationId", requireAuth, async (req, res, ne
       return;
     }
     const { locationId } = UpdateDeliveryLocationParams.parse(req.params);
-    const body = UpdateDeliveryLocationBody.parse(req.body);
+    const body = UpdateDeliveryLocationBody.strict().parse(req.body);
     const [location] = await db
       .update(deliveryLocationsTable)
       .set(body)
@@ -579,8 +613,9 @@ router.patch("/delivery-locations/:locationId", requireAuth, async (req, res, ne
 // Catalog / Products
 // ==========================================
 
-router.get("/products", async (req, res, next) => {
+router.get("/products", optionalUser, async (req, res, next) => {
   try {
+    const viewer = (req as RequestWithUser).user;
     const query = ListProductsQueryParams.parse(req.query);
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 12;
@@ -627,7 +662,9 @@ router.get("/products", async (req, res, next) => {
     ]);
 
     const responsePayload = {
-      items: await Promise.all(rows.map(decorateProduct)),
+      items: await Promise.all(
+        rows.map((product) => decorateProduct(product, isDefaultCatalogQuery ? null : viewer)),
+      ),
       ...pageInfo(page, pageSize, Number(totals[0]?.value ?? 0)),
     };
 
@@ -641,7 +678,7 @@ router.get("/products", async (req, res, next) => {
   }
 });
 
-router.get("/products/:productId", async (req, res, next) => {
+router.get("/products/:productId", optionalUser, async (req, res, next) => {
   try {
     const { productId } = GetProductParams.parse(req.params);
     const [product] = await db
@@ -654,38 +691,55 @@ router.get("/products/:productId", async (req, res, next) => {
       res.status(404).json({ error: "Repuesto no encontrado." });
       return;
     }
-    res.json(await decorateProduct(product));
+    res.json(await decorateProduct(product, (req as RequestWithUser).user));
   } catch (error) {
     next(error);
   }
 });
 
-router.post("/products", requireAuth, async (req, res, next) => {
+router.post("/products", requireAuth, adminLimiter, async (req, res, next) => {
   try {
-    const body = CreateProductBody.parse(req.body);
+    const body = CreateProductBody.strict().parse(req.body);
     const user = (req as RequestWithUser).user;
     if (!user?.merchantId) {
       res.status(403).json({ error: "Solo los comerciantes pueden publicar inventario." });
       return;
     }
-    const [product] = await db
-      .insert(productsTable)
-      .values({ ...body, merchantId: user.merchantId })
-      .returning();
+    const product = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(44291710421)`);
+      const rules = await tx
+        .select()
+        .from(priceMarkupRulesTable)
+        .where(eq(priceMarkupRulesTable.isActive, true));
+      const basePriceUsd = roundUsd(body.basePriceUsd);
+      const markupPercent = resolveMarkupPercent(body, rules);
+      const priceUsd = calculatePublicPrice(basePriceUsd, markupPercent);
+      const [created] = await tx
+        .insert(productsTable)
+        .values({
+          ...body,
+          merchantId: user.merchantId!,
+          basePriceUsd,
+          markupPercent,
+          priceUsd,
+        })
+        .returning();
+      return created;
+    });
 
     // Invalidate cached product catalog immediately
     invalidateProductsCache();
 
-    res.status(201).json(await decorateProduct(product));
+    res.status(201).json(await decorateProduct(product, user));
   } catch (error) {
     next(error);
   }
 });
 
-router.patch("/products/:productId", requireAuth, async (req, res, next) => {
+router.patch("/products/:productId", requireAuth, adminLimiter, async (req, res, next) => {
   try {
     const params = UpdateProductParams.parse(req.params);
-    const body = UpdateProductBody.parse(req.body);
+    const body = UpdateProductBody.strict().parse(req.body);
     const user = (req as RequestWithUser).user;
 
     if (!user) {
@@ -707,11 +761,40 @@ router.patch("/products/:productId", requireAuth, async (req, res, next) => {
       return;
     }
 
-    const [product] = await db
-      .update(productsTable)
-      .set({ ...body, updatedAt: new Date() })
-      .where(and(...whereConditions))
-      .returning();
+    const product = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(44291710421)`);
+      const [existing] = await tx
+        .select()
+        .from(productsTable)
+        .where(and(...whereConditions))
+        .for("update");
+      if (!existing) return null;
+
+      const nextProduct = {
+        ...existing,
+        ...body,
+        basePriceUsd: roundUsd(body.basePriceUsd ?? Number(existing.basePriceUsd)),
+      };
+      const rules = await tx
+        .select()
+        .from(priceMarkupRulesTable)
+        .where(eq(priceMarkupRulesTable.isActive, true));
+      const markupPercent = resolveMarkupPercent(nextProduct, rules);
+      const basePriceUsd = roundUsd(Number(nextProduct.basePriceUsd));
+      const priceUsd = calculatePublicPrice(basePriceUsd, markupPercent);
+      const [updated] = await tx
+        .update(productsTable)
+        .set({
+          ...body,
+          basePriceUsd,
+          markupPercent,
+          priceUsd,
+          updatedAt: new Date(),
+        })
+        .where(and(...whereConditions))
+        .returning();
+      return updated ?? null;
+    });
 
     if (!product) {
       res.status(404).json({ error: "Repuesto no encontrado o no pertenece a tu tienda." });
@@ -721,13 +804,13 @@ router.patch("/products/:productId", requireAuth, async (req, res, next) => {
     // Invalidate cached product catalog immediately
     invalidateProductsCache();
 
-    res.json(await decorateProduct(product));
+    res.json(await decorateProduct(product, user));
   } catch (error) {
     next(error);
   }
 });
 
-router.delete("/products/:productId", requireAuth, async (req, res, next) => {
+router.delete("/products/:productId", requireAuth, adminLimiter, async (req, res, next) => {
   try {
     const { productId } = UpdateProductParams.parse(req.params);
     const user = (req as RequestWithUser).user;
@@ -775,7 +858,7 @@ router.delete("/products/:productId", requireAuth, async (req, res, next) => {
  * POST /products/import
  * Bulk imports inventory from Excel (.xlsx/.xls) or CSV with automatic merchantId assignment.
  */
-router.post("/products/import", requireAuth, upload.single("file"), async (req, res, next) => {
+router.post("/products/import", requireAuth, fileImportLimiter, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
     if (!hasMarketplaceOperationsAccess(user)) {
@@ -794,78 +877,147 @@ router.post("/products/import", requireAuth, upload.single("file"), async (req, 
       return;
     }
 
-    let fileBuffer: Buffer | null = null;
-    if (req.file) {
-      fileBuffer = req.file.buffer;
-    } else if (req.body.fileData) {
-      const raw = String(req.body.fileData);
-      const base64Part = raw.includes(";base64,") ? raw.split(";base64,")[1] : raw;
-      fileBuffer = Buffer.from(base64Part, "base64");
-    }
-
-    if (!fileBuffer) {
-      res.status(400).json({ error: "No se proporcionó ningún archivo Excel o CSV para importar." });
+    const parsedBody = ImportProductsBody.strict().safeParse(req.body);
+    if (!parsedBody.success) {
+      res.status(400).json({ error: "La solicitud de importación no tiene el formato esperado." });
       return;
     }
 
-    const { rows, errors } = parseProductFile(fileBuffer);
-    if (rows.length === 0) {
+    let parsedFile: ReturnType<typeof parseProductFile>;
+    try {
+      const fileBuffer = decodeProductImportData(parsedBody.data.fileData, parsedBody.data.fileName);
+      parsedFile = parseProductFile(fileBuffer);
+    } catch (error) {
       res.status(400).json({
-        error: "No se encontraron productos válidos para importar en el archivo.",
-        details: errors,
+        error:
+          error instanceof ProductImportFileError
+            ? error.message
+            : "No se pudo leer el archivo. Verifica el formato CSV o Excel.",
       });
       return;
     }
 
-    let importedCount = 0;
-    for (const r of rows) {
-      await db
-        .insert(productsTable)
-        .values({
-          merchantId,
-          sku: r.sku,
-          name: r.name,
-          category: r.category,
-          brand: r.brand || null,
-          compatibleModels: r.compatibleModels || null,
-          location: r.location || null,
-          description: r.description,
-          priceUsd: r.priceUsd,
-          stock: r.stock,
-          condition: r.condition,
-          isVisible: r.isVisible,
-        })
-        .onConflictDoUpdate({
-          target: [productsTable.merchantId, productsTable.sku],
-          set: {
-            name: r.name,
-            category: r.category,
-            brand: r.brand || null,
-            compatibleModels: r.compatibleModels || null,
-            location: r.location || null,
-            description: r.description,
-            priceUsd: r.priceUsd,
-            stock: r.stock,
-            condition: r.condition,
-            isVisible: r.isVisible,
-            updatedAt: new Date(),
-          },
-        });
-      importedCount++;
+    if (parsedFile.rows.length > MAX_MARKUP_TARGET_PRODUCTS) {
+      res.status(400).json({
+        error: `La importación está limitada a ${MAX_MARKUP_TARGET_PRODUCTS} productos por archivo.`,
+      });
+      return;
     }
 
-    if (importedCount > 0) {
+    const validationErrors: Array<{ row: number; error: string }> = parsedFile.errors.map((message, index) => {
+      const rowNumber = Number(/^Fila (\d+)/.exec(message)?.[1] ?? index + 2);
+      return { row: rowNumber, error: message.slice(0, 240) };
+    });
+    const validRows: Array<{
+      product: ReturnType<typeof CreateProductBody.parse>;
+      brand: string | null;
+      compatibleModels: string | null;
+      location: string | null;
+    }> = [];
+
+    for (const [index, row] of parsedFile.rows.entries()) {
+      const normalized = CreateProductBody.strict().safeParse({
+        name: row.name,
+        sku: row.sku,
+        category: row.category,
+        description: row.description,
+        basePriceUsd: row.priceUsd,
+        stock: row.stock,
+        imageUrl: null,
+        isVisible: row.isVisible,
+        condition: row.condition,
+      });
+      const optionalFieldsValid =
+        (row.brand?.length ?? 0) <= 80 &&
+        (row.compatibleModels?.length ?? 0) <= 500 &&
+        (row.location?.length ?? 0) <= 200;
+      if (!normalized.success || !optionalFieldsValid) {
+        validationErrors.push({
+          row: index + 2,
+          error: "La fila contiene campos inválidos o fuera de los límites permitidos.",
+        });
+        continue;
+      }
+      validRows.push({
+        product: normalized.data,
+        brand: row.brand?.trim() || null,
+        compatibleModels: row.compatibleModels?.trim() || null,
+        location: row.location?.trim() || null,
+      });
+    }
+
+    if (validRows.length === 0) {
+      res.status(400).json({
+        error: "No se encontraron productos válidos para importar en el archivo.",
+        success: false,
+        importedCount: 0,
+        errorsCount: validationErrors.length,
+        errors: validationErrors.slice(0, 50),
+      });
+      return;
+    }
+
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(44291710421)`);
+      const rules = await tx
+        .select()
+        .from(priceMarkupRulesTable)
+        .where(eq(priceMarkupRulesTable.isActive, true));
+      for (const { product: row, brand, compatibleModels, location } of validRows) {
+        const markupPercent = resolveMarkupPercent(row, rules);
+        const priceUsd = calculatePublicPrice(row.basePriceUsd, markupPercent);
+        await tx
+          .insert(productsTable)
+          .values({
+            merchantId,
+            sku: row.sku,
+            name: row.name,
+            category: row.category,
+            brand,
+            compatibleModels,
+            location,
+            description: row.description,
+            basePriceUsd: row.basePriceUsd,
+            markupPercent,
+            priceUsd,
+            stock: row.stock,
+            condition: row.condition,
+            isVisible: row.isVisible,
+          })
+          .onConflictDoUpdate({
+            target: [productsTable.merchantId, productsTable.sku],
+            set: {
+              name: row.name,
+              category: row.category,
+              brand,
+              compatibleModels,
+              location,
+              description: row.description,
+              basePriceUsd: row.basePriceUsd,
+              markupPercent,
+              priceUsd,
+              stock: row.stock,
+              condition: row.condition,
+              isVisible: row.isVisible,
+              updatedAt: new Date(),
+            },
+          });
+      }
+    });
+
+    if (validRows.length > 0) {
       // Invalidate cached catalog so imported items/quantities are visible immediately
       invalidateProductsCache();
     }
 
     res.json({
       success: true,
-      importedCount,
-      errors: errors.length > 0 ? errors : undefined,
+      importedCount: validRows.length,
+      errorsCount: validationErrors.length,
+      errors: validationErrors.slice(0, 50),
     });
-  } catch (error: any) {
-    res.status(400).json({ error: error.message || "Error al procesar la importación del archivo." });
+  } catch (error) {
+    next(error);
   }
 });
 
@@ -969,14 +1121,18 @@ router.get("/orders", requireAuth, async (req, res, next) => {
  */
 router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res, next) => {
   try {
-    const body = CreateOrderBody.parse(req.body);
+    const body = CreateOrderBody.strict().parse(req.body);
     const user = (req as RequestWithUser).user;
 
     // Idempotency Protection: Prevent duplicate orders from network retries or double clicks
     const idempotencyKey =
       (req.headers["x-idempotency-key"] as string) ||
-      (req.body as any)?.idempotencyKey ||
+      body.idempotencyKey ||
       null;
+    if (idempotencyKey && !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
+      res.status(400).json({ error: "La clave de idempotencia no tiene un formato válido." });
+      return;
+    }
 
     if (idempotencyKey) {
       const [existingOrder] = await db
@@ -1040,6 +1196,10 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
         (requestedQuantities.get(item.productId) ?? 0) + item.quantity
       );
     }
+    if (Array.from(requestedQuantities.values()).some((quantity) => quantity > 20)) {
+      res.status(400).json({ error: "La cantidad total por repuesto no puede superar 20 unidades." });
+      return;
+    }
 
     // Deadlock Prevention: Sort product IDs alphabetically to enforce consistent locking order
     const sortedProductIds = Array.from(requestedQuantities.keys()).sort();
@@ -1094,20 +1254,26 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
       const itemsToInsert = body.items.map((item) => {
         const product = lockedProducts.get(item.productId)!;
         const unitPriceUsd = Number(product.priceUsd);
-        const subtotalUsd = Number((unitPriceUsd * item.quantity).toFixed(2));
+        const subtotalUsd = roundUsd(unitPriceUsd * item.quantity);
+        const baseUnitPriceUsd = Number(product.basePriceUsd);
+        const markupPercent = Number(product.markupPercent);
+        const merchantSubtotalUsd = roundUsd(baseUnitPriceUsd * item.quantity);
         return {
           productId: product.id,
+          merchantId: product.merchantId,
           productName: product.name,
           quantity: item.quantity,
           unitPriceUsd,
           subtotalUsd,
+          baseUnitPriceUsd,
+          markupPercent,
+          merchantSubtotalUsd,
+          platformProfitUsd: roundUsd(subtotalUsd - merchantSubtotalUsd),
         };
       });
 
-      const totalUsd = Number(
-        itemsToInsert.reduce((sum, item) => sum + item.subtotalUsd, 0).toFixed(2)
-      );
-      const totalBs = Number((totalUsd * rateValue).toFixed(2));
+      const totalUsd = roundUsd(itemsToInsert.reduce((sum, item) => sum + item.subtotalUsd, 0));
+      const totalBs = roundUsd(totalUsd * rateValue);
 
       // Insert new order record within transaction
       const [newOrder] = await tx
@@ -1131,7 +1297,6 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
         itemsToInsert.map((item) => ({
           ...item,
           orderId: newOrder.id,
-          merchantId: lockedProducts.get(item.productId)?.merchantId ?? null,
         }))
       );
 
@@ -1207,7 +1372,7 @@ router.get("/orders/:orderId", requireAuth, async (req, res, next) => {
 router.patch("/orders/:orderId", requireAuth, async (req, res, next) => {
   try {
     const { orderId } = UpdateOrderStatusParams.parse(req.params);
-    const body = UpdateOrderStatusBody.parse(req.body);
+    const body = UpdateOrderStatusBody.strict().parse(req.body);
     const user = (req as RequestWithUser).user;
     if (!user) {
       res.status(401).json({ error: "No autorizado." });
@@ -2384,29 +2549,26 @@ router.get("/merchants", requireAuth, async (req, res, next) => {
 // Part Requests (Solicitudes de Repuestos)
 // ==========================================
 
-router.post("/part-requests", async (req, res, next) => {
+router.post("/part-requests", checkoutAndPaymentLimiter, async (req, res, next) => {
   try {
-    const { customerName, contactPhone, partDescription, motorcycleModel } = req.body;
-    if (!customerName || !contactPhone || !partDescription || !motorcycleModel) {
-      res.status(400).json({
-        error: "Todos los campos son obligatorios: Nombre, Teléfono/WhatsApp, Modelo de moto y Repuesto solicitado.",
-      });
-      return;
-    }
-
+    const body = CreatePartRequestBody.strict().parse(req.body);
     const [created] = await db
       .insert(partRequestsTable)
       .values({
-        customerName: String(customerName).trim(),
-        contactPhone: String(contactPhone).trim(),
-        partDescription: String(partDescription).trim(),
-        motorcycleModel: String(motorcycleModel).trim(),
+        customerName: body.customerName.trim(),
+        contactPhone: body.contactPhone.trim(),
+        partDescription: body.partDescription.trim(),
+        motorcycleModel: body.motorcycleModel.trim(),
         status: "pending",
       })
       .returning();
 
     res.status(201).json(created);
   } catch (error) {
+    if (error instanceof Error && "issues" in error) {
+      res.status(400).json({ error: "Completa los campos de solicitud con datos válidos." });
+      return;
+    }
     next(error);
   }
 });
@@ -2482,14 +2644,10 @@ const updatePartRequestHandler = async (req: any, res: any, next: any) => {
       return;
     }
 
-    const { requestId } = req.params;
-    const { status, merchantId, saleAmountUsd } = req.body;
-    if (!["pending", "contacted", "resolved"].includes(status)) {
-      res.status(400).json({ error: "Estado inválido. Opciones válidas: pending, contacted, resolved." });
-      return;
-    }
+    const { requestId } = UpdatePartRequestParams.parse(req.params);
+    const body = UpdatePartRequestBody.strict().parse(req.body);
 
-    // Only Admin Master can attribute sales or resolve directly
+    // Only platform administrators can attribute sales or resolve requests.
     if (user.role === "merchant") {
       res.status(403).json({
         error: "Los comerciantes deben coordinar la resolución y cotización del repuesto directamente por WhatsApp con el Administrador.",
@@ -2497,109 +2655,198 @@ const updatePartRequestHandler = async (req: any, res: any, next: any) => {
       return;
     }
 
-    const [existingRequest] = await db
-      .select()
-      .from(partRequestsTable)
-      .where(eq(partRequestsTable.id, String(requestId)))
-      .limit(1);
+    if (
+      body.status === "resolved" &&
+      body.merchantId &&
+      body.saleAmountUsd !== undefined &&
+      body.saleAmountUsd > MAX_BASE_PRICE_USD
+    ) {
+      res.status(400).json({ error: "El monto de la cotización supera el límite permitido." });
+      return;
+    }
 
-    if (!existingRequest) {
+    const result = await db.transaction(async (tx) => {
+      const [existingRequest] = await tx
+        .select()
+        .from(partRequestsTable)
+        .where(eq(partRequestsTable.id, requestId))
+        .for("update");
+
+      if (!existingRequest) return null;
+
+      let createdOrderId: string | null = null;
+      const merchantId = body.merchantId;
+      const saleAmountUsd =
+        body.saleAmountUsd === undefined ? undefined : roundUsd(body.saleAmountUsd);
+
+      // Convert a newly approved quote into a delivered order using the
+      // active server-side rule set and a saved price/profit snapshot.
+      if (
+        body.status === "resolved" &&
+        existingRequest.status !== "resolved" &&
+        merchantId &&
+        saleAmountUsd !== undefined
+      ) {
+        if (existingRequest.partDescription.length > 140) {
+          throw Object.assign(new Error("La descripción del repuesto supera el límite de 140 caracteres."), {
+            statusCode: 400,
+          });
+        }
+
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(44291710421)`);
+        const [todayRate] = await tx
+          .select()
+          .from(exchangeRatesTable)
+          .where(eq(exchangeRatesTable.effectiveDate, today()))
+          .limit(1);
+        if (!todayRate || Number(todayRate.value) <= 0) {
+          throw Object.assign(new Error("La tasa del día aún no está configurada."), { statusCode: 400 });
+        }
+
+        const [merchant] = await tx
+          .select()
+          .from(merchantsTable)
+          .where(eq(merchantsTable.id, merchantId))
+          .limit(1);
+        if (!merchant) {
+          throw Object.assign(new Error("El comerciante seleccionado no existe."), { statusCode: 400 });
+        }
+
+        const sku = `SOL-${existingRequest.id.replace(/-/g, "").toUpperCase()}`;
+        const [existingDirectProduct] = await tx
+          .select()
+          .from(productsTable)
+          .where(and(eq(productsTable.merchantId, merchantId), eq(productsTable.sku, sku)))
+          .limit(1);
+        if (existingDirectProduct) {
+          const [existingItem] = await tx
+            .select({ orderId: orderItemsTable.orderId })
+            .from(orderItemsTable)
+            .where(eq(orderItemsTable.productId, existingDirectProduct.id))
+            .limit(1);
+          if (!existingItem) {
+            throw Object.assign(new Error("La solicitud ya tiene un producto asociado sin una orden válida."), {
+              statusCode: 409,
+            });
+          }
+          createdOrderId = existingItem.orderId;
+        } else {
+          const activeRules = await tx
+            .select()
+            .from(priceMarkupRulesTable)
+            .where(eq(priceMarkupRulesTable.isActive, true));
+          const productIdentity = {
+            name: existingRequest.partDescription,
+            sku,
+            category: "Solicitud de Repuesto",
+            basePriceUsd: saleAmountUsd,
+          };
+          const markupPercent = resolveMarkupPercent(productIdentity, activeRules);
+          const publicPriceUsd = calculatePublicPrice(saleAmountUsd, markupPercent);
+          const totalBs = roundUsd(publicPriceUsd * Number(todayRate.value));
+          const merchantLabel = merchant.businessName || merchant.name || "Comercio Aliado";
+
+          const [directProduct] = await tx
+            .insert(productsTable)
+            .values({
+              merchantId,
+              name: existingRequest.partDescription,
+              sku,
+              category: productIdentity.category,
+              description: `Venta directa de repuesto para ${existingRequest.motorcycleModel}`,
+              basePriceUsd: saleAmountUsd,
+              markupPercent,
+              priceUsd: publicPriceUsd,
+              stock: 0,
+              imageUrl: null,
+              isVisible: false,
+              condition: "new",
+            })
+            .returning();
+
+          const [directOrder] = await tx
+            .insert(ordersTable)
+            .values({
+              customerName: existingRequest.customerName,
+              customerPhone: existingRequest.contactPhone,
+              status: "delivered",
+              totalUsd: publicPriceUsd,
+              totalBs,
+              exchangeRate: Number(todayRate.value),
+              deliveryCity: merchant.city || "Barinas",
+              pickupNotes: `Venta directa por solicitud de repuesto atendida por ${merchantLabel}`,
+            })
+            .returning();
+
+          await tx.insert(orderItemsTable).values({
+            orderId: directOrder.id,
+            productId: directProduct.id,
+            merchantId,
+            productName: existingRequest.partDescription,
+            quantity: 1,
+            unitPriceUsd: publicPriceUsd,
+            subtotalUsd: publicPriceUsd,
+            baseUnitPriceUsd: saleAmountUsd,
+            markupPercent,
+            merchantSubtotalUsd: saleAmountUsd,
+            platformProfitUsd: roundUsd(publicPriceUsd - saleAmountUsd),
+          });
+          createdOrderId = directOrder.id;
+        }
+      }
+
+      const updateData: {
+        status: "pending" | "contacted" | "resolved";
+        assignedMerchantId?: string | null;
+        saleAmountUsd?: number;
+      } = { status: body.status };
+      if (body.merchantId !== undefined) updateData.assignedMerchantId = body.merchantId;
+      if (body.saleAmountUsd !== undefined) updateData.saleAmountUsd = body.saleAmountUsd;
+
+      const [updated] = await tx
+        .update(partRequestsTable)
+        .set(updateData)
+        .where(eq(partRequestsTable.id, requestId))
+        .returning();
+      return { updated, createdOrderId };
+    });
+
+    if (!result) {
       res.status(404).json({ error: "Solicitud no encontrada." });
       return;
     }
 
-    // When Admin marks request as resolved and attributes it to a merchant:
-    // Automatically creates an ad-hoc product and a delivered order for that merchant,
-    // so it counts towards the merchant's sales metrics as a direct web sale.
-    let createdOrderId: string | null = null;
-    if (status === "resolved" && merchantId && Number(saleAmountUsd) > 0) {
-      const parsedUsd = Math.round(Number(saleAmountUsd) * 100) / 100;
-
-      const [todayRate] = await db
-        .select()
-        .from(exchangeRatesTable)
-        .where(eq(exchangeRatesTable.effectiveDate, today()))
-        .limit(1);
-      const rateVal = todayRate ? Number(todayRate.value) : 50;
-      const totalBs = Math.round(parsedUsd * rateVal * 100) / 100;
-
-      const [merchant] = await db
-        .select()
-        .from(merchantsTable)
-        .where(eq(merchantsTable.id, String(merchantId)))
-        .limit(1);
-
-      const merchantLabel = merchant?.businessName || merchant?.name || "Comercio Aliado";
-
-      // Ad-hoc product for the merchant
-      const [directProduct] = await db
-        .insert(productsTable)
-        .values({
-          merchantId: String(merchantId),
-          name: existingRequest.partDescription,
-          sku: `SOL-${existingRequest.id.slice(0, 6).toUpperCase()}`,
-          category: "Solicitud de Repuesto",
-          description: `Venta directa de repuesto para ${existingRequest.motorcycleModel}`,
-          priceUsd: parsedUsd,
-          stock: 0,
-          imageUrl: null,
-          isVisible: false,
-          condition: "new",
-        })
-        .returning();
-
-      // Delivered direct order
-      const [directOrder] = await db
-        .insert(ordersTable)
-        .values({
-          customerName: existingRequest.customerName,
-          customerPhone: existingRequest.contactPhone,
-          status: "delivered",
-          totalUsd: parsedUsd,
-          totalBs: totalBs,
-          exchangeRate: rateVal,
-          deliveryCity: merchant?.city || "Barinas",
-          pickupNotes: `Venta directa por solicitud de repuesto atendida por ${merchantLabel}`,
-        })
-        .returning();
-
-      createdOrderId = directOrder.id;
-
-      // Order item
-      await db.insert(orderItemsTable).values({
-        orderId: directOrder.id,
-        productId: directProduct.id,
-        productName: existingRequest.partDescription,
-        quantity: 1,
-        unitPriceUsd: parsedUsd,
-        subtotalUsd: parsedUsd,
-      });
+    if (result.createdOrderId) {
+      invalidateProductsCache();
     }
 
-    const updateData: any = { status };
-    if (merchantId) updateData.assignedMerchantId = String(merchantId);
-    if (saleAmountUsd !== undefined && Number(saleAmountUsd) > 0) {
-      updateData.saleAmountUsd = Number(saleAmountUsd);
+    if (!result.updated) {
+      res.status(500).json({ error: "No se pudo actualizar la solicitud." });
+      return;
     }
-
-    const [updated] = await db
-      .update(partRequestsTable)
-      .set(updateData)
-      .where(eq(partRequestsTable.id, String(requestId)))
-      .returning();
-
     res.json({
-      ...updated,
-      createdOrderId,
+      ...result.updated,
+      createdOrderId: result.createdOrderId,
     });
   } catch (error) {
+    if (error && typeof error === "object" && "statusCode" in error) {
+      const statusCode = Number((error as { statusCode?: number }).statusCode);
+      if (statusCode === 400 || statusCode === 409) {
+        res.status(statusCode).json({ error: (error as Error).message });
+        return;
+      }
+    }
+    if (error instanceof Error && "issues" in error) {
+      res.status(400).json({ error: "Los datos de actualización no son válidos." });
+      return;
+    }
     next(error);
   }
 };
 
 router.get("/part-requests", requireAuth, listPartRequestsHandler);
 router.get("/admin/part-requests", requireAuth, listPartRequestsHandler);
-router.patch("/part-requests/:requestId", requireAuth, updatePartRequestHandler);
-router.patch("/admin/part-requests/:requestId/status", requireAuth, updatePartRequestHandler);
+router.patch("/part-requests/:requestId", requireAuth, adminLimiter, updatePartRequestHandler);
+router.patch("/admin/part-requests/:requestId/status", requireAuth, adminLimiter, updatePartRequestHandler);
 
 export default router;

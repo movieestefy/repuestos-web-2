@@ -145,6 +145,13 @@ export interface Product {
   category: string;
   description: string;
   priceUsd: number;
+  /** @minimum 0 */
+  basePriceUsd?: number;
+  /**
+     * @minimum 0
+     * @maximum 500
+     */
+  markupPercent?: number;
   stock: number;
   /** @nullable */
   imageUrl: string | null;
@@ -179,9 +186,15 @@ export interface ProductInput {
   category: string;
   /** @maxLength 1000 */
   description: string;
-  /** @minimum 0 */
-  priceUsd: number;
-  /** @minimum 0 */
+  /**
+     * @minimum 0
+     * @maximum 999999999.99
+     */
+  basePriceUsd: number;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
   stock: number;
   /** @nullable */
   imageUrl?: string | null;
@@ -211,9 +224,15 @@ export interface ProductUpdate {
   category?: string;
   /** @maxLength 1000 */
   description?: string;
-  /** @minimum 0 */
-  priceUsd?: number;
-  /** @minimum 0 */
+  /**
+     * @minimum 0
+     * @maximum 999999999.99
+     */
+  basePriceUsd?: number;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
   stock?: number;
   /** @nullable */
   imageUrl?: string | null;
@@ -287,8 +306,120 @@ export interface OrderItem {
   subtotalUsd: number;
 }
 
+export type PriceMarkupScope = typeof PriceMarkupScope[keyof typeof PriceMarkupScope];
+
+
+export const PriceMarkupScope = {
+  global: 'global',
+  category: 'category',
+  match: 'match',
+} as const;
+
+export interface PriceMarkupRule {
+  id: string;
+  scope: PriceMarkupScope;
+  /** @maxLength 120 */
+  matcher: string;
+  /**
+     * @minimum 0
+     * @maximum 500
+     */
+  markupPercent: number;
+  isActive: boolean;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface PriceMarkupPreviewInput {
+  scope: PriceMarkupScope;
+  /** @maxLength 120 */
+  matcher?: string;
+  /**
+     * @minimum 0
+     * @maximum 500
+     */
+  markupPercent: number;
+}
+
+export interface PriceMarkupApplyInput {
+  scope: PriceMarkupScope;
+  /** @maxLength 120 */
+  matcher?: string;
+  /**
+     * @minimum 0
+     * @maximum 500
+     */
+  markupPercent: number;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
+  expectedProductCount: number;
+  /**
+     * @minLength 64
+     * @maxLength 64
+     */
+  previewToken: string;
+}
+
+export interface PriceMarkupPreviewItem {
+  productId: string;
+  name: string;
+  sku: string;
+  basePriceUsd: number;
+  currentPriceUsd: number;
+  newPriceUsd: number;
+  currentMarkupPercent: number;
+  newMarkupPercent: number;
+}
+
+export interface PriceMarkupPreview {
+  matchedProductCount: number;
+  changedProductCount: number;
+  /**
+     * @minLength 64
+     * @maxLength 64
+     */
+  previewToken: string;
+  sample: PriceMarkupPreviewItem[];
+}
+
+export interface PriceMarkupApplyResult {
+  rule: PriceMarkupRule;
+  affectedProducts: number;
+  changedProducts: number;
+}
+
+export interface ProductImportInput {
+  /**
+     * @minLength 1
+     * @maxLength 10000000
+     */
+  fileData: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  fileName: string;
+}
+
+export type ProductImportResultErrorsItem = {
+  row: number;
+  error: string;
+};
+
+export interface ProductImportResult {
+  success: boolean;
+  importedCount: number;
+  errorsCount: number;
+  errors: ProductImportResultErrorsItem[];
+}
+
 export interface OrderInput {
-  /** @minItems 1 */
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
   items: OrderItemInput[];
   /**
      * @minLength 2
@@ -307,6 +438,74 @@ export interface OrderInput {
   deliveryCity: string;
   /** @maxLength 500 */
   pickupNotes?: string;
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  idempotencyKey?: string;
+}
+
+export type PartRequestUpdateInputStatus = typeof PartRequestUpdateInputStatus[keyof typeof PartRequestUpdateInputStatus];
+
+
+export const PartRequestUpdateInputStatus = {
+  pending: 'pending',
+  contacted: 'contacted',
+  resolved: 'resolved',
+} as const;
+
+export interface PartRequestUpdateInput {
+  status: PartRequestUpdateInputStatus;
+  /** @nullable */
+  merchantId?: string | null;
+  /**
+     * @minimum 0.01
+     * @maximum 999999999.99
+     */
+  saleAmountUsd?: number;
+}
+
+export interface PartRequestCreateInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  customerName: string;
+  /**
+     * @minLength 7
+     * @maxLength 32
+     */
+  contactPhone: string;
+  /**
+     * @minLength 2
+     * @maxLength 500
+     */
+  partDescription: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  motorcycleModel: string;
+}
+
+export type PartRequestUpdateResultStatus = typeof PartRequestUpdateResultStatus[keyof typeof PartRequestUpdateResultStatus];
+
+
+export const PartRequestUpdateResultStatus = {
+  pending: 'pending',
+  contacted: 'contacted',
+  resolved: 'resolved',
+} as const;
+
+export interface PartRequestUpdateResult {
+  id: string;
+  status: PartRequestUpdateResultStatus;
+  /** @nullable */
+  assignedMerchantId?: string | null;
+  /** @nullable */
+  saleAmountUsd?: number | null;
+  /** @nullable */
+  createdOrderId?: string | null;
 }
 
 export type PaymentStatus = typeof PaymentStatus[keyof typeof PaymentStatus];

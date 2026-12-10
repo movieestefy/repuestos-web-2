@@ -36,12 +36,22 @@ import type {
   OrderInput,
   OrderPage,
   OrderStatusInput,
+  PartRequestCreateInput,
+  PartRequestUpdateInput,
+  PartRequestUpdateResult,
   Payment,
   PaymentInput,
   PaymentPage,
   PaymentReceiver,
   PaymentReceiverInput,
+  PriceMarkupApplyInput,
+  PriceMarkupApplyResult,
+  PriceMarkupPreview,
+  PriceMarkupPreviewInput,
+  PriceMarkupRule,
   Product,
+  ProductImportInput,
+  ProductImportResult,
   ProductInput,
   ProductPage,
   ProductUpdate,
@@ -74,6 +84,94 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getCreatePartRequestUrl = () => {
+
+
+
+
+  return `/api/part-requests`
+}
+
+/**
+ * @summary Submit a spare-part request
+ */
+export const createPartRequest = async (partRequestCreateInput: PartRequestCreateInput, options?: Parameters<typeof customFetch>[1]): Promise<PartRequestUpdateResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PartRequestUpdateResult>(getCreatePartRequestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(partRequestCreateInput)
+  }
+);}
+
+
+
+
+
+export const getCreatePartRequestMutationKey = () => ['createPartRequest'] as const;
+
+export const getCreatePartRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPartRequest>>, TError,CreatePartRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPartRequest>>, TError,CreatePartRequestMutationVariables, TContext> => {
+
+const mutationKey = getCreatePartRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPartRequest>>, CreatePartRequestMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPartRequest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePartRequestMutationResult = NonNullable<Awaited<ReturnType<typeof createPartRequest>>>
+    export type CreatePartRequestMutationBody = BodyType<PartRequestCreateInput>
+    export type CreatePartRequestMutationError = ErrorType<unknown>
+    export type CreatePartRequestMutationVariables = {data: BodyType<PartRequestCreateInput>}
+
+    /**
+ * @summary Submit a spare-part request
+ */
+export const useCreatePartRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPartRequest>>, TError,CreatePartRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPartRequest>>,
+        TError,
+        CreatePartRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePartRequestMutationOptions(options));
+    }
 
 export const getHealthCheckUrl = () => {
 
@@ -1222,6 +1320,184 @@ export const useUpdateOrderStatus = <TError = ErrorType<unknown>,
       return useMutation(getUpdateOrderStatusMutationOptions(options));
     }
 
+export const getUpdatePartRequestUrl = (requestId: string,) => {
+
+
+
+
+  return `/api/part-requests/${requestId}`
+}
+
+/**
+ * @summary Update a part request and record an approved quote
+ */
+export const updatePartRequest = async (requestId: string,
+    partRequestUpdateInput: PartRequestUpdateInput, options?: Parameters<typeof customFetch>[1]): Promise<PartRequestUpdateResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PartRequestUpdateResult>(getUpdatePartRequestUrl(requestId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(partRequestUpdateInput)
+  }
+);}
+
+
+
+
+
+export const getUpdatePartRequestMutationKey = () => ['updatePartRequest'] as const;
+
+export const getUpdatePartRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePartRequest>>, TError,UpdatePartRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePartRequest>>, TError,UpdatePartRequestMutationVariables, TContext> => {
+
+const mutationKey = getUpdatePartRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePartRequest>>, UpdatePartRequestMutationVariables> = (props) => {
+          const {requestId,data} = props ?? {};
+
+          return  updatePartRequest(requestId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePartRequestMutationResult = NonNullable<Awaited<ReturnType<typeof updatePartRequest>>>
+    export type UpdatePartRequestMutationBody = BodyType<PartRequestUpdateInput>
+    export type UpdatePartRequestMutationError = ErrorType<unknown>
+    export type UpdatePartRequestMutationVariables = {requestId: string;data: BodyType<PartRequestUpdateInput>}
+
+    /**
+ * @summary Update a part request and record an approved quote
+ */
+export const useUpdatePartRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePartRequest>>, TError,UpdatePartRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePartRequest>>,
+        TError,
+        UpdatePartRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdatePartRequestMutationOptions(options));
+    }
+
+export const getUpdateAdminPartRequestUrl = (requestId: string,) => {
+
+
+
+
+  return `/api/admin/part-requests/${requestId}/status`
+}
+
+/**
+ * @summary Update a part request through the admin route
+ */
+export const updateAdminPartRequest = async (requestId: string,
+    partRequestUpdateInput: PartRequestUpdateInput, options?: Parameters<typeof customFetch>[1]): Promise<PartRequestUpdateResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PartRequestUpdateResult>(getUpdateAdminPartRequestUrl(requestId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(partRequestUpdateInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateAdminPartRequestMutationKey = () => ['updateAdminPartRequest'] as const;
+
+export const getUpdateAdminPartRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminPartRequest>>, TError,UpdateAdminPartRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAdminPartRequest>>, TError,UpdateAdminPartRequestMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAdminPartRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAdminPartRequest>>, UpdateAdminPartRequestMutationVariables> = (props) => {
+          const {requestId,data} = props ?? {};
+
+          return  updateAdminPartRequest(requestId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAdminPartRequestMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminPartRequest>>>
+    export type UpdateAdminPartRequestMutationBody = BodyType<PartRequestUpdateInput>
+    export type UpdateAdminPartRequestMutationError = ErrorType<unknown>
+    export type UpdateAdminPartRequestMutationVariables = {requestId: string;data: BodyType<PartRequestUpdateInput>}
+
+    /**
+ * @summary Update a part request through the admin route
+ */
+export const useUpdateAdminPartRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminPartRequest>>, TError,UpdateAdminPartRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAdminPartRequest>>,
+        TError,
+        UpdateAdminPartRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAdminPartRequestMutationOptions(options));
+    }
+
 export const getListPaymentsUrl = (params?: ListPaymentsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -1977,5 +2253,346 @@ export const useUpdateUserRole = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdateUserRoleMutationOptions(options));
+    }
+
+export const getListPriceMarkupRulesUrl = () => {
+
+
+
+
+  return `/api/admin/pricing/rules`
+}
+
+/**
+ * @summary List markup rules for the super administrator
+ */
+export const listPriceMarkupRules = async ( options?: Parameters<typeof customFetch>[1]): Promise<PriceMarkupRule[]> => {
+
+  return customFetch<PriceMarkupRule[]>(getListPriceMarkupRulesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPriceMarkupRulesQueryKey = () => {
+    return [
+    `/api/admin/pricing/rules`
+    ] as const;
+    }
+
+
+export const getListPriceMarkupRulesQueryOptions = <TData = Awaited<ReturnType<typeof listPriceMarkupRules>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPriceMarkupRules>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPriceMarkupRulesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPriceMarkupRules>>> = ({ signal }) => listPriceMarkupRules({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPriceMarkupRules>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPriceMarkupRulesQueryResult = NonNullable<Awaited<ReturnType<typeof listPriceMarkupRules>>>
+export type ListPriceMarkupRulesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List markup rules for the super administrator
+ */
+
+export function useListPriceMarkupRules<TData = Awaited<ReturnType<typeof listPriceMarkupRules>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPriceMarkupRules>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPriceMarkupRulesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPreviewPriceMarkupUrl = () => {
+
+
+
+
+  return `/api/admin/pricing/preview`
+}
+
+/**
+ * @summary Preview a markup rule without changing products
+ */
+export const previewPriceMarkup = async (priceMarkupPreviewInput: PriceMarkupPreviewInput, options?: Parameters<typeof customFetch>[1]): Promise<PriceMarkupPreview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PriceMarkupPreview>(getPreviewPriceMarkupUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(priceMarkupPreviewInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewPriceMarkupMutationKey = () => ['previewPriceMarkup'] as const;
+
+export const getPreviewPriceMarkupMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewPriceMarkup>>, TError,PreviewPriceMarkupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewPriceMarkup>>, TError,PreviewPriceMarkupMutationVariables, TContext> => {
+
+const mutationKey = getPreviewPriceMarkupMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewPriceMarkup>>, PreviewPriceMarkupMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewPriceMarkup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewPriceMarkupMutationResult = NonNullable<Awaited<ReturnType<typeof previewPriceMarkup>>>
+    export type PreviewPriceMarkupMutationBody = BodyType<PriceMarkupPreviewInput>
+    export type PreviewPriceMarkupMutationError = ErrorType<unknown>
+    export type PreviewPriceMarkupMutationVariables = {data: BodyType<PriceMarkupPreviewInput>}
+
+    /**
+ * @summary Preview a markup rule without changing products
+ */
+export const usePreviewPriceMarkup = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewPriceMarkup>>, TError,PreviewPriceMarkupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewPriceMarkup>>,
+        TError,
+        PreviewPriceMarkupMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewPriceMarkupMutationOptions(options));
+    }
+
+export const getApplyPriceMarkupUrl = () => {
+
+
+
+
+  return `/api/admin/pricing/apply`
+}
+
+/**
+ * @summary Apply a previewed markup rule atomically
+ */
+export const applyPriceMarkup = async (priceMarkupApplyInput: PriceMarkupApplyInput, options?: Parameters<typeof customFetch>[1]): Promise<PriceMarkupApplyResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PriceMarkupApplyResult>(getApplyPriceMarkupUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(priceMarkupApplyInput)
+  }
+);}
+
+
+
+
+
+export const getApplyPriceMarkupMutationKey = () => ['applyPriceMarkup'] as const;
+
+export const getApplyPriceMarkupMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyPriceMarkup>>, TError,ApplyPriceMarkupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof applyPriceMarkup>>, TError,ApplyPriceMarkupMutationVariables, TContext> => {
+
+const mutationKey = getApplyPriceMarkupMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof applyPriceMarkup>>, ApplyPriceMarkupMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  applyPriceMarkup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApplyPriceMarkupMutationResult = NonNullable<Awaited<ReturnType<typeof applyPriceMarkup>>>
+    export type ApplyPriceMarkupMutationBody = BodyType<PriceMarkupApplyInput>
+    export type ApplyPriceMarkupMutationError = ErrorType<void>
+    export type ApplyPriceMarkupMutationVariables = {data: BodyType<PriceMarkupApplyInput>}
+
+    /**
+ * @summary Apply a previewed markup rule atomically
+ */
+export const useApplyPriceMarkup = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyPriceMarkup>>, TError,ApplyPriceMarkupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof applyPriceMarkup>>,
+        TError,
+        ApplyPriceMarkupMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApplyPriceMarkupMutationOptions(options));
+    }
+
+export const getImportProductsUrl = () => {
+
+
+
+
+  return `/api/products/import`
+}
+
+/**
+ * @summary Import merchant inventory from a CSV or Excel file
+ */
+export const importProducts = async (productImportInput: ProductImportInput, options?: Parameters<typeof customFetch>[1]): Promise<ProductImportResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProductImportResult>(getImportProductsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(productImportInput)
+  }
+);}
+
+
+
+
+
+export const getImportProductsMutationKey = () => ['importProducts'] as const;
+
+export const getImportProductsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importProducts>>, TError,ImportProductsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importProducts>>, TError,ImportProductsMutationVariables, TContext> => {
+
+const mutationKey = getImportProductsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importProducts>>, ImportProductsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importProducts(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportProductsMutationResult = NonNullable<Awaited<ReturnType<typeof importProducts>>>
+    export type ImportProductsMutationBody = BodyType<ProductImportInput>
+    export type ImportProductsMutationError = ErrorType<void>
+    export type ImportProductsMutationVariables = {data: BodyType<ProductImportInput>}
+
+    /**
+ * @summary Import merchant inventory from a CSV or Excel file
+ */
+export const useImportProducts = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importProducts>>, TError,ImportProductsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importProducts>>,
+        TError,
+        ImportProductsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportProductsMutationOptions(options));
     }
 

@@ -9,6 +9,39 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Submit a spare-part request
+ */
+export const createPartRequestBodyCustomerNameMin = 2;
+export const createPartRequestBodyCustomerNameMax = 120;
+
+export const createPartRequestBodyContactPhoneMin = 7;
+export const createPartRequestBodyContactPhoneMax = 32;
+
+export const createPartRequestBodyPartDescriptionMin = 2;
+export const createPartRequestBodyPartDescriptionMax = 500;
+
+export const createPartRequestBodyMotorcycleModelMin = 2;
+export const createPartRequestBodyMotorcycleModelMax = 120;
+
+
+
+export const CreatePartRequestBody = zod.object({
+  "customerName": zod.string().min(createPartRequestBodyCustomerNameMin).max(createPartRequestBodyCustomerNameMax),
+  "contactPhone": zod.string().min(createPartRequestBodyContactPhoneMin).max(createPartRequestBodyContactPhoneMax),
+  "partDescription": zod.string().min(createPartRequestBodyPartDescriptionMin).max(createPartRequestBodyPartDescriptionMax),
+  "motorcycleModel": zod.string().min(createPartRequestBodyMotorcycleModelMin).max(createPartRequestBodyMotorcycleModelMax)
+})
+
+export const CreatePartRequestResponse = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.enum(['pending', 'contacted', 'resolved']),
+  "assignedMerchantId": zod.string().nullish(),
+  "saleAmountUsd": zod.number().nullish(),
+  "createdOrderId": zod.string().uuid().nullish()
+})
+
+
+/**
  * Returns server health status
  * @summary Health check
  */
@@ -168,6 +201,13 @@ export const ListProductsQueryParams = zod.object({
   "merchantId": zod.coerce.string().optional()
 })
 
+export const listProductsResponseItemsItemBasePriceUsdMin = 0;
+
+export const listProductsResponseItemsItemMarkupPercentMin = 0;
+export const listProductsResponseItemsItemMarkupPercentMax = 500;
+
+
+
 export const ListProductsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.string(),
@@ -180,6 +220,8 @@ export const ListProductsResponse = zod.object({
   "category": zod.string(),
   "description": zod.string(),
   "priceUsd": zod.number(),
+  "basePriceUsd": zod.number().min(listProductsResponseItemsItemBasePriceUsdMin).optional(),
+  "markupPercent": zod.number().min(listProductsResponseItemsItemMarkupPercentMin).max(listProductsResponseItemsItemMarkupPercentMax).optional(),
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
   "isVisible": zod.boolean(),
@@ -205,9 +247,11 @@ export const createProductBodyCategoryMax = 60;
 
 export const createProductBodyDescriptionMax = 1000;
 
-export const createProductBodyPriceUsdMin = 0;
+export const createProductBodyBasePriceUsdMin = 0;
+export const createProductBodyBasePriceUsdMax = 999999999.99;
 
 export const createProductBodyStockMin = 0;
+export const createProductBodyStockMax = 1000000;
 
 
 
@@ -216,12 +260,19 @@ export const CreateProductBody = zod.object({
   "sku": zod.string().min(1).max(createProductBodySkuMax),
   "category": zod.string().min(createProductBodyCategoryMin).max(createProductBodyCategoryMax),
   "description": zod.string().max(createProductBodyDescriptionMax),
-  "priceUsd": zod.number().min(createProductBodyPriceUsdMin),
-  "stock": zod.number().int().min(createProductBodyStockMin),
+  "basePriceUsd": zod.number().min(createProductBodyBasePriceUsdMin).max(createProductBodyBasePriceUsdMax),
+  "stock": zod.number().int().min(createProductBodyStockMin).max(createProductBodyStockMax),
   "imageUrl": zod.string().nullish(),
   "isVisible": zod.boolean(),
   "condition": zod.enum(['new', 'used', 'refurbished'])
 })
+
+export const createProductResponseBasePriceUsdMin = 0;
+
+export const createProductResponseMarkupPercentMin = 0;
+export const createProductResponseMarkupPercentMax = 500;
+
+
 
 export const CreateProductResponse = zod.object({
   "id": zod.string(),
@@ -234,6 +285,8 @@ export const CreateProductResponse = zod.object({
   "category": zod.string(),
   "description": zod.string(),
   "priceUsd": zod.number(),
+  "basePriceUsd": zod.number().min(createProductResponseBasePriceUsdMin).optional(),
+  "markupPercent": zod.number().min(createProductResponseMarkupPercentMin).max(createProductResponseMarkupPercentMax).optional(),
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
   "isVisible": zod.boolean(),
@@ -248,6 +301,13 @@ export const GetProductParams = zod.object({
   "productId": zod.coerce.string()
 })
 
+export const getProductResponseBasePriceUsdMin = 0;
+
+export const getProductResponseMarkupPercentMin = 0;
+export const getProductResponseMarkupPercentMax = 500;
+
+
+
 export const GetProductResponse = zod.object({
   "id": zod.string(),
   "merchantId": zod.string(),
@@ -259,6 +319,8 @@ export const GetProductResponse = zod.object({
   "category": zod.string(),
   "description": zod.string(),
   "priceUsd": zod.number(),
+  "basePriceUsd": zod.number().min(getProductResponseBasePriceUsdMin).optional(),
+  "markupPercent": zod.number().min(getProductResponseMarkupPercentMin).max(getProductResponseMarkupPercentMax).optional(),
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
   "isVisible": zod.boolean(),
@@ -281,9 +343,11 @@ export const updateProductBodyCategoryMax = 60;
 
 export const updateProductBodyDescriptionMax = 1000;
 
-export const updateProductBodyPriceUsdMin = 0;
+export const updateProductBodyBasePriceUsdMin = 0;
+export const updateProductBodyBasePriceUsdMax = 999999999.99;
 
 export const updateProductBodyStockMin = 0;
+export const updateProductBodyStockMax = 1000000;
 
 
 
@@ -291,12 +355,19 @@ export const UpdateProductBody = zod.object({
   "name": zod.string().min(updateProductBodyNameMin).max(updateProductBodyNameMax).optional(),
   "category": zod.string().min(updateProductBodyCategoryMin).max(updateProductBodyCategoryMax).optional(),
   "description": zod.string().max(updateProductBodyDescriptionMax).optional(),
-  "priceUsd": zod.number().min(updateProductBodyPriceUsdMin).optional(),
-  "stock": zod.number().int().min(updateProductBodyStockMin).optional(),
+  "basePriceUsd": zod.number().min(updateProductBodyBasePriceUsdMin).max(updateProductBodyBasePriceUsdMax).optional(),
+  "stock": zod.number().int().min(updateProductBodyStockMin).max(updateProductBodyStockMax).optional(),
   "imageUrl": zod.string().nullish(),
   "isVisible": zod.boolean().optional(),
   "condition": zod.enum(['new', 'used', 'refurbished']).optional()
 })
+
+export const updateProductResponseBasePriceUsdMin = 0;
+
+export const updateProductResponseMarkupPercentMin = 0;
+export const updateProductResponseMarkupPercentMax = 500;
+
+
 
 export const UpdateProductResponse = zod.object({
   "id": zod.string(),
@@ -309,6 +380,8 @@ export const UpdateProductResponse = zod.object({
   "category": zod.string(),
   "description": zod.string(),
   "priceUsd": zod.number(),
+  "basePriceUsd": zod.number().min(updateProductResponseBasePriceUsdMin).optional(),
+  "markupPercent": zod.number().min(updateProductResponseMarkupPercentMin).max(updateProductResponseMarkupPercentMax).optional(),
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
   "isVisible": zod.boolean(),
@@ -415,6 +488,7 @@ export const ListOrdersResponse = zod.object({
  */
 export const createOrderBodyItemsItemQuantityMax = 20;
 
+export const createOrderBodyItemsMax = 50;
 
 export const createOrderBodyCustomerNameMin = 2;
 export const createOrderBodyCustomerNameMax = 120;
@@ -427,17 +501,21 @@ export const createOrderBodyDeliveryCityMax = 80;
 
 export const createOrderBodyPickupNotesMax = 500;
 
+export const createOrderBodyIdempotencyKeyMin = 8;
+export const createOrderBodyIdempotencyKeyMax = 128;
+
 
 
 export const CreateOrderBody = zod.object({
   "items": zod.array(zod.object({
   "productId": zod.string(),
   "quantity": zod.number().int().min(1).max(createOrderBodyItemsItemQuantityMax)
-})).min(1),
+})).min(1).max(createOrderBodyItemsMax),
   "customerName": zod.string().min(createOrderBodyCustomerNameMin).max(createOrderBodyCustomerNameMax),
   "customerPhone": zod.string().min(createOrderBodyCustomerPhoneMin).max(createOrderBodyCustomerPhoneMax),
   "deliveryCity": zod.string().min(createOrderBodyDeliveryCityMin).max(createOrderBodyDeliveryCityMax),
-  "pickupNotes": zod.string().max(createOrderBodyPickupNotesMax).optional()
+  "pickupNotes": zod.string().max(createOrderBodyPickupNotesMax).optional(),
+  "idempotencyKey": zod.string().min(createOrderBodyIdempotencyKeyMin).max(createOrderBodyIdempotencyKeyMax).optional()
 })
 
 export const CreateOrderResponse = zod.object({
@@ -641,6 +719,60 @@ export const UpdateOrderStatusResponse = zod.object({
   "avgScore": zod.number(),
   "totalCount": zod.number().int()
 })]).optional()
+})
+
+
+/**
+ * @summary Update a part request and record an approved quote
+ */
+export const UpdatePartRequestParams = zod.object({
+  "requestId": zod.coerce.string().uuid()
+})
+
+export const updatePartRequestBodySaleAmountUsdMin = 0.01;
+export const updatePartRequestBodySaleAmountUsdMax = 999999999.99;
+
+
+
+export const UpdatePartRequestBody = zod.object({
+  "status": zod.enum(['pending', 'contacted', 'resolved']),
+  "merchantId": zod.string().uuid().nullish(),
+  "saleAmountUsd": zod.number().min(updatePartRequestBodySaleAmountUsdMin).max(updatePartRequestBodySaleAmountUsdMax).optional()
+})
+
+export const UpdatePartRequestResponse = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.enum(['pending', 'contacted', 'resolved']),
+  "assignedMerchantId": zod.string().nullish(),
+  "saleAmountUsd": zod.number().nullish(),
+  "createdOrderId": zod.string().uuid().nullish()
+})
+
+
+/**
+ * @summary Update a part request through the admin route
+ */
+export const UpdateAdminPartRequestParams = zod.object({
+  "requestId": zod.coerce.string().uuid()
+})
+
+export const updateAdminPartRequestBodySaleAmountUsdMin = 0.01;
+export const updateAdminPartRequestBodySaleAmountUsdMax = 999999999.99;
+
+
+
+export const UpdateAdminPartRequestBody = zod.object({
+  "status": zod.enum(['pending', 'contacted', 'resolved']),
+  "merchantId": zod.string().uuid().nullish(),
+  "saleAmountUsd": zod.number().min(updateAdminPartRequestBodySaleAmountUsdMin).max(updateAdminPartRequestBodySaleAmountUsdMax).optional()
+})
+
+export const UpdateAdminPartRequestResponse = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.enum(['pending', 'contacted', 'resolved']),
+  "assignedMerchantId": zod.string().nullish(),
+  "saleAmountUsd": zod.number().nullish(),
+  "createdOrderId": zod.string().uuid().nullish()
 })
 
 
@@ -868,6 +1000,137 @@ export const UpdateUserRoleResponse = zod.object({
   "role": zod.enum(['customer', 'merchant', 'admin', 'SUPER_ADMIN']),
   "isMaster": zod.boolean(),
   "merchantId": zod.string().nullable()
+})
+
+
+/**
+ * @summary List markup rules for the super administrator
+ */
+export const listPriceMarkupRulesResponseMatcherMax = 120;
+
+export const listPriceMarkupRulesResponseMarkupPercentMin = 0;
+export const listPriceMarkupRulesResponseMarkupPercentMax = 500;
+
+
+
+export const ListPriceMarkupRulesResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "scope": zod.enum(['global', 'category', 'match']),
+  "matcher": zod.string().max(listPriceMarkupRulesResponseMatcherMax),
+  "markupPercent": zod.number().min(listPriceMarkupRulesResponseMarkupPercentMin).max(listPriceMarkupRulesResponseMarkupPercentMax),
+  "isActive": zod.boolean(),
+  "createdBy": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const ListPriceMarkupRulesResponse = zod.array(ListPriceMarkupRulesResponseItem)
+
+
+/**
+ * @summary Preview a markup rule without changing products
+ */
+export const previewPriceMarkupBodyMatcherMax = 120;
+
+export const previewPriceMarkupBodyMarkupPercentMin = 0;
+export const previewPriceMarkupBodyMarkupPercentMax = 500;
+
+
+
+export const PreviewPriceMarkupBody = zod.object({
+  "scope": zod.enum(['global', 'category', 'match']),
+  "matcher": zod.string().max(previewPriceMarkupBodyMatcherMax).optional(),
+  "markupPercent": zod.number().min(previewPriceMarkupBodyMarkupPercentMin).max(previewPriceMarkupBodyMarkupPercentMax)
+})
+
+export const previewPriceMarkupResponsePreviewTokenMin = 64;
+export const previewPriceMarkupResponsePreviewTokenMax = 64;
+
+
+
+export const PreviewPriceMarkupResponse = zod.object({
+  "matchedProductCount": zod.number().int(),
+  "changedProductCount": zod.number().int(),
+  "previewToken": zod.string().min(previewPriceMarkupResponsePreviewTokenMin).max(previewPriceMarkupResponsePreviewTokenMax),
+  "sample": zod.array(zod.object({
+  "productId": zod.string().uuid(),
+  "name": zod.string(),
+  "sku": zod.string(),
+  "basePriceUsd": zod.number(),
+  "currentPriceUsd": zod.number(),
+  "newPriceUsd": zod.number(),
+  "currentMarkupPercent": zod.number(),
+  "newMarkupPercent": zod.number()
+}))
+})
+
+
+/**
+ * @summary Apply a previewed markup rule atomically
+ */
+export const applyPriceMarkupBodyMatcherMax = 120;
+
+export const applyPriceMarkupBodyMarkupPercentMin = 0;
+export const applyPriceMarkupBodyMarkupPercentMax = 500;
+
+export const applyPriceMarkupBodyExpectedProductCountMin = 0;
+export const applyPriceMarkupBodyExpectedProductCountMax = 1000;
+
+export const applyPriceMarkupBodyPreviewTokenMin = 64;
+export const applyPriceMarkupBodyPreviewTokenMax = 64;
+
+
+
+export const ApplyPriceMarkupBody = zod.object({
+  "scope": zod.enum(['global', 'category', 'match']),
+  "matcher": zod.string().max(applyPriceMarkupBodyMatcherMax).optional(),
+  "markupPercent": zod.number().min(applyPriceMarkupBodyMarkupPercentMin).max(applyPriceMarkupBodyMarkupPercentMax),
+  "expectedProductCount": zod.number().int().min(applyPriceMarkupBodyExpectedProductCountMin).max(applyPriceMarkupBodyExpectedProductCountMax),
+  "previewToken": zod.string().min(applyPriceMarkupBodyPreviewTokenMin).max(applyPriceMarkupBodyPreviewTokenMax)
+})
+
+export const applyPriceMarkupResponseRuleMatcherMax = 120;
+
+export const applyPriceMarkupResponseRuleMarkupPercentMin = 0;
+export const applyPriceMarkupResponseRuleMarkupPercentMax = 500;
+
+
+
+export const ApplyPriceMarkupResponse = zod.object({
+  "rule": zod.object({
+  "id": zod.string().uuid(),
+  "scope": zod.enum(['global', 'category', 'match']),
+  "matcher": zod.string().max(applyPriceMarkupResponseRuleMatcherMax),
+  "markupPercent": zod.number().min(applyPriceMarkupResponseRuleMarkupPercentMin).max(applyPriceMarkupResponseRuleMarkupPercentMax),
+  "isActive": zod.boolean(),
+  "createdBy": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "affectedProducts": zod.number().int(),
+  "changedProducts": zod.number().int()
+})
+
+
+/**
+ * @summary Import merchant inventory from a CSV or Excel file
+ */
+export const importProductsBodyFileDataMax = 10000000;
+
+export const importProductsBodyFileNameMax = 120;
+
+
+
+export const ImportProductsBody = zod.object({
+  "fileData": zod.string().min(1).max(importProductsBodyFileDataMax),
+  "fileName": zod.string().min(1).max(importProductsBodyFileNameMax)
+})
+
+export const ImportProductsResponse = zod.object({
+  "success": zod.boolean(),
+  "importedCount": zod.number().int(),
+  "errorsCount": zod.number().int(),
+  "errors": zod.array(zod.object({
+  "row": zod.number().int(),
+  "error": zod.string()
+}))
 })
 
 

@@ -17,6 +17,13 @@ export interface Product {
   category: string;
   description: string;
   priceUsd: number;
+  /** @minimum 0 */
+  basePriceUsd?: number;
+  /**
+     * @minimum 0
+     * @maximum 500
+     */
+  markupPercent?: number;
   stock: number;
   /** @nullable */
   imageUrl: string | null;

@@ -1,5 +1,6 @@
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -10,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -60,6 +62,8 @@ export const productsTable = pgTable("products", {
   location: text("location"),
   description: text("description").notNull().default(""),
   priceUsd: numeric("price_usd", { precision: 14, scale: 2, mode: "number" }).notNull(),
+  basePriceUsd: numeric("base_price_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
+  markupPercent: numeric("markup_percent", { precision: 6, scale: 2, mode: "number" }).notNull().default(0),
   stock: integer("stock").notNull().default(0),
   imageUrl: text("image_url"),
   isVisible: boolean("is_visible").notNull().default(true),
@@ -70,6 +74,14 @@ export const productsTable = pgTable("products", {
   merchantSkuUnique: uniqueIndex("products_merchant_sku_unique").on(table.merchantId, table.sku),
   productsCategoryIsVisibleIdx: index("products_category_is_visible_idx").on(table.category, table.isVisible),
   productsMerchantIdIsVisibleIdx: index("products_merchant_id_is_visible_idx").on(table.merchantId, table.isVisible),
+  productsPricesNonNegative: check(
+    "products_prices_nonnegative",
+    sql`${table.priceUsd} >= 0 AND ${table.basePriceUsd} >= 0`,
+  ),
+  productsMarkupRange: check(
+    "products_markup_percent_range",
+    sql`${table.markupPercent} >= 0 AND ${table.markupPercent} <= 500`,
+  ),
 }));
 
 export const ordersTable = pgTable("orders", {
@@ -101,8 +113,62 @@ export const orderItemsTable = pgTable("order_items", {
   quantity: integer("quantity").notNull(),
   unitPriceUsd: numeric("unit_price_usd", { precision: 14, scale: 2, mode: "number" }).notNull(),
   subtotalUsd: numeric("subtotal_usd", { precision: 14, scale: 2, mode: "number" }).notNull(),
+  baseUnitPriceUsd: numeric("base_unit_price_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
+  markupPercent: numeric("markup_percent", { precision: 6, scale: 2, mode: "number" }).notNull().default(0),
+  merchantSubtotalUsd: numeric("merchant_subtotal_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
+  platformProfitUsd: numeric("platform_profit_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
 }, (table) => ({
   orderItemsMerchantIdIdx: index("order_items_merchant_id_idx").on(table.merchantId),
+  orderItemsQuantityPositive: check("order_items_quantity_positive", sql`${table.quantity} > 0`),
+  orderItemsFinancialsNonNegative: check(
+    "order_items_financials_nonnegative",
+    sql`${table.unitPriceUsd} >= 0 AND ${table.subtotalUsd} >= 0 AND ${table.baseUnitPriceUsd} >= 0 AND ${table.merchantSubtotalUsd} >= 0 AND ${table.platformProfitUsd} >= 0`,
+  ),
+  orderItemsMarkupRange: check(
+    "order_items_markup_percent_range",
+    sql`${table.markupPercent} >= 0 AND ${table.markupPercent} <= 500`,
+  ),
+}));
+
+export const priceMarkupRulesTable = pgTable("price_markup_rules", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  scope: text("scope").notNull(),
+  matcher: text("matcher").notNull().default(""),
+  markupPercent: numeric("markup_percent", { precision: 6, scale: 2, mode: "number" }).notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  activeRuleTargetUnique: uniqueIndex("price_markup_rules_active_target_unique")
+    .on(table.scope, table.matcher)
+    .where(sql`${table.isActive} = true`),
+  activeRuleLookupIdx: index("price_markup_rules_active_lookup_idx").on(table.isActive, table.scope),
+  ruleScopeCheck: check(
+    "price_markup_rules_scope_check",
+    sql`${table.scope} IN ('global', 'category', 'match')`,
+  ),
+  ruleMatcherCheck: check(
+    "price_markup_rules_matcher_check",
+    sql`(${table.scope} = 'global' AND ${table.matcher} = '') OR (${table.scope} <> 'global' AND length(trim(${table.matcher})) BETWEEN 1 AND 120)`,
+  ),
+  ruleMarkupRange: check(
+    "price_markup_rules_markup_range",
+    sql`${table.markupPercent} >= 0 AND ${table.markupPercent} <= 500`,
+  ),
+}));
+
+export const priceMarkupAuditTable = pgTable("price_markup_audits", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  ruleId: uuid("rule_id").notNull(),
+  scope: text("scope").notNull(),
+  matcher: text("matcher").notNull().default(""),
+  markupPercent: numeric("markup_percent", { precision: 6, scale: 2, mode: "number" }).notNull(),
+  affectedProducts: integer("affected_products").notNull(),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  auditRuleIdx: index("price_markup_audits_rule_id_idx").on(table.ruleId),
+  auditCreatedAtIdx: index("price_markup_audits_created_at_idx").on(table.createdAt),
 }));
 
 export const paymentsTable = pgTable("payments", {
@@ -187,6 +253,8 @@ export const insertPaymentReceiverSettingsSchema = createInsertSchema(paymentRec
 export const insertDeliveryLocationSchema = createInsertSchema(deliveryLocationsTable).omit({ id: true, createdAt: true });
 export const insertOrderRatingSchema = createInsertSchema(orderRatingsTable).omit({ id: true, createdAt: true });
 export const insertPartRequestSchema = createInsertSchema(partRequestsTable).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertPriceMarkupRuleSchema = createInsertSchema(priceMarkupRulesTable).omit({ id: true, createdAt: true });
+export const insertPriceMarkupAuditSchema = createInsertSchema(priceMarkupAuditTable).omit({ id: true, createdAt: true });
 
 export const insertMerchantProfileSchema = createInsertSchema(merchantsTable).pick({
   businessName: true,
@@ -210,6 +278,8 @@ export type PaymentReceiverSettings = typeof paymentReceiverSettingsTable.$infer
 export type DeliveryLocation = typeof deliveryLocationsTable.$inferSelect;
 export type OrderRating = typeof orderRatingsTable.$inferSelect;
 export type PartRequest = typeof partRequestsTable.$inferSelect;
+export type PriceMarkupRule = typeof priceMarkupRulesTable.$inferSelect;
+export type PriceMarkupAudit = typeof priceMarkupAuditTable.$inferSelect;
 export type InsertProduct = z.infer<typeof insertProductSchema>;
 export type InsertMerchantProfile = z.infer<typeof insertMerchantProfileSchema>;
 export type InsertPartRequest = z.infer<typeof insertPartRequestSchema>;

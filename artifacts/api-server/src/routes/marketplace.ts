@@ -2832,7 +2832,8 @@ const updatePartRequestHandler = async (req: any, res: any, next: any) => {
     if (error && typeof error === "object" && "statusCode" in error) {
       const statusCode = Number((error as { statusCode?: number }).statusCode);
       if (statusCode === 400 || statusCode === 409) {
-        res.status(statusCode).json({ error: (error as Error).message });
+        const message = error instanceof Error ? error.message : "No se pudo actualizar la solicitud.";
+        res.status(statusCode).json({ error: message });
         return;
       }
     }

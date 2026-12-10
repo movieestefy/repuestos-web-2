@@ -16,7 +16,7 @@ import {
   productsTable,
 } from "@workspace/db";
 import { adminLimiter } from "../middlewares/rateLimiters";
-import { calculatePublicPrice, MAX_MARKUP_TARGET_PRODUCTS, resolveMarkupPercent } from "../lib/pricing";
+import { calculatePublicPrice, MAX_MARKUP_TARGET_PRODUCTS, resolveMarkupPercent, roundUsd } from "../lib/pricing";
 import { requireAuth, type RequestWithUser } from "./auth";
 import type { PriceMarkupRule } from "@workspace/db";
 

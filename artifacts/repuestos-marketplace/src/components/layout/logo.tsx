@@ -12,13 +12,17 @@ export interface LogoProps {
 
 export function Logo({ compact = false }: LogoProps) {
   return (
-    <Link href="/" className="flex items-center gap-3" data-testid="link-brand">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary shadow-sm">
-        <Wrench className="h-5 w-5" strokeWidth={2.6} />
+    <Link
+      href="/"
+      className="inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+      data-testid="link-brand"
+    >
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-secondary text-secondary-foreground">
+        <Wrench className="h-4 w-4" strokeWidth={1.75} />
       </span>
       {!compact && (
-        <span className="font-display text-[1.15rem] font-bold tracking-[-.03em] text-sidebar-foreground">
-          RUTA <span className="text-secondary">44</span>
+        <span className="font-display text-[17px] font-semibold leading-none tracking-[-0.015em] text-sidebar-foreground">
+          Ruta <span className="text-secondary">44</span>
         </span>
       )}
     </Link>

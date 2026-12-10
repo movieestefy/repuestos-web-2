@@ -1,6 +1,7 @@
 /**
  * @file app-header.tsx
- * Top navigation bar containing logo, main nav links, cart indicator, user profile shortcut, and mobile menu.
+ * Top navigation bar containing daily rate strip, brand logo, main nav links,
+ * cart indicator, account menu, and mobile drawer.
  */
 
 import { useState, useRef, useEffect } from 'react';
@@ -54,7 +55,6 @@ export function AppHeader() {
 
   const isAuthenticated = Boolean(user || isSignedIn);
 
-  // Close account dropdown on outside click
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (accountRef.current && !accountRef.current.contains(event.target as Node)) {
@@ -90,65 +90,71 @@ export function AppHeader() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-sidebar-border bg-sidebar text-sidebar-foreground shadow-sm">
-      {/* TopBar: Daily Rate & Coverage Status */}
-      <div className="border-b border-sidebar-border/60 bg-black/15 py-1.5 text-xs text-sidebar-foreground/80">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-10">
+    <header className="sticky top-0 z-40 border-b border-sidebar-border bg-sidebar text-sidebar-foreground">
+      {/* Top strip: daily exchange rate & coverage */}
+      <div className="border-b border-sidebar-border/80 bg-black/15">
+        <div className="mx-auto flex h-8 max-w-[1440px] items-center justify-between px-4 text-xs text-sidebar-foreground/75 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-            <span className="font-mono text-[11px] sm:text-xs min-h-[20px] min-w-[225px] inline-flex items-center">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
+              <span className="text-sidebar-foreground/65">Tasa del día</span>
               {todayRate?.value ? (
-                <>
-                  Tasa del día: <strong className="ml-1 text-secondary">Bs. {Number(todayRate.value).toFixed(2)}</strong>&nbsp;/ $1 USD
-                </>
-              ) : (
-                <span className="inline-flex items-center gap-1.5">
-                  <span>Tasa del día:</span>
-                  <span className="h-3.5 w-16 animate-pulse rounded bg-sidebar-foreground/20" />
-                  <span>/ $1 USD</span>
+                <span className="font-medium text-secondary">
+                  Bs. {Number(todayRate.value).toFixed(2)} / $1
                 </span>
+              ) : (
+                <span className="inline-block h-3 w-16 rounded bg-sidebar-foreground/15" />
               )}
             </span>
           </div>
-          <div className="hidden items-center gap-3 font-mono text-[11px] text-sidebar-foreground/70 sm:flex">
+          <div className="hidden items-center gap-3 text-xs text-sidebar-foreground/65 sm:flex">
             <span>Entregas en Barinas</span>
-            <span className="text-sidebar-border">•</span>
-            <span className="text-secondary/90">Pago Móvil Seguro</span>
+            <span className="text-sidebar-border">·</span>
+            <span>Pago móvil verificado</span>
           </div>
         </div>
       </div>
 
-      <div className="mx-auto flex h-[4.2rem] max-w-[1440px] items-center gap-6 px-4 sm:px-6 lg:px-10">
+      {/* Primary navigation row */}
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-6 px-4 sm:px-6 lg:px-8">
         <Logo />
-        <div className="hidden h-7 w-px bg-sidebar-border md:block" />
+        <div className="hidden h-5 w-px bg-sidebar-border md:block" />
+
         <nav className="hidden items-center gap-1 md:flex" aria-label="Navegación principal">
-          {links.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
-                location === href
-                  ? 'bg-sidebar-accent font-semibold text-secondary'
-                  : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground'
-              }`}
-              data-testid={`link-nav-${label.toLowerCase().replaceAll(' ', '-')}`}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </Link>
-          ))}
+          {links.map(({ href, label, icon: Icon }) => {
+            const active = location === href;
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
+                  active
+                    ? 'bg-sidebar-accent text-sidebar-foreground'
+                    : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'
+                }`}
+                data-testid={`link-nav-${label.toLowerCase().replaceAll(' ', '-')}`}
+              >
+                <Icon
+                  className={`h-4 w-4 ${active ? 'text-secondary' : 'text-sidebar-foreground/60'}`}
+                  strokeWidth={1.5}
+                />
+                <span>{label}</span>
+              </Link>
+            );
+          })}
         </nav>
+
         <div className="ml-auto flex items-center gap-2">
           <Link
             href="/cart"
-            className="relative grid h-10 w-10 place-items-center rounded-lg text-sidebar-foreground/80 transition hover:bg-sidebar-accent hover:text-secondary"
+            className="relative grid h-9 w-9 place-items-center rounded-lg text-sidebar-foreground/80 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             aria-label="Ver carrito"
             data-testid="link-cart"
           >
-            <ShoppingCart className="h-5 w-5" />
+            <ShoppingCart className="h-[18px] w-[18px]" strokeWidth={1.5} />
             {totalItems > 0 && (
               <span
-                className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-secondary px-1 font-mono text-[10px] font-bold text-primary"
+                className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-md bg-secondary px-1 font-mono text-[11px] font-medium tabular-nums text-secondary-foreground"
                 data-testid="text-cart-count"
               >
                 {totalItems}
@@ -161,34 +167,34 @@ export function AppHeader() {
             <button
               type="button"
               onClick={() => setAccountOpen((prev) => !prev)}
-              className="flex items-center gap-2 rounded-lg border border-sidebar-border px-3 py-2 text-sm text-sidebar-foreground/80 transition hover:border-secondary hover:text-secondary"
+              className="flex h-9 items-center gap-2 rounded-lg border border-sidebar-border px-3 text-sm font-medium text-sidebar-foreground/85 transition-colors duration-150 hover:border-sidebar-foreground/30 hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               data-testid="link-account"
             >
-              <UserCircle className="h-4 w-4 text-secondary" />
+              <UserCircle className="h-4 w-4 text-sidebar-foreground/65" strokeWidth={1.5} />
               <span className="max-w-[120px] truncate">
                 {isAuthenticated
                   ? user?.name?.split(' ')[0] ?? clerkUser?.firstName ?? 'Mi cuenta'
                   : 'Mi cuenta'}
               </span>
               <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                className={`h-4 w-4 text-sidebar-foreground/55 transition-transform duration-150 ${
                   accountOpen ? 'rotate-180' : ''
                 }`}
+                strokeWidth={1.5}
               />
             </button>
 
             {accountOpen && (
-              <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl border border-border bg-card p-3 text-card-foreground shadow-2xl z-50">
+              <div className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-border bg-card p-3 text-card-foreground shadow-workshop">
                 {isAuthenticated ? (
                   <>
-                    {/* User Identity Header */}
-                    <div className="rounded-xl bg-muted/60 p-3">
+                    <div className="rounded-lg bg-muted/70 p-3">
                       <div className="flex items-center gap-3">
-                        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary/20 text-secondary font-bold font-mono text-sm">
+                        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary font-mono text-sm font-medium text-primary-foreground">
                           {(user?.name || clerkUser?.fullName || 'U').charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-bold text-foreground">
+                          <p className="truncate text-sm font-medium text-foreground">
                             {user?.name ?? clerkUser?.fullName ?? 'Usuario'}
                           </p>
                           <p className="truncate text-xs text-muted-foreground">
@@ -196,21 +202,20 @@ export function AppHeader() {
                           </p>
                         </div>
                       </div>
-                      <div className="mt-2.5 flex items-center gap-1.5">
-                        <ShieldCheck className="h-3.5 w-3.5 text-accent" />
-                        <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-mono font-medium text-accent uppercase tracking-wider">
+                      <div className="mt-2.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        <span>
                           {user?.role === 'SUPER_ADMIN'
                             ? 'Superadministrador'
                             : user?.role === 'merchant'
-                            ? 'Comerciante'
-                            : 'Cliente'}
+                              ? 'Comerciante'
+                              : 'Cliente'}
                         </span>
                       </div>
                     </div>
 
                     <div className="my-2 h-px bg-border" />
 
-                    {/* Actions List */}
                     <div className="space-y-1">
                       <button
                         type="button"
@@ -218,10 +223,10 @@ export function AppHeader() {
                           setAccountOpen(false);
                           setLocation('/settings');
                         }}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground hover:bg-muted transition text-left"
+                        className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground transition-colors duration-150 hover:bg-muted"
                         data-testid="button-account-settings"
                       >
-                        <Settings className="h-4 w-4 text-muted-foreground" />
+                        <Settings className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                         <span>Ajustes del usuario</span>
                       </button>
 
@@ -231,11 +236,11 @@ export function AppHeader() {
                           setAccountOpen(false);
                           openUserProfile?.();
                         }}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground hover:bg-muted transition text-left"
+                        className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground transition-colors duration-150 hover:bg-muted"
                         data-testid="button-account-clerk-profile"
                       >
-                        <UserCheck className="h-4 w-4 text-muted-foreground" />
-                        <span>Gestionar perfil y seguridad</span>
+                        <UserCheck className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+                        <span>Perfil y seguridad</span>
                       </button>
 
                       <button
@@ -244,10 +249,10 @@ export function AppHeader() {
                           setAccountOpen(false);
                           setLocation('/orders');
                         }}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground hover:bg-muted transition text-left"
+                        className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground transition-colors duration-150 hover:bg-muted"
                         data-testid="button-account-orders"
                       >
-                        <ClipboardList className="h-4 w-4 text-muted-foreground" />
+                        <ClipboardList className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                         <span>Mis pedidos</span>
                       </button>
 
@@ -259,9 +264,9 @@ export function AppHeader() {
                               setAccountOpen(false);
                               setLocation('/inventory');
                             }}
-                            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground hover:bg-muted transition text-left"
+                            className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground transition-colors duration-150 hover:bg-muted"
                           >
-                            <Boxes className="h-4 w-4 text-muted-foreground" />
+                            <Boxes className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                             <span>Inventario</span>
                           </button>
                           <button
@@ -270,9 +275,9 @@ export function AppHeader() {
                               setAccountOpen(false);
                               setLocation('/dashboard');
                             }}
-                            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground hover:bg-muted transition text-left"
+                            className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground transition-colors duration-150 hover:bg-muted"
                           >
-                            <Gauge className="h-4 w-4 text-muted-foreground" />
+                            <Gauge className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                             <span>Panel de control</span>
                           </button>
                         </>
@@ -281,26 +286,22 @@ export function AppHeader() {
 
                     <div className="my-2 h-px bg-border" />
 
-                    {/* Sign Out Button */}
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-destructive hover:bg-destructive/10 transition text-left"
+                      className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-destructive transition-colors duration-150 hover:bg-destructive/10"
                       data-testid="button-account-logout"
                     >
-                      <LogOut className="h-4 w-4" />
+                      <LogOut className="h-4 w-4" strokeWidth={1.5} />
                       <span>Cerrar sesión</span>
                     </button>
                   </>
                 ) : (
                   <>
-                    <div className="p-2 text-center">
-                      <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-secondary/15 text-secondary">
-                        <UserCircle className="h-6 w-6" />
-                      </div>
-                      <p className="mt-2 text-sm font-bold text-foreground">Mi cuenta</p>
-                      <p className="text-xs text-muted-foreground">
-                        Accede para ver tus pedidos y datos.
+                    <div className="p-2">
+                      <p className="text-sm font-medium text-foreground">Mi cuenta</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Accede para consultar tus pedidos y datos de compra.
                       </p>
                     </div>
 
@@ -311,10 +312,10 @@ export function AppHeader() {
                           setAccountOpen(false);
                           setLocation('/sign-in');
                         }}
-                        className="w-full justify-center gap-2 text-xs h-9"
+                        className="h-9 w-full justify-center gap-2 rounded-lg text-sm font-medium"
                         data-testid="button-account-login"
                       >
-                        <LogIn className="h-3.5 w-3.5" />
+                        <LogIn className="h-4 w-4" strokeWidth={1.5} />
                         <span>Iniciar sesión</span>
                       </Button>
                       <Button
@@ -324,10 +325,10 @@ export function AppHeader() {
                           setAccountOpen(false);
                           setLocation('/sign-up');
                         }}
-                        className="w-full justify-center gap-2 text-xs h-9"
+                        className="h-9 w-full justify-center gap-2 rounded-lg text-sm font-medium"
                         data-testid="button-account-register"
                       >
-                        <UserPlus className="h-3.5 w-3.5" />
+                        <UserPlus className="h-4 w-4" strokeWidth={1.5} />
                         <span>Crear cuenta</span>
                       </Button>
                     </div>
@@ -340,9 +341,9 @@ export function AppHeader() {
                         setAccountOpen(false);
                         setLocation('/settings');
                       }}
-                      className="flex w-full items-center justify-center gap-1.5 py-1 text-xs text-muted-foreground hover:text-foreground transition"
+                      className="flex h-8 w-full items-center justify-center gap-2 rounded-lg text-xs text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
                     >
-                      <Settings className="h-3.5 w-3.5" />
+                      <Settings className="h-4 w-4" strokeWidth={1.5} />
                       <span>Ajustes del sistema</span>
                     </button>
                   </>
@@ -353,12 +354,16 @@ export function AppHeader() {
 
           <button
             type="button"
-            className="grid h-10 w-10 place-items-center rounded-lg text-sidebar-foreground md:hidden"
+            className="grid h-9 w-9 place-items-center rounded-lg text-sidebar-foreground transition-colors duration-150 hover:bg-sidebar-accent md:hidden"
             onClick={() => setMobileOpen((open) => !open)}
             aria-label="Abrir menú"
             data-testid="button-mobile-menu"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileOpen ? (
+              <X className="h-5 w-5" strokeWidth={1.5} />
+            ) : (
+              <Menu className="h-5 w-5" strokeWidth={1.5} />
+            )}
           </button>
         </div>
       </div>
@@ -372,37 +377,36 @@ export function AppHeader() {
                 key={href}
                 href={href}
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent"
+                className="flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm text-sidebar-foreground/85 transition-colors duration-150 hover:bg-sidebar-accent"
                 data-testid={`link-mobile-${label.toLowerCase().replaceAll(' ', '-')}`}
               >
-                <Icon className="h-4 w-4" />
-                {label}
+                <Icon className="h-4 w-4 text-sidebar-foreground/65" strokeWidth={1.5} />
+                <span>{label}</span>
               </Link>
             ))}
             {(user?.role === 'admin' || user?.role === 'SUPER_ADMIN' || user?.role === 'merchant') && (
               <Link
                 href="/inventory"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent"
+                className="flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm text-sidebar-foreground/85 transition-colors duration-150 hover:bg-sidebar-accent"
                 data-testid="link-mobile-inventario"
               >
-                <Boxes className="h-4 w-4" />
-                Inventario
+                <Boxes className="h-4 w-4 text-sidebar-foreground/65" strokeWidth={1.5} />
+                <span>Inventario</span>
               </Link>
             )}
 
             <div className="my-2 h-px bg-sidebar-border" />
 
-            {/* Mobile Account Section */}
             {isAuthenticated ? (
-              <div className="rounded-xl bg-sidebar-accent/50 p-3 space-y-2">
-                <div className="flex items-center gap-2.5">
-                  <UserCircle className="h-5 w-5 text-secondary" />
+              <div className="space-y-1 rounded-lg bg-sidebar-accent/50 p-3">
+                <div className="flex items-center gap-2.5 pb-1">
+                  <UserCircle className="h-4 w-4 text-sidebar-foreground/70" strokeWidth={1.5} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-sidebar-foreground">
+                    <p className="truncate text-sm font-medium text-sidebar-foreground">
                       {user?.name ?? clerkUser?.fullName ?? 'Usuario'}
                     </p>
-                    <p className="truncate text-xs text-sidebar-foreground/70">
+                    <p className="truncate text-xs text-sidebar-foreground/65">
                       {user?.email ?? clerkUser?.primaryEmailAddress?.emailAddress ?? ''}
                     </p>
                   </div>
@@ -410,9 +414,9 @@ export function AppHeader() {
                 <Link
                   href="/settings"
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent"
+                  className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent"
                 >
-                  <Settings className="h-4 w-4" />
+                  <Settings className="h-4 w-4 text-sidebar-foreground/60" strokeWidth={1.5} />
                   <span>Ajustes del usuario</span>
                 </Link>
                 <button
@@ -421,17 +425,17 @@ export function AppHeader() {
                     setMobileOpen(false);
                     openUserProfile?.();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent text-left"
+                  className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent"
                 >
-                  <UserCheck className="h-4 w-4" />
-                  <span>Gestionar perfil y seguridad</span>
+                  <UserCheck className="h-4 w-4 text-sidebar-foreground/60" strokeWidth={1.5} />
+                  <span>Perfil y seguridad</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-xs font-medium text-rose-400 hover:bg-rose-500/10 text-left"
+                  className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm text-rose-400 hover:bg-rose-500/10"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-4 w-4" strokeWidth={1.5} />
                   <span>Cerrar sesión</span>
                 </button>
               </div>
@@ -443,9 +447,9 @@ export function AppHeader() {
                     setMobileOpen(false);
                     setLocation('/sign-in');
                   }}
-                  className="justify-center gap-2 h-9 text-xs"
+                  className="h-10 justify-center gap-2 rounded-lg bg-secondary text-sm font-medium text-secondary-foreground hover:bg-secondary/90"
                 >
-                  <LogIn className="h-3.5 w-3.5" />
+                  <LogIn className="h-4 w-4" strokeWidth={1.5} />
                   <span>Iniciar sesión</span>
                 </Button>
                 <Button
@@ -455,17 +459,17 @@ export function AppHeader() {
                     setMobileOpen(false);
                     setLocation('/sign-up');
                   }}
-                  className="justify-center gap-2 h-9 text-xs border-sidebar-border text-sidebar-foreground hover:bg-sidebar-accent"
+                  className="h-10 justify-center gap-2 rounded-lg border-sidebar-border text-sm text-sidebar-foreground hover:bg-sidebar-accent"
                 >
-                  <UserPlus className="h-3.5 w-3.5" />
+                  <UserPlus className="h-4 w-4" strokeWidth={1.5} />
                   <span>Crear cuenta</span>
                 </Button>
                 <Link
                   href="/settings"
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center justify-center gap-2 py-2 text-xs text-sidebar-foreground/70 hover:text-sidebar-foreground"
+                  className="flex h-9 items-center justify-center gap-2 text-xs text-sidebar-foreground/70 hover:text-sidebar-foreground"
                 >
-                  <Settings2 className="h-4 w-4" />
+                  <Settings2 className="h-4 w-4" strokeWidth={1.5} />
                   <span>Ajustes</span>
                 </Link>
               </div>

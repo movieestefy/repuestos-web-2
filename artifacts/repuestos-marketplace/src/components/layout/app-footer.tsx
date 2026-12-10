@@ -8,42 +8,78 @@ import { Logo } from '@/components/layout/logo';
 
 export function AppFooter() {
   return (
-    <footer className="mt-20 shrink-0 border-t border-border bg-primary text-primary-foreground">
-      <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.4fr_.8fr_.8fr] lg:px-10">
+    <footer className="mt-16 shrink-0 border-t border-sidebar-border bg-sidebar text-sidebar-foreground">
+      <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.4fr_.8fr_.8fr] lg:px-8">
         <div>
           <Logo />
-          <p className="mt-4 max-w-sm text-sm leading-6 text-primary-foreground/65">
-            Repuestos claros, precios al día y comerciantes que responden. Compra con la pieza correcta desde cualquier punto de Venezuela.
+          <p className="mt-4 max-w-sm text-sm leading-6 text-sidebar-foreground/70">
+            Repuestos verificados, precios al día en USD y bolívares y comercios locales que responden en Venezuela.
           </p>
         </div>
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[.18em] text-secondary">Comprar</p>
-          <div className="mt-4 grid gap-3 text-sm text-primary-foreground/70">
-            <Link href="/" data-testid="link-footer-catalogo">Catálogo</Link>
-            <Link href="/orders" data-testid="link-footer-orders">Seguimiento de pedidos</Link>
-            <Link href="/cart" data-testid="link-footer-cart">Carrito</Link>
+          <p className="text-sm font-medium text-sidebar-foreground">Comprar</p>
+          <div className="mt-3 grid gap-2.5 text-sm text-sidebar-foreground/70">
+            <Link
+              href="/"
+              className="transition-colors duration-150 hover:text-sidebar-foreground"
+              data-testid="link-footer-catalogo"
+            >
+              Catálogo
+            </Link>
+            <Link
+              href="/orders"
+              className="transition-colors duration-150 hover:text-sidebar-foreground"
+              data-testid="link-footer-orders"
+            >
+              Seguimiento de pedidos
+            </Link>
+            <Link
+              href="/cart"
+              className="transition-colors duration-150 hover:text-sidebar-foreground"
+              data-testid="link-footer-cart"
+            >
+              Carrito
+            </Link>
             <a
               href="https://wa.me/qr/VALY6ZX5YZLKE1"
               target="_blank"
               rel="noreferrer"
-              className="text-[#25D366] hover:underline"
+              className="text-secondary transition-colors duration-150 hover:text-secondary/80"
               data-testid="link-footer-whatsapp"
             >
-              Atención WhatsApp
+              Atención por WhatsApp
             </a>
           </div>
         </div>
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[.18em] text-secondary">Operaciones</p>
-          <div className="mt-4 grid gap-3 text-sm text-primary-foreground/70">
-            <Link href="/inventory" data-testid="link-footer-inventory">Inventario</Link>
-            <Link href="/payments" data-testid="link-footer-payments">Pagos móviles</Link>
-            <Link href="/settings" data-testid="link-footer-settings">Ajustes y tasa</Link>
+          <p className="text-sm font-medium text-sidebar-foreground">Operaciones</p>
+          <div className="mt-3 grid gap-2.5 text-sm text-sidebar-foreground/70">
+            <Link
+              href="/inventory"
+              className="transition-colors duration-150 hover:text-sidebar-foreground"
+              data-testid="link-footer-inventory"
+            >
+              Inventario
+            </Link>
+            <Link
+              href="/payments"
+              className="transition-colors duration-150 hover:text-sidebar-foreground"
+              data-testid="link-footer-payments"
+            >
+              Pagos móviles
+            </Link>
+            <Link
+              href="/settings"
+              className="transition-colors duration-150 hover:text-sidebar-foreground"
+              data-testid="link-footer-settings"
+            >
+              Ajustes y tasa
+            </Link>
           </div>
         </div>
       </div>
-      <div className="border-t border-primary-foreground/10 px-4 py-4 text-center font-mono text-[10px] uppercase tracking-[.14em] text-primary-foreground/45">
-        Hecho para los talleres que mantienen a Venezuela en movimiento
+      <div className="border-t border-sidebar-border/80 px-4 py-4 text-center text-xs text-sidebar-foreground/50">
+        Ruta 44 · Repuestos automotrices y para motos en Venezuela
       </div>
     </footer>
   );

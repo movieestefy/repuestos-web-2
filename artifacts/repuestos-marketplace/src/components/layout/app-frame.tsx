@@ -19,21 +19,21 @@ export function AppFrame({ children }: AppFrameProps) {
   return (
     <div className="flex min-h-[100dvh] flex-col">
       <AppHeader />
-      <main className="route-enter flex-1 min-h-[85vh]">{children}</main>
+      <main className="route-enter flex-1">{children}</main>
       <AppFooter />
       <NoticeBar notice={notice} />
 
-      {/* Botón flotante permanente de WhatsApp */}
+      {/* Quiet floating WhatsApp support action */}
       <a
         href="https://wa.me/qr/VALY6ZX5YZLKE1"
         target="_blank"
         rel="noreferrer"
         aria-label="Atención por WhatsApp"
-        className="fixed bottom-6 right-6 z-40 flex h-10 min-w-[120px] items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#25D366] px-4 py-2.5 font-semibold text-white shadow-lg transition-transform hover:scale-105 active:scale-95 hover:bg-[#1ebe5d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2 contain-layout"
+        className="fixed bottom-6 right-6 z-40 inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-sidebar-border bg-sidebar px-4 text-sm font-medium text-sidebar-foreground shadow-workshop transition-colors duration-150 hover:bg-sidebar-accent active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         data-testid="link-floating-whatsapp"
       >
-        <Phone className="h-4 w-4 shrink-0" />
-        <span className="text-xs font-bold">WhatsApp</span>
+        <Phone className="h-4 w-4 shrink-0 text-secondary" strokeWidth={1.5} />
+        <span>WhatsApp</span>
       </a>
     </div>
   );

@@ -1,8 +1,9 @@
 /**
  * @file product-visual.tsx
- * Visual representation of an auto part product, displaying the image or a stylized geometric placeholder.
+ * Visual representation of an auto part product, displaying its photograph or a quiet technical fallback card.
  */
 
+import { Package } from 'lucide-react';
 import type { Product } from '@workspace/api-client-react';
 
 export interface ProductVisualProps {
@@ -11,38 +12,31 @@ export interface ProductVisualProps {
 }
 
 export function ProductVisual({ product, large = false }: ProductVisualProps) {
-  const initials = product.name
-    .split(' ')
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join('')
-    .toUpperCase();
-
   return product.imageUrl ? (
     <img
       src={product.imageUrl}
       alt={product.name}
-      className={`w-full object-cover ${large ? 'h-[340px]' : 'h-44'}`}
+      className={`w-full bg-muted object-cover ${large ? 'h-80' : 'h-44'}`}
       data-testid={`img-product-${product.id}`}
     />
   ) : (
     <div
-      className={`relative flex w-full items-end overflow-hidden bg-[#dfe5d8] ${
-        large ? 'h-[340px]' : 'h-44'
+      className={`relative flex w-full flex-col justify-between overflow-hidden border-b border-border/60 bg-muted/75 p-5 ${
+        large ? 'h-80' : 'h-44'
       }`}
       data-testid={`img-product-${product.id}`}
     >
-      <div className="absolute -right-8 -top-8 h-36 w-36 rounded-full border-[18px] border-[#b9c8bb]/70" />
-      <div className="absolute -bottom-16 -left-6 h-36 w-36 rounded-full border-[18px] border-[#c6d2c1]/60" />
-      <div className="relative z-10 p-5">
-        <span className="font-mono text-[10px] font-bold uppercase tracking-[.22em] text-primary/55">
-          {product.category}
+      <div className="flex items-center justify-between gap-2">
+        <span className="rounded-md bg-background/80 px-2 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+          {product.sku}
         </span>
-        <div className="mt-1 font-display text-5xl font-bold tracking-[-.08em] text-primary/80">
-          {initials}
+        <span className="text-[11px] text-muted-foreground/80">Sin fotografía</span>
+      </div>
+      <div className="flex flex-1 items-center justify-center">
+        <div className="grid h-12 w-12 place-items-center rounded-lg border border-border/70 bg-background/60 text-muted-foreground/70">
+          <Package className="h-5 w-5" strokeWidth={1.5} />
         </div>
       </div>
-      <div className="absolute bottom-5 right-5 h-12 w-12 rounded-full border-4 border-primary/15" />
     </div>
   );
 }

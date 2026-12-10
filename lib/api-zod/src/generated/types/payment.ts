@@ -15,6 +15,8 @@ export interface Payment {
   reference: string;
   phone: string;
   amountBs: number;
+  /** @nullable */
+  receiptUrl?: string | null;
   status: PaymentStatus;
   createdAt: Date;
 }

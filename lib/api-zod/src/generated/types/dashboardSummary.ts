@@ -12,7 +12,7 @@ export interface DashboardSummary {
   todaySalesUsd: number;
   pendingPayments: number;
   activeProducts: number;
-  activeMerchants: number;
+  activeMerchants?: number;
   recentOrders: Order[];
   topCategories: DashboardSummaryTopCategoriesItem[];
 }

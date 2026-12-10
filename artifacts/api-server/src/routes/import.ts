@@ -229,12 +229,13 @@ router.post("/products/import", requireAuth, async (req: Request, res: Response,
       return;
     }
 
-    if (user.role !== "admin" && user.role !== "merchant") {
+    const isPlatformAdmin = user.role === "admin" || user.role === "SUPER_ADMIN";
+    if (!isPlatformAdmin && user.role !== "merchant") {
       res.status(403).json({ error: "Solo comerciantes y administradores pueden importar inventario." });
       return;
     }
 
-    const merchantId = user.role === "admin"
+    const merchantId = isPlatformAdmin
       ? (req.body?.merchantId || user.merchantId)
       : user.merchantId;
 

@@ -11,4 +11,15 @@ export interface Merchant {
   name: string;
   city: string;
   isVisible: boolean;
+  /** @nullable */
+  businessName?: string | null;
+  /** @nullable */
+  rif?: string | null;
+  /** @nullable */
+  contactPhone?: string | null;
+  /** @nullable */
+  address?: string | null;
+  /** @nullable */
+  businessHours?: string | null;
+  hasDelivery?: boolean;
 }

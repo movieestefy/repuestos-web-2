@@ -84,7 +84,7 @@ export function AppHeader() {
   const links = [
     { href: '/', label: 'Catálogo', icon: Store },
     { href: '/orders', label: 'Mis pedidos', icon: ClipboardList },
-    ...(user?.role === 'admin' || user?.role === 'merchant'
+    ...(user?.role === 'admin' || user?.role === 'SUPER_ADMIN' || user?.role === 'merchant'
       ? [{ href: '/dashboard', label: 'Operaciones', icon: Gauge }]
       : []),
   ];
@@ -199,8 +199,8 @@ export function AppHeader() {
                       <div className="mt-2.5 flex items-center gap-1.5">
                         <ShieldCheck className="h-3.5 w-3.5 text-accent" />
                         <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-mono font-medium text-accent uppercase tracking-wider">
-                          {user?.isMaster
-                            ? 'Admin Master'
+                          {user?.role === 'SUPER_ADMIN'
+                            ? 'Superadministrador'
                             : user?.role === 'merchant'
                             ? 'Comerciante'
                             : 'Cliente'}
@@ -251,7 +251,7 @@ export function AppHeader() {
                         <span>Mis pedidos</span>
                       </button>
 
-                      {(user?.role === 'admin' || user?.role === 'merchant') && (
+                      {(user?.role === 'admin' || user?.role === 'SUPER_ADMIN' || user?.role === 'merchant') && (
                         <>
                           <button
                             type="button"
@@ -379,7 +379,7 @@ export function AppHeader() {
                 {label}
               </Link>
             ))}
-            {(user?.role === 'admin' || user?.role === 'merchant') && (
+            {(user?.role === 'admin' || user?.role === 'SUPER_ADMIN' || user?.role === 'merchant') && (
               <Link
                 href="/inventory"
                 onClick={() => setMobileOpen(false)}

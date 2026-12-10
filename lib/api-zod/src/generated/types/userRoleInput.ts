@@ -5,10 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { UserRole } from './userRole';
+import type { AssignableUserRole } from './assignableUserRole';
 
 export interface UserRoleInput {
-  role: UserRole;
+  role: AssignableUserRole;
   /** @nullable */
   merchantId?: string | null;
 }

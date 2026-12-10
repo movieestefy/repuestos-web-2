@@ -1,4 +1,4 @@
-import { count, eq, sql } from "drizzle-orm";
+import { count, eq, ilike, or, sql } from "drizzle-orm";
 import {
   db,
   deliveryLocationsTable,
@@ -8,11 +8,9 @@ import {
   productsTable,
   usersTable,
 } from "@workspace/db";
+import { LEGACY_ADMIN_EMAIL, SUPER_ADMIN_EMAIL, SUPER_ADMIN_ROLE } from "../routes/auth";
 
 const today = () => new Date().toISOString().slice(0, 10);
-const masterEmail = "alexaelperdomo2410@gmail.com";
-// Password hygiene: strictly read credentials from environment variables without hardcoded fallbacks
-const masterInitialPassword = process.env.MASTER_INITIAL_PASSWORD || "";
 
 export async function ensureMarketplaceSeed() {
   try {
@@ -34,18 +32,28 @@ export async function ensureMarketplaceSeed() {
     console.warn("Notice: schema migration check:", err);
   }
 
-  const [master] = await db.select().from(usersTable).where(eq(usersTable.email, masterEmail)).limit(1);
-  if (!master) {
-    await db.insert(usersTable).values({
-      id: `master-seed:${masterEmail}`,
-      email: masterEmail,
-      name: "Admin Master",
-      role: "admin",
-      isMaster: true,
-    });
-  } else if (master.role !== "admin" || !master.isMaster) {
-    await db.update(usersTable).set({ role: "admin", isMaster: true, name: "Admin Master" })
-      .where(eq(usersTable.email, masterEmail));
+  const previouslyElevatedUsers = await db
+    .select()
+    .from(usersTable)
+    .where(or(
+      eq(usersTable.isMaster, true),
+      eq(usersTable.role, SUPER_ADMIN_ROLE),
+      ilike(usersTable.email, LEGACY_ADMIN_EMAIL),
+    ));
+
+  for (const user of previouslyElevatedUsers) {
+    const normalizedEmail = user.email.trim().toLowerCase();
+    const isLegacyAdmin = normalizedEmail === LEGACY_ADMIN_EMAIL;
+    const isTargetIdentity = normalizedEmail === SUPER_ADMIN_EMAIL;
+    if (isLegacyAdmin || (!isTargetIdentity && (user.isMaster || user.role === SUPER_ADMIN_ROLE))) {
+      await db
+        .update(usersTable)
+        .set({
+          role: user.role === "merchant" && !isLegacyAdmin ? "merchant" : "customer",
+          isMaster: false,
+        })
+        .where(eq(usersTable.id, user.id));
+    }
   }
 
   const [merchantCount] = await db.select({ value: count() }).from(merchantsTable);

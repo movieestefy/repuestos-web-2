@@ -181,7 +181,7 @@ export default function DashboardPage() {
   const { data: user } = useGetCurrentUser({
     query: { queryKey: getGetCurrentUserQueryKey(), retry: false },
   });
-  const isAdmin = user?.role === 'admin' || Boolean(user?.isMaster);
+  const isAdmin = user?.role === 'admin' || user?.role === 'SUPER_ADMIN';
 
   const summaryQuery = useGetDashboardSummary({
     query: { queryKey: getGetDashboardSummaryQueryKey() },

@@ -24,7 +24,7 @@ export const GetCurrentUserResponse = zod.object({
   "id": zod.string(),
   "email": zod.string(),
   "name": zod.string(),
-  "role": zod.enum(['customer', 'merchant', 'admin']),
+  "role": zod.enum(['customer', 'merchant', 'admin', 'SUPER_ADMIN']),
   "isMaster": zod.boolean(),
   "merchantId": zod.string().nullable()
 })
@@ -57,7 +57,46 @@ export const GetDashboardSummaryResponse = zod.object({
   "quantity": zod.number().int(),
   "unitPriceUsd": zod.number(),
   "subtotalUsd": zod.number()
-}))
+})),
+  "payment": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "orderId": zod.string(),
+  "bank": zod.string(),
+  "identityNumber": zod.string(),
+  "reference": zod.string(),
+  "phone": zod.string(),
+  "amountBs": zod.number(),
+  "receiptUrl": zod.string().nullish(),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "merchant": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "city": zod.string(),
+  "businessName": zod.string().nullish(),
+  "rif": zod.string().nullish(),
+  "contactPhone": zod.string().nullish(),
+  "address": zod.string().nullish(),
+  "businessHours": zod.string().nullish(),
+  "hasDelivery": zod.boolean()
+})]).optional(),
+  "merchantRating": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "score": zod.number().int(),
+  "comment": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "customerRating": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "score": zod.number().int(),
+  "comment": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "customerReputation": zod.union([zod.null(),zod.object({
+  "avgScore": zod.number(),
+  "totalCount": zod.number().int()
+})]).optional()
 })),
   "topCategories": zod.array(zod.object({
   "category": zod.string(),
@@ -134,6 +173,8 @@ export const ListProductsResponse = zod.object({
   "id": zod.string(),
   "merchantId": zod.string(),
   "merchantName": zod.string(),
+  "merchantRating": zod.number().optional(),
+  "merchantRatingsCount": zod.number().int().optional(),
   "name": zod.string(),
   "sku": zod.string(),
   "category": zod.string(),
@@ -142,9 +183,7 @@ export const ListProductsResponse = zod.object({
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
   "isVisible": zod.boolean(),
-  "condition": zod.string(),
-  "merchantRating": zod.number().optional(),
-  "merchantRatingsCount": zod.number().optional()
+  "condition": zod.string()
 })),
   "page": zod.number().int(),
   "pageSize": zod.number().int(),
@@ -188,6 +227,8 @@ export const CreateProductResponse = zod.object({
   "id": zod.string(),
   "merchantId": zod.string(),
   "merchantName": zod.string(),
+  "merchantRating": zod.number().optional(),
+  "merchantRatingsCount": zod.number().int().optional(),
   "name": zod.string(),
   "sku": zod.string(),
   "category": zod.string(),
@@ -196,9 +237,7 @@ export const CreateProductResponse = zod.object({
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
   "isVisible": zod.boolean(),
-  "condition": zod.string(),
-  "merchantRating": zod.number().optional(),
-  "merchantRatingsCount": zod.number().optional()
+  "condition": zod.string()
 })
 
 
@@ -213,6 +252,8 @@ export const GetProductResponse = zod.object({
   "id": zod.string(),
   "merchantId": zod.string(),
   "merchantName": zod.string(),
+  "merchantRating": zod.number().optional(),
+  "merchantRatingsCount": zod.number().int().optional(),
   "name": zod.string(),
   "sku": zod.string(),
   "category": zod.string(),
@@ -221,9 +262,7 @@ export const GetProductResponse = zod.object({
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
   "isVisible": zod.boolean(),
-  "condition": zod.string(),
-  "merchantRating": zod.number().optional(),
-  "merchantRatingsCount": zod.number().optional()
+  "condition": zod.string()
 })
 
 
@@ -263,6 +302,8 @@ export const UpdateProductResponse = zod.object({
   "id": zod.string(),
   "merchantId": zod.string(),
   "merchantName": zod.string(),
+  "merchantRating": zod.number().optional(),
+  "merchantRatingsCount": zod.number().int().optional(),
   "name": zod.string(),
   "sku": zod.string(),
   "category": zod.string(),
@@ -271,9 +312,7 @@ export const UpdateProductResponse = zod.object({
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
   "isVisible": zod.boolean(),
-  "condition": zod.string(),
-  "merchantRating": zod.number().optional(),
-  "merchantRatingsCount": zod.number().optional()
+  "condition": zod.string()
 })
 
 
@@ -323,7 +362,46 @@ export const ListOrdersResponse = zod.object({
   "quantity": zod.number().int(),
   "unitPriceUsd": zod.number(),
   "subtotalUsd": zod.number()
-}))
+})),
+  "payment": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "orderId": zod.string(),
+  "bank": zod.string(),
+  "identityNumber": zod.string(),
+  "reference": zod.string(),
+  "phone": zod.string(),
+  "amountBs": zod.number(),
+  "receiptUrl": zod.string().nullish(),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "merchant": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "city": zod.string(),
+  "businessName": zod.string().nullish(),
+  "rif": zod.string().nullish(),
+  "contactPhone": zod.string().nullish(),
+  "address": zod.string().nullish(),
+  "businessHours": zod.string().nullish(),
+  "hasDelivery": zod.boolean()
+})]).optional(),
+  "merchantRating": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "score": zod.number().int(),
+  "comment": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "customerRating": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "score": zod.number().int(),
+  "comment": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "customerReputation": zod.union([zod.null(),zod.object({
+  "avgScore": zod.number(),
+  "totalCount": zod.number().int()
+})]).optional()
 })),
   "page": zod.number().int(),
   "pageSize": zod.number().int(),
@@ -381,7 +459,46 @@ export const CreateOrderResponse = zod.object({
   "quantity": zod.number().int(),
   "unitPriceUsd": zod.number(),
   "subtotalUsd": zod.number()
-}))
+})),
+  "payment": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "orderId": zod.string(),
+  "bank": zod.string(),
+  "identityNumber": zod.string(),
+  "reference": zod.string(),
+  "phone": zod.string(),
+  "amountBs": zod.number(),
+  "receiptUrl": zod.string().nullish(),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "merchant": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "city": zod.string(),
+  "businessName": zod.string().nullish(),
+  "rif": zod.string().nullish(),
+  "contactPhone": zod.string().nullish(),
+  "address": zod.string().nullish(),
+  "businessHours": zod.string().nullish(),
+  "hasDelivery": zod.boolean()
+})]).optional(),
+  "merchantRating": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "score": zod.number().int(),
+  "comment": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "customerRating": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "score": zod.number().int(),
+  "comment": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "customerReputation": zod.union([zod.null(),zod.object({
+  "avgScore": zod.number(),
+  "totalCount": zod.number().int()
+})]).optional()
 })
 
 
@@ -411,7 +528,46 @@ export const GetOrderResponse = zod.object({
   "quantity": zod.number().int(),
   "unitPriceUsd": zod.number(),
   "subtotalUsd": zod.number()
-}))
+})),
+  "payment": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "orderId": zod.string(),
+  "bank": zod.string(),
+  "identityNumber": zod.string(),
+  "reference": zod.string(),
+  "phone": zod.string(),
+  "amountBs": zod.number(),
+  "receiptUrl": zod.string().nullish(),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "merchant": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "city": zod.string(),
+  "businessName": zod.string().nullish(),
+  "rif": zod.string().nullish(),
+  "contactPhone": zod.string().nullish(),
+  "address": zod.string().nullish(),
+  "businessHours": zod.string().nullish(),
+  "hasDelivery": zod.boolean()
+})]).optional(),
+  "merchantRating": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "score": zod.number().int(),
+  "comment": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "customerRating": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "score": zod.number().int(),
+  "comment": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "customerReputation": zod.union([zod.null(),zod.object({
+  "avgScore": zod.number(),
+  "totalCount": zod.number().int()
+})]).optional()
 })
 
 
@@ -445,7 +601,46 @@ export const UpdateOrderStatusResponse = zod.object({
   "quantity": zod.number().int(),
   "unitPriceUsd": zod.number(),
   "subtotalUsd": zod.number()
-}))
+})),
+  "payment": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "orderId": zod.string(),
+  "bank": zod.string(),
+  "identityNumber": zod.string(),
+  "reference": zod.string(),
+  "phone": zod.string(),
+  "amountBs": zod.number(),
+  "receiptUrl": zod.string().nullish(),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "merchant": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "city": zod.string(),
+  "businessName": zod.string().nullish(),
+  "rif": zod.string().nullish(),
+  "contactPhone": zod.string().nullish(),
+  "address": zod.string().nullish(),
+  "businessHours": zod.string().nullish(),
+  "hasDelivery": zod.boolean()
+})]).optional(),
+  "merchantRating": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "score": zod.number().int(),
+  "comment": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "customerRating": zod.union([zod.null(),zod.object({
+  "id": zod.string(),
+  "score": zod.number().int(),
+  "comment": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})]).optional(),
+  "customerReputation": zod.union([zod.null(),zod.object({
+  "avgScore": zod.number(),
+  "totalCount": zod.number().int()
+})]).optional()
 })
 
 
@@ -474,6 +669,7 @@ export const ListPaymentsResponse = zod.object({
   "reference": zod.string(),
   "phone": zod.string(),
   "amountBs": zod.number(),
+  "receiptUrl": zod.string().nullish(),
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "createdAt": zod.coerce.date()
 })),
@@ -509,7 +705,8 @@ export const SubmitPaymentBody = zod.object({
   "identityNumber": zod.string().min(submitPaymentBodyIdentityNumberMin).max(submitPaymentBodyIdentityNumberMax),
   "reference": zod.string().min(submitPaymentBodyReferenceMin).max(submitPaymentBodyReferenceMax),
   "phone": zod.string().min(submitPaymentBodyPhoneMin).max(submitPaymentBodyPhoneMax),
-  "amountBs": zod.number().min(submitPaymentBodyAmountBsMin)
+  "amountBs": zod.number().min(submitPaymentBodyAmountBsMin),
+  "receiptUrl": zod.string().nullish()
 })
 
 export const SubmitPaymentResponse = zod.object({
@@ -520,6 +717,7 @@ export const SubmitPaymentResponse = zod.object({
   "reference": zod.string(),
   "phone": zod.string(),
   "amountBs": zod.number(),
+  "receiptUrl": zod.string().nullish(),
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "createdAt": zod.coerce.date()
 })
@@ -534,8 +732,8 @@ export const GetPaymentReceiverResponse = zod.object({
   "phone": zod.string(),
   "identityNumber": zod.string(),
   "isActive": zod.boolean(),
-  "qrImageData": zod.string().nullable().optional(),
-  "qrSha256": zod.string().nullable().optional(),
+  "qrImageData": zod.string().nullish(),
+  "qrSha256": zod.string().nullish(),
   "allowClipboardCopy": zod.boolean().optional(),
   "updatedAt": zod.coerce.date()
 })
@@ -559,9 +757,9 @@ export const UpdatePaymentReceiverBody = zod.object({
   "bank": zod.string().min(updatePaymentReceiverBodyBankMin).max(updatePaymentReceiverBodyBankMax),
   "phone": zod.string().min(updatePaymentReceiverBodyPhoneMin).max(updatePaymentReceiverBodyPhoneMax),
   "identityNumber": zod.string().min(updatePaymentReceiverBodyIdentityNumberMin).max(updatePaymentReceiverBodyIdentityNumberMax),
-  "qrImageData": zod.string().nullable().optional(),
-  "qrSha256": zod.string().nullable().optional(),
-  "allowClipboardCopy": zod.boolean().optional(),
+  "qrImageData": zod.string().nullish(),
+  "qrSha256": zod.string().nullish(),
+  "allowClipboardCopy": zod.boolean().optional()
 })
 
 export const UpdatePaymentReceiverResponse = zod.object({
@@ -570,8 +768,8 @@ export const UpdatePaymentReceiverResponse = zod.object({
   "phone": zod.string(),
   "identityNumber": zod.string(),
   "isActive": zod.boolean(),
-  "qrImageData": zod.string().nullable().optional(),
-  "qrSha256": zod.string().nullable().optional(),
+  "qrImageData": zod.string().nullish(),
+  "qrSha256": zod.string().nullish(),
   "allowClipboardCopy": zod.boolean().optional(),
   "updatedAt": zod.coerce.date()
 })
@@ -640,7 +838,7 @@ export const ListAdminUsersResponseItem = zod.object({
   "id": zod.string(),
   "email": zod.string(),
   "name": zod.string(),
-  "role": zod.enum(['customer', 'merchant', 'admin']),
+  "role": zod.enum(['customer', 'merchant', 'admin', 'SUPER_ADMIN']),
   "isMaster": zod.boolean(),
   "merchantId": zod.string().nullable()
 })
@@ -650,20 +848,24 @@ export const ListAdminUsersResponse = zod.array(ListAdminUsersResponseItem)
 /**
  * @summary Change a user's role
  */
+export const updateUserRolePathUserIdMax = 255;
+
+
+
 export const UpdateUserRoleParams = zod.object({
-  "userId": zod.coerce.string()
+  "userId": zod.coerce.string().min(1).max(updateUserRolePathUserIdMax)
 })
 
 export const UpdateUserRoleBody = zod.object({
   "role": zod.enum(['customer', 'merchant', 'admin']),
-  "merchantId": zod.string().nullish()
+  "merchantId": zod.string().uuid().nullish()
 })
 
 export const UpdateUserRoleResponse = zod.object({
   "id": zod.string(),
   "email": zod.string(),
   "name": zod.string(),
-  "role": zod.enum(['customer', 'merchant', 'admin']),
+  "role": zod.enum(['customer', 'merchant', 'admin', 'SUPER_ADMIN']),
   "isMaster": zod.boolean(),
   "merchantId": zod.string().nullable()
 })

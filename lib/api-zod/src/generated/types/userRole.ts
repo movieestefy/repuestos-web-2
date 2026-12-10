@@ -13,4 +13,5 @@ export const UserRole = {
   customer: 'customer',
   merchant: 'merchant',
   admin: 'admin',
+  SUPER_ADMIN: 'SUPER_ADMIN',
 } as const;

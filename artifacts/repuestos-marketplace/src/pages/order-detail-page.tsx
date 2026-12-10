@@ -120,7 +120,10 @@ export default function OrderDetailPage() {
   }
 
   const order = query.data;
-  const isMerchantOrAdmin = currentUser?.role === 'merchant' || currentUser?.role === 'admin';
+  const isMerchantOrAdmin =
+    currentUser?.role === 'merchant' ||
+    currentUser?.role === 'admin' ||
+    currentUser?.role === 'SUPER_ADMIN';
   const canConfirm = order.status === 'ready' || (order.status === 'preparing' && !isMerchantOrAdmin);
 
   const handleUpdateStatus = (newStatus: 'preparing' | 'ready' | 'delivered') => {

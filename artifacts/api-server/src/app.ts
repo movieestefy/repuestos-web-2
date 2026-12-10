@@ -135,10 +135,12 @@ app.use(
 );
 
 const DEFAULT_CLERK_PUBLISHABLE_KEY = "pk_test_ZmFzdC1sYWItODQzNS5jbGVyay5hY2NvdW50cy5kZXYk";
-const DEFAULT_CLERK_SECRET_KEY = "sk_test_ISfR1sQtUfPBhoqg4THFjG4ZebQfMfoOPYOR4xbVe7";
 
 const clerkPublishableKey = process.env.CLERK_PUBLISHABLE_KEY || DEFAULT_CLERK_PUBLISHABLE_KEY;
-const clerkSecretKey = process.env.CLERK_SECRET_KEY || DEFAULT_CLERK_SECRET_KEY;
+const clerkSecretKey = process.env.CLERK_SECRET_KEY;
+if (!clerkSecretKey) {
+  throw new Error("CLERK_SECRET_KEY must be configured on the server.");
+}
 
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 app.use(

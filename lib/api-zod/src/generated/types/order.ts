@@ -5,7 +5,12 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { OrderCustomerRating } from './orderCustomerRating';
+import type { OrderCustomerReputation } from './orderCustomerReputation';
 import type { OrderItem } from './orderItem';
+import type { OrderMerchant } from './orderMerchant';
+import type { OrderMerchantRating } from './orderMerchantRating';
+import type { OrderPayment } from './orderPayment';
 import type { OrderStatus } from './orderStatus';
 
 export interface Order {
@@ -23,4 +28,9 @@ export interface Order {
   pickupNotes: string | null;
   createdAt: Date;
   items: OrderItem[];
+  payment?: OrderPayment;
+  merchant?: OrderMerchant;
+  merchantRating?: OrderMerchantRating;
+  customerRating?: OrderCustomerRating;
+  customerReputation?: OrderCustomerReputation;
 }

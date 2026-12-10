@@ -8,7 +8,7 @@ import { PageLoader } from '@/components/shared/page-loader';
 
 interface ProtectedRouteProps {
   children: ReactNode;
-  allowedRoles?: Array<'admin' | 'merchant' | 'customer'>;
+  allowedRoles?: Array<'admin' | 'merchant' | 'customer' | 'SUPER_ADMIN'>;
 }
 
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
@@ -24,7 +24,7 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
     return <PageLoader />;
   }
 
-  // 2. Resolve effective user: backend DB user takes precedence; fallback to active Clerk session
+  // Public Clerk metadata never grants roles. The API's verified DB record is authoritative.
   const effectiveUser =
     user ||
     (isSignedIn && clerkUser
@@ -32,10 +32,8 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
           id: clerkUser.id,
           name: clerkUser.fullName || clerkUser.firstName || 'Usuario',
           email: clerkUser.primaryEmailAddress?.emailAddress || '',
-          role: ((clerkUser.publicMetadata?.role as string) || 'customer') as 'admin' | 'merchant' | 'customer',
-          isMaster:
-            clerkUser.primaryEmailAddress?.emailAddress?.toLowerCase() ===
-            'alexaelperdomo2410@gmail.com',
+          role: 'customer' as const,
+          isMaster: false,
         }
       : null);
 
@@ -77,7 +75,8 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
 
   // 4. Check role restrictions
   if (allowedRoles && allowedRoles.length > 0) {
-    const isAllowed = allowedRoles.includes(effectiveUser.role as any) || Boolean(effectiveUser.isMaster);
+    const isAllowed =
+      allowedRoles.includes(effectiveUser.role as any) || effectiveUser.role === 'SUPER_ADMIN';
     if (!isAllowed) {
       return (
         <div className="mx-auto max-w-[600px] px-4 py-20 text-center sm:px-6" data-testid="protected-route-forbidden">

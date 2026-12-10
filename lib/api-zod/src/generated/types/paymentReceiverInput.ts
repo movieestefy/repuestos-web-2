@@ -22,7 +22,9 @@ export interface PaymentReceiverInput {
      * @maxLength 30
      */
   identityNumber: string;
+  /** @nullable */
   qrImageData?: string | null;
+  /** @nullable */
   qrSha256?: string | null;
   allowClipboardCopy?: boolean;
 }

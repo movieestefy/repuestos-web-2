@@ -1,204 +1,103 @@
 import { Router, type IRouter, type RequestHandler, type Request } from "express";
 import { getAuth, createClerkClient } from "@clerk/express";
 import { db, usersTable } from "@workspace/db";
-import { eq, or } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import { logger } from "../lib/logger";
 
-export const MASTER_EMAIL = "alexaelperdomo2410@gmail.com";
+export const SUPER_ADMIN_EMAIL = "alexaelperdomo1809@gmail.com";
+export const LEGACY_ADMIN_EMAIL = "alexaelperdomo2410@gmail.com";
+export const SUPER_ADMIN_ROLE = "SUPER_ADMIN";
 
-// In-memory cache for Clerk user details with 5-minute TTL to reduce API rate limits and latency
-interface CachedClerkUser {
-  email: string;
-  name: string;
-  cachedAt: number;
+const clerkSecretKey = process.env.CLERK_SECRET_KEY;
+if (!clerkSecretKey) {
+  throw new Error("CLERK_SECRET_KEY must be configured on the server.");
 }
-
-const CLERK_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes TTL
-const clerkUserCache = new Map<string, CachedClerkUser>();
-
-// In-memory cache for resolved database users to avoid redundant DB queries per request
-interface CachedResolvedUser {
-  user: typeof usersTable.$inferSelect;
-  cachedAt: number;
-}
-
-const RESOLVED_USER_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes TTL
-const resolvedUserCache = new Map<string, CachedResolvedUser>();
-
-const DEFAULT_CLERK_SECRET_KEY = "sk_test_ISfR1sQtUfPBhoqg4THFjG4ZebQfMfoOPYOR4xbVe7";
-const clerkSecretKey = process.env.CLERK_SECRET_KEY || DEFAULT_CLERK_SECRET_KEY;
 export const clerk = createClerkClient({ secretKey: clerkSecretKey });
 
 /**
- * Purgado e invalidación inmediata de caché de usuario (Zero-Latency Privilege Propagation).
- * Elimina las entradas en caché de Clerk y de la base de datos para el userId especificado.
- * Opcionalmente sincroniza los metadatos públicos en la API de Clerk si hay credenciales configuradas.
- * 
- * Debe invocarse inmediatamente al cambiar roles o permisos (ej. en PATCH /admin/users/:userId/role).
+ * Public Clerk metadata is informational only; API authorization never reads it.
  */
-export async function invalidateUserCache(
+export async function syncClerkPublicMetadata(
   userId: string,
   clerkMetadata?: { role?: string; merchantId?: string | null }
 ): Promise<void> {
-  // 1. Invalidar caché en memoria de Clerk
-  clerkUserCache.delete(userId);
-
-  // 2. Invalidar caché en memoria del usuario resuelto (por id y claves relacionadas)
-  resolvedUserCache.delete(userId);
-  for (const [key, cached] of resolvedUserCache.entries()) {
-    if (cached.user.id === userId || cached.user.email === userId) {
-      resolvedUserCache.delete(key);
-    }
-  }
-
-  // 3. Sincronizar metadatos públicos en Clerk si se suministran y la clave está disponible
-  if (clerkMetadata && process.env.CLERK_SECRET_KEY) {
+  if (clerkMetadata) {
     try {
       await clerk.users.updateUserMetadata(userId, {
         publicMetadata: clerkMetadata,
       });
-    } catch (err) {
-      console.warn(`[auth] Aviso: no se pudieron sincronizar metadatos con Clerk para ${userId}:`, err);
+    } catch {
+      logger.warn("Could not sync non-authoritative public Clerk metadata");
     }
   }
 }
 
-/**
- * Retrieves user profile (email and full name) from Clerk API with in-memory caching.
- * Resolves the issue where default Clerk JWT session claims do not include the email address.
- */
+/** Retrieves identity details directly from Clerk's server API. */
 async function getClerkUserData(
   userId: string,
-  claims?: { email?: string; name?: string }
-): Promise<{ email: string; name: string }> {
-  const cached = clerkUserCache.get(userId);
-  const now = Date.now();
-  if (cached && now - cached.cachedAt < CLERK_CACHE_TTL_MS) {
-    return { email: cached.email, name: cached.name };
-  }
+  claims?: { name?: string }
+): Promise<{ email: string; name: string; verified: boolean }> {
+  const clerkUser = await clerk.users.getUser(userId);
+  const primaryEmail = clerkUser.primaryEmailAddress;
+  const firstName = clerkUser.firstName?.trim() ?? "";
+  const lastName = clerkUser.lastName?.trim() ?? "";
 
-  try {
-    const clerkUser = await clerk.users.getUser(userId);
-
-    // 1. Extract email from user's primary email addresses list
-    const email =
-      clerkUser.emailAddresses?.[0]?.emailAddress ??
-      claims?.email ??
-      "cliente@repuestos.local";
-
-    // 2. Extract full name from firstName + lastName, or fallback to username
-    const firstName = clerkUser.firstName?.trim() ?? "";
-    const lastName = clerkUser.lastName?.trim() ?? "";
-    const fullName = [firstName, lastName].filter(Boolean).join(" ");
-    const name =
-      fullName ||
-      clerkUser.username ||
-      claims?.name ||
-      "Cliente";
-
-    const userData: CachedClerkUser = { email, name, cachedAt: now };
-    clerkUserCache.set(userId, userData);
-    return { email, name };
-  } catch (error) {
-    console.error(`[auth] Error fetching Clerk user ${userId}:`, error);
-    if (cached) {
-      return { email: cached.email, name: cached.name };
-    }
-    const fallbackEmail = claims?.email ?? "cliente@repuestos.local";
-    const fallbackName = claims?.name ?? "Cliente";
-    return { email: fallbackEmail, name: fallbackName };
-  }
+  return {
+    email: primaryEmail?.emailAddress ?? `cliente+${userId}@repuestos.local`,
+    name: [firstName, lastName].filter(Boolean).join(" ") || clerkUser.username || claims?.name || "Cliente",
+    verified: primaryEmail?.verification?.status === "verified",
+  };
 }
 
-/**
- * Resolves or syncs the authenticated Clerk user to the local PostgreSQL database.
- * Assigns master admin permissions when the email matches MASTER_EMAIL.
- */
-async function resolveUser(auth: ReturnType<typeof getAuth>) {
-  const userId = auth?.userId;
-  if (!userId) return null;
+/** Resolves the Clerk session identity to the local PostgreSQL role mapping. */
+async function resolveUser(auth: ReturnType<typeof getAuth> | null) {
+  if (!auth?.userId) return null;
+  const userId = auth.userId;
 
-  const now = Date.now();
-  const cached = resolvedUserCache.get(userId);
-  if (cached && now - cached.cachedAt < RESOLVED_USER_CACHE_TTL_MS) {
-    return cached.user;
-  }
-
-  const claims = auth.sessionClaims as { email?: string; name?: string } | undefined;
-  const { email, name } = await getClerkUserData(userId, claims);
-
-  const isMasterUser = email.toLowerCase() === MASTER_EMAIL.toLowerCase();
+  const claims = auth.sessionClaims as { name?: string } | undefined;
+  const { email, name, verified } = await getClerkUserData(userId, claims);
+  const normalizedEmail = email.trim().toLowerCase();
+  const isSuperAdmin = verified && normalizedEmail === SUPER_ADMIN_EMAIL;
 
   const [existing] = await db
     .select()
     .from(usersTable)
-    .where(or(eq(usersTable.id, userId), eq(usersTable.email, email)))
+    .where(eq(usersTable.id, userId))
     .limit(1);
 
   if (existing) {
-    // If the master user logged in with a different Clerk ID, migrate their record
-    if (existing.id !== userId && isMasterUser) {
-      const [migrated] = await db
-        .update(usersTable)
-        .set({
-          id: userId,
-          name,
-          email,
-          role: "admin",
-          isMaster: true,
-        })
-        .where(eq(usersTable.id, existing.id))
-        .returning();
-      resolvedUserCache.set(userId, { user: migrated, cachedAt: now });
-      return migrated;
-    }
+    const isLegacyAdmin = normalizedEmail === LEGACY_ADMIN_EMAIL;
+    const shouldRevokeElevatedRole = !isSuperAdmin && (existing.role === SUPER_ADMIN_ROLE || existing.isMaster);
+    const role = isSuperAdmin
+      ? SUPER_ADMIN_ROLE
+      : isLegacyAdmin || shouldRevokeElevatedRole
+        ? (existing.role === "merchant" ? "merchant" : "customer")
+        : existing.role;
+    const isMaster = isSuperAdmin;
 
-    // Ensure master user always holds the admin role and isMaster flag
-    if (isMasterUser && (!existing.isMaster || existing.role !== "admin")) {
-      const [promoted] = await db
+    if (existing.email !== email || existing.name !== name || existing.role !== role || existing.isMaster !== isMaster) {
+      const [updated] = await db
         .update(usersTable)
-        .set({
-          role: "admin",
-          isMaster: true,
-          email,
-          name: name || existing.name,
-        })
-        .where(eq(usersTable.id, existing.id))
+        .set({ email, name, role, isMaster })
+        .where(eq(usersTable.id, userId))
         .returning();
-      resolvedUserCache.set(userId, { user: promoted, cachedAt: now });
-      return promoted;
+      return updated;
     }
-
-    // Sync real email and name if placeholder was previously stored
-    if (existing.email === "cliente@repuestos.local" && email !== "cliente@repuestos.local") {
-      const [synced] = await db
-        .update(usersTable)
-        .set({
-          email,
-          name: name || existing.name,
-        })
-        .where(eq(usersTable.id, existing.id))
-        .returning();
-      resolvedUserCache.set(userId, { user: synced, cachedAt: now });
-      return synced;
-    }
-
-    resolvedUserCache.set(userId, { user: existing, cachedAt: now });
     return existing;
   }
 
-  // Register newly authenticated user
+  // Keep Clerk IDs stable because historical orders and ratings may refer to them.
   const [created] = await db
     .insert(usersTable)
     .values({
       id: userId,
       email,
       name,
-      role: isMasterUser ? "admin" : "customer",
-      isMaster: isMasterUser,
+      role: isSuperAdmin ? SUPER_ADMIN_ROLE : "customer",
+      isMaster: isSuperAdmin,
     })
     .returning();
 
-  resolvedUserCache.set(userId, { user: created, cachedAt: now });
   return created;
 }
 
@@ -206,17 +105,20 @@ function safeGetAuth(req: Request) {
   try {
     return getAuth(req);
   } catch {
-    return (req as any).auth || null;
+    return null;
   }
 }
 
-export const optionalUser: RequestHandler = async (req, _res, next) => {
+export const optionalUser: RequestHandler = async (req, res, next) => {
   const auth = safeGetAuth(req);
   try {
     (req as RequestWithUser).user = await resolveUser(auth);
     next();
-  } catch (error) {
-    next(error);
+  } catch {
+    res.status(503).json({
+      error: "IdentityVerificationUnavailable",
+      message: "No se pudo verificar la identidad.",
+    });
   }
 };
 
@@ -240,8 +142,9 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
     }
     (req as RequestWithUser).user = user;
     next();
-  } catch (error) {
-    res.status(401).json({ error: "TokenExpired", message: "Sesión expirada" });
+  } catch {
+    logger.warn("Could not resolve authenticated Clerk identity");
+    res.status(503).json({ error: "IdentityVerificationUnavailable", message: "No se pudo verificar la identidad." });
   }
 };
 
@@ -262,7 +165,7 @@ router.get("/auth/me", optionalUser, (req, res) => {
     email: user.email,
     name: user.name,
     role: user.role,
-    isMaster: user.isMaster,
+    isMaster: user.role === SUPER_ADMIN_ROLE,
     merchantId: user.merchantId,
   });
 });

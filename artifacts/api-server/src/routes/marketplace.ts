@@ -21,6 +21,7 @@ import {
   UpdateDeliveryLocationBody,
   UpdateDeliveryLocationParams,
   UpdateUserRoleBody,
+  UpdateUserRoleParams,
 } from "@workspace/api-zod";
 import {
   db,
@@ -36,8 +37,15 @@ import {
   productsTable,
   usersTable,
 } from "@workspace/db";
-import { requireAuth, optionalUser, MASTER_EMAIL, invalidateUserCache, type RequestWithUser } from "./auth";
+import {
+  requireAuth,
+  optionalUser,
+  SUPER_ADMIN_EMAIL,
+  syncClerkPublicMetadata,
+  type RequestWithUser,
+} from "./auth";
 import { checkoutAndPaymentLimiter, adminLimiter } from "../middlewares/rateLimiters";
+import { hasPlatformAdminRole, hasSuperAdminRole } from "../lib/authorization";
 import { uploadReceiptToDrive } from "../services/googleDrive";
 import { parseProductFile } from "../services/productImport";
 import {
@@ -63,11 +71,23 @@ const pageInfo = (page: number, pageSize: number, total: number) => ({
   totalPages: Math.max(1, Math.ceil(total / pageSize)),
 });
 
-/**
- * Access control helper: checks whether the user is the Admin Master
- */
-function isMaster(user: typeof usersTable.$inferSelect | null | undefined) {
-  return Boolean(user?.isMaster);
+/** Role checks use the server-resolved database role, never request metadata. */
+type MarketplaceUser = typeof usersTable.$inferSelect;
+
+function isSuperAdmin(user: MarketplaceUser | null | undefined): user is MarketplaceUser & { role: "SUPER_ADMIN" } {
+  return hasSuperAdminRole(user);
+}
+
+function isPlatformAdmin(
+  user: MarketplaceUser | null | undefined,
+): user is MarketplaceUser & { role: "admin" | "SUPER_ADMIN" } {
+  return hasPlatformAdminRole(user);
+}
+
+function hasMarketplaceOperationsAccess(
+  user: MarketplaceUser | null | undefined,
+): user is MarketplaceUser {
+  return Boolean(user && (isPlatformAdmin(user) || user.role === "merchant"));
 }
 
 /**
@@ -79,7 +99,7 @@ function publicUser(user: typeof usersTable.$inferSelect) {
     email: user.email,
     name: user.name,
     role: user.role,
-    isMaster: user.isMaster,
+    isMaster: isSuperAdmin(user),
     merchantId: user.merchantId,
   };
 }
@@ -226,7 +246,7 @@ async function decorateOrder(order: typeof ordersTable.$inferSelect) {
 router.get("/dashboard/summary", requireAuth, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (user?.role !== "admin" && user?.role !== "merchant") {
+    if (!hasMarketplaceOperationsAccess(user)) {
       res.status(403).json({ error: "No tienes permisos para ver el panel de operaciones." });
       return;
     }
@@ -355,8 +375,8 @@ router.get("/rates/today", async (_req, res, next) => {
 const setExchangeRateHandler = async (req: any, res: any, next: any) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (!isMaster(user)) {
-      res.status(403).json({ error: "Solo el Admin Master puede configurar la tasa de cambio." });
+    if (!isSuperAdmin(user)) {
+      res.status(403).json({ error: "Solo el Superadministrador puede configurar la tasa de cambio." });
       return;
     }
 
@@ -426,8 +446,8 @@ router.get("/payment-receiver", async (_req, res, next) => {
 router.put("/payment-receiver", requireAuth, adminLimiter, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (!isMaster(user)) {
-      res.status(403).json({ error: "Solo el Admin Master puede editar los datos receptores." });
+    if (!isSuperAdmin(user)) {
+      res.status(403).json({ error: "Solo el Superadministrador puede editar los datos receptores." });
       return;
     }
     const body = UpdatePaymentReceiverBody.parse(req.body);
@@ -514,8 +534,8 @@ router.get("/delivery-locations", async (_req, res, next) => {
 router.post("/delivery-locations", requireAuth, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (!isMaster(user)) {
-      res.status(403).json({ error: "Solo el Admin Master puede habilitar ciudades." });
+    if (!isSuperAdmin(user)) {
+      res.status(403).json({ error: "Solo el Superadministrador puede habilitar ciudades." });
       return;
     }
     const body = CreateDeliveryLocationBody.parse(req.body);
@@ -533,8 +553,8 @@ router.post("/delivery-locations", requireAuth, async (req, res, next) => {
 router.patch("/delivery-locations/:locationId", requireAuth, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (!isMaster(user)) {
-      res.status(403).json({ error: "Solo el Admin Master puede habilitar ciudades." });
+    if (!isSuperAdmin(user)) {
+      res.status(403).json({ error: "Solo el Superadministrador puede habilitar ciudades." });
       return;
     }
     const { locationId } = UpdateDeliveryLocationParams.parse(req.params);
@@ -682,7 +702,7 @@ router.patch("/products/:productId", requireAuth, async (req, res, next) => {
         return;
       }
       whereConditions.push(eq(productsTable.merchantId, user.merchantId));
-    } else if (user.role !== "admin") {
+    } else if (!isPlatformAdmin(user)) {
       res.status(403).json({ error: "No tienes permisos para modificar inventario." });
       return;
     }
@@ -726,7 +746,7 @@ router.delete("/products/:productId", requireAuth, async (req, res, next) => {
         return;
       }
       whereConditions.push(eq(productsTable.merchantId, user.merchantId));
-    } else if (user.role !== "admin") {
+    } else if (!isPlatformAdmin(user)) {
       res.status(403).json({ error: "No tienes permisos para archivar inventario." });
       return;
     }
@@ -758,13 +778,13 @@ router.delete("/products/:productId", requireAuth, async (req, res, next) => {
 router.post("/products/import", requireAuth, upload.single("file"), async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (user?.role !== "admin" && user?.role !== "merchant") {
+    if (!hasMarketplaceOperationsAccess(user)) {
       res.status(403).json({ error: "Solo comerciantes y administradores pueden importar inventario." });
       return;
     }
 
     let merchantId = user.merchantId;
-    if (!merchantId && user.role === "admin") {
+    if (!merchantId && isPlatformAdmin(user)) {
       const [m] = await db.select({ id: merchantsTable.id }).from(merchantsTable).limit(1);
       merchantId = m?.id ?? null;
     }
@@ -900,7 +920,7 @@ router.get("/orders", requireAuth, async (req, res, next) => {
     }
 
     // Customers see only orders they placed; Admins see all
-    const filters = user?.role === "admin" ? [] : [eq(ordersTable.customerId, user?.id ?? "")];
+    const filters = isPlatformAdmin(user) ? [] : [eq(ordersTable.customerId, user?.id ?? "")];
     if (query.status) filters.push(eq(ordersTable.status, query.status));
 
     const [rows, totals] = await Promise.all([
@@ -1146,7 +1166,7 @@ router.get("/orders/:orderId", requireAuth, async (req, res, next) => {
     const user = (req as RequestWithUser).user;
 
     // Platform admin can view any order
-    if (user?.role === "admin") {
+    if (isPlatformAdmin(user)) {
       res.json(await decorateOrder(order));
       return;
     }
@@ -1215,7 +1235,7 @@ router.patch("/orders/:orderId", requireAuth, async (req, res, next) => {
     }
 
     // Role-based status transition checks
-    if (user.role !== "admin" && user.role !== "merchant") {
+    if (!isPlatformAdmin(user) && user.role !== "merchant") {
       // Customer: can confirm delivery ('delivered') on their own order
       const isOwner = existingOrder.customerId === user.id;
       if (!isOwner) {
@@ -1293,7 +1313,7 @@ router.post("/orders/:orderId/cancel", requireAuth, async (req, res, next) => {
 
     // Ownership & permission guard: customer who placed order OR platform admin
     const isOwner = order.customerId === user.id;
-    const isStaff = user.role === "admin" || user.isMaster;
+    const isStaff = isPlatformAdmin(user);
     if (!isOwner && !isStaff) {
       res.status(403).json({ error: "No tienes permiso para cancelar este pedido." });
       return;
@@ -1373,7 +1393,7 @@ router.post("/orders/:orderId/cancel", requireAuth, async (req, res, next) => {
 router.get("/payments", requireAuth, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (user?.role !== "admin" && user?.role !== "merchant") {
+    if (!hasMarketplaceOperationsAccess(user)) {
       res.status(403).json({ error: "Solo administración o comerciantes pueden revisar pagos." });
       return;
     }
@@ -1519,7 +1539,7 @@ router.post("/payments", requireAuth, checkoutAndPaymentLimiter, async (req, res
 
     // Anti-fraud check 2: Verify user ownership or admin privilege
     let isOwner = order.customerId === user.id;
-    const isAdmin = user.role === "admin";
+    const isAdmin = isPlatformAdmin(user);
 
     // If order was created without a customer id, bind it to the paying authenticated user
     if (!order.customerId && user.id) {
@@ -1588,7 +1608,7 @@ router.post("/payments", requireAuth, checkoutAndPaymentLimiter, async (req, res
 router.post("/payments/:paymentId/confirm", requireAuth, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (user?.role !== "admin" && user?.role !== "merchant") {
+    if (!hasMarketplaceOperationsAccess(user)) {
       res.status(403).json({ error: "Solo el comerciante vendedor o el administrador pueden confirmar pagos." });
       return;
     }
@@ -1659,7 +1679,7 @@ router.post("/payments/:paymentId/confirm", requireAuth, async (req, res, next) 
 router.post("/payments/:paymentId/reject", requireAuth, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (user?.role !== "admin" && user?.role !== "merchant") {
+    if (!hasMarketplaceOperationsAccess(user)) {
       res.status(403).json({ error: "Solo el comerciante o el administrador pueden rechazar pagos." });
       return;
     }
@@ -1881,7 +1901,7 @@ router.post("/orders/:orderId/rate-merchant", requireAuth, async (req, res, next
 router.post("/orders/:orderId/rate-customer", requireAuth, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (user?.role !== "admin" && user?.role !== "merchant") {
+    if (!hasMarketplaceOperationsAccess(user)) {
       res.status(403).json({ error: "Solo los comerciantes o administradores pueden calificar clientes." });
       return;
     }
@@ -2026,8 +2046,8 @@ router.get("/merchant/reputation", requireAuth, async (req, res, next) => {
 router.get("/admin/users", requireAuth, adminLimiter, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (!isMaster(user)) {
-      res.status(403).json({ error: "Solo el Admin Master puede administrar usuarios." });
+    if (!isSuperAdmin(user)) {
+      res.status(403).json({ error: "Solo el Superadministrador puede administrar usuarios." });
       return;
     }
     const users = await db.select().from(usersTable).orderBy(usersTable.createdAt);
@@ -2040,23 +2060,33 @@ router.get("/admin/users", requireAuth, adminLimiter, async (req, res, next) => 
 router.patch("/admin/users/:userId/role", requireAuth, adminLimiter, async (req, res, next) => {
   try {
     const currentUser = (req as RequestWithUser).user;
-    if (!isMaster(currentUser)) {
-      res.status(403).json({ error: "Solo el Admin Master puede cambiar roles." });
+    if (!isSuperAdmin(currentUser)) {
+      res.status(403).json({ error: "Solo el Superadministrador puede cambiar roles." });
       return;
     }
-    const body = UpdateUserRoleBody.parse(req.body);
+    const params = UpdateUserRoleParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: "Identificador de usuario inválido." });
+      return;
+    }
+    const parsedBody = UpdateUserRoleBody.strict().safeParse(req.body);
+    if (!parsedBody.success) {
+      res.status(400).json({ error: "Datos de rol inválidos." });
+      return;
+    }
+    const body = parsedBody.data;
     const [target] = await db
       .select()
       .from(usersTable)
-      .where(eq(usersTable.id, String(req.params.userId)))
+      .where(eq(usersTable.id, params.data.userId))
       .limit(1);
 
     if (!target) {
       res.status(404).json({ error: "Usuario no encontrado." });
       return;
     }
-    if (target.isMaster || target.email.toLowerCase() === MASTER_EMAIL) {
-      res.status(400).json({ error: "El Admin Master no puede perder sus permisos." });
+    if (isSuperAdmin(target) || target.email.trim().toLowerCase() === SUPER_ADMIN_EMAIL) {
+      res.status(400).json({ error: "El Superadministrador no puede perder sus permisos." });
       return;
     }
 
@@ -2082,19 +2112,10 @@ router.patch("/admin/users/:userId/role", requireAuth, adminLimiter, async (req,
       .where(eq(usersTable.id, target.id))
       .returning();
 
-    // =========================================================================
-    // INVALIDACIÓN INMEDIATA DE CACHÉ (Zero-Latency Privilege Propagation)
-    // En el mismo instante en que se actualiza la BD, purgamos la caché en memoria
-    // de este userId específico y sincronizamos sus nuevos permisos con Clerk.
-    // El siguiente request del usuario reflejará su nuevo rol al instante.
-    // =========================================================================
-    await invalidateUserCache(target.id, {
+    await syncClerkPublicMetadata(target.id, {
       role: body.role,
       merchantId: body.role === "merchant" ? merchantId : null,
     });
-    if (String(req.params.userId) !== target.id) {
-      await invalidateUserCache(String(req.params.userId));
-    }
 
     res.json(publicUser(updated));
   } catch (error) {
@@ -2167,12 +2188,12 @@ router.patch("/merchant/profile", requireAuth, async (req, res, next) => {
 router.get("/admin/analytics", requireAuth, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (user?.role !== "admin" && user?.role !== "merchant") {
+    if (!hasMarketplaceOperationsAccess(user)) {
       res.status(403).json({ error: "Acceso denegado: solo administradores y comerciantes tienen acceso a analíticas." });
       return;
     }
 
-    const isMerchantUser = user.role === "merchant" && !isMaster(user);
+    const isMerchantUser = user.role === "merchant";
     const merchantId = user.merchantId;
 
     const now = new Date();
@@ -2393,7 +2414,7 @@ router.post("/part-requests", async (req, res, next) => {
 const listPartRequestsHandler = async (req: any, res: any, next: any) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (user?.role !== "admin" && user?.role !== "merchant") {
+    if (!hasMarketplaceOperationsAccess(user)) {
       res.status(403).json({ error: "Acceso denegado a solicitudes de repuestos." });
       return;
     }
@@ -2410,7 +2431,7 @@ const listPartRequestsHandler = async (req: any, res: any, next: any) => {
     // PRIVACY & MULTITENANCY ISOLATION:
     // Merchants MUST NOT see customer phone numbers or customer personal contacts.
     // They only see the requested spare part details to communicate via Admin WhatsApp.
-    if (user.role === "merchant" && !isMaster(user)) {
+    if (user.role === "merchant") {
       const sanitized = requests.map((r) => ({
         id: r.id,
         partDescription: r.partDescription,
@@ -2456,7 +2477,7 @@ const listPartRequestsHandler = async (req: any, res: any, next: any) => {
 const updatePartRequestHandler = async (req: any, res: any, next: any) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (user?.role !== "admin" && user?.role !== "merchant") {
+    if (!hasMarketplaceOperationsAccess(user)) {
       res.status(403).json({ error: "Acceso denegado para actualizar solicitudes." });
       return;
     }
@@ -2469,7 +2490,7 @@ const updatePartRequestHandler = async (req: any, res: any, next: any) => {
     }
 
     // Only Admin Master can attribute sales or resolve directly
-    if (user.role === "merchant" && !isMaster(user)) {
+    if (user.role === "merchant") {
       res.status(403).json({
         error: "Los comerciantes deben coordinar la resolución y cotización del repuesto directamente por WhatsApp con el Administrador.",
       });

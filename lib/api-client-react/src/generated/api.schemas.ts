@@ -16,6 +16,7 @@ export const UserRole = {
   customer: 'customer',
   merchant: 'merchant',
   admin: 'admin',
+  SUPER_ADMIN: 'SUPER_ADMIN',
 } as const;
 
 export interface CurrentUser {
@@ -28,17 +29,31 @@ export interface CurrentUser {
   merchantId: string | null;
 }
 
+export type AssignableUserRole = typeof AssignableUserRole[keyof typeof AssignableUserRole];
+
+
+export const AssignableUserRole = {
+  customer: 'customer',
+  merchant: 'merchant',
+  admin: 'admin',
+} as const;
+
 export interface Merchant {
   id: string;
   name: string;
   city: string;
   isVisible: boolean;
+  /** @nullable */
   businessName?: string | null;
+  /** @nullable */
   rif?: string | null;
+  /** @nullable */
   contactPhone?: string | null;
+  /** @nullable */
   address?: string | null;
+  /** @nullable */
   businessHours?: string | null;
-  hasDelivery?: boolean | null;
+  hasDelivery?: boolean;
 }
 
 export interface PaymentReceiver {
@@ -47,7 +62,9 @@ export interface PaymentReceiver {
   phone: string;
   identityNumber: string;
   isActive: boolean;
+  /** @nullable */
   qrImageData?: string | null;
+  /** @nullable */
   qrSha256?: string | null;
   allowClipboardCopy?: boolean;
   updatedAt: string;
@@ -69,7 +86,9 @@ export interface PaymentReceiverInput {
      * @maxLength 30
      */
   identityNumber: string;
+  /** @nullable */
   qrImageData?: string | null;
+  /** @nullable */
   qrSha256?: string | null;
   allowClipboardCopy?: boolean;
 }
@@ -110,7 +129,7 @@ export interface AdminUser {
 }
 
 export interface UserRoleInput {
-  role: UserRole;
+  role: AssignableUserRole;
   /** @nullable */
   merchantId?: string | null;
 }
@@ -290,6 +309,67 @@ export interface OrderInput {
   pickupNotes?: string;
 }
 
+export type PaymentStatus = typeof PaymentStatus[keyof typeof PaymentStatus];
+
+
+export const PaymentStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export type OrderPayment = {
+  id: string;
+  orderId: string;
+  bank: string;
+  identityNumber: string;
+  reference: string;
+  phone: string;
+  amountBs: number;
+  /** @nullable */
+  receiptUrl?: string | null;
+  status: PaymentStatus;
+  createdAt: string;
+} | null;
+
+export type OrderMerchant = {
+  id: string;
+  name: string;
+  city: string;
+  /** @nullable */
+  businessName?: string | null;
+  /** @nullable */
+  rif?: string | null;
+  /** @nullable */
+  contactPhone?: string | null;
+  /** @nullable */
+  address?: string | null;
+  /** @nullable */
+  businessHours?: string | null;
+  hasDelivery: boolean;
+} | null;
+
+export type OrderMerchantRating = {
+  id: string;
+  score: number;
+  /** @nullable */
+  comment?: string | null;
+  createdAt: string;
+} | null;
+
+export type OrderCustomerRating = {
+  id: string;
+  score: number;
+  /** @nullable */
+  comment?: string | null;
+  createdAt: string;
+} | null;
+
+export type OrderCustomerReputation = {
+  avgScore: number;
+  totalCount: number;
+} | null;
+
 export interface Order {
   id: string;
   /** @nullable */
@@ -305,45 +385,11 @@ export interface Order {
   pickupNotes: string | null;
   createdAt: string;
   items: OrderItem[];
-  payment?: {
-    id: string;
-    orderId: string;
-    bank: string;
-    identityNumber: string;
-    reference: string;
-    phone: string;
-    amountBs: number;
-    receiptUrl?: string | null;
-    status: 'pending' | 'approved' | 'rejected';
-    createdAt: string;
-  } | null;
-  merchant?: {
-    id: string;
-    name: string;
-    city: string;
-    businessName?: string | null;
-    rif?: string | null;
-    contactPhone?: string | null;
-    address?: string | null;
-    businessHours?: string | null;
-    hasDelivery?: boolean;
-  } | null;
-  merchantRating?: {
-    id: string;
-    score: number;
-    comment?: string | null;
-    createdAt: string;
-  } | null;
-  customerRating?: {
-    id: string;
-    score: number;
-    comment?: string | null;
-    createdAt: string;
-  } | null;
-  customerReputation?: {
-    avgScore: number;
-    totalCount: number;
-  } | null;
+  payment?: OrderPayment;
+  merchant?: OrderMerchant;
+  merchantRating?: OrderMerchantRating;
+  customerRating?: OrderCustomerRating;
+  customerReputation?: OrderCustomerReputation;
 }
 
 export interface OrderPage {
@@ -353,15 +399,6 @@ export interface OrderPage {
   total: number;
   totalPages: number;
 }
-
-export type PaymentStatus = typeof PaymentStatus[keyof typeof PaymentStatus];
-
-
-export const PaymentStatus = {
-  pending: 'pending',
-  approved: 'approved',
-  rejected: 'rejected',
-} as const;
 
 export interface PaymentInput {
   orderId: string;
@@ -387,6 +424,7 @@ export interface PaymentInput {
   phone: string;
   /** @minimum 0 */
   amountBs: number;
+  /** @nullable */
   receiptUrl?: string | null;
 }
 
@@ -398,6 +436,7 @@ export interface Payment {
   reference: string;
   phone: string;
   amountBs: number;
+  /** @nullable */
   receiptUrl?: string | null;
   status: PaymentStatus;
   createdAt: string;

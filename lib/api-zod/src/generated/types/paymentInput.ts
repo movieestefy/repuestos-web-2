@@ -30,4 +30,6 @@ export interface PaymentInput {
   phone: string;
   /** @minimum 0 */
   amountBs: number;
+  /** @nullable */
+  receiptUrl?: string | null;
 }

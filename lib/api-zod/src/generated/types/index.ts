@@ -7,6 +7,7 @@
  */
 
 export * from './adminUser';
+export * from './assignableUserRole';
 export * from './categoryParameter';
 export * from './currentUser';
 export * from './dashboardSummary';
@@ -23,10 +24,15 @@ export * from './listPaymentsParams';
 export * from './listProductsParams';
 export * from './merchant';
 export * from './order';
+export * from './orderCustomerRating';
+export * from './orderCustomerReputation';
 export * from './orderInput';
 export * from './orderItem';
 export * from './orderItemInput';
+export * from './orderMerchant';
+export * from './orderMerchantRating';
 export * from './orderPage';
+export * from './orderPayment';
 export * from './orderStatus';
 export * from './orderStatusInput';
 export * from './pageParameter';

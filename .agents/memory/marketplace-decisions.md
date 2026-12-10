@@ -9,8 +9,8 @@ The marketplace uses the Replit-managed PostgreSQL database and Clerk rather tha
 
 **How to apply:** Keep API contracts in OpenAPI, persist historical exchange rates on orders, and enforce unique mobile-payment references in the database. Add object storage before storing real product image bytes.
 
-Clerk remains the source of authentication credentials; the database stores only the local role mapping. The master role is bound server-side to the verified master email and never stores a password in the repository or PostgreSQL.
+Clerk remains the source of authentication credentials; the database stores only the local role mapping. `SUPER_ADMIN` is assigned server-side only after the primary Clerk email is verified; public metadata is never an authorization source. Keep local user IDs stable so historical orders and ratings remain linked.
 
-**Why:** A seed can safely provision access metadata, but password values must remain in Clerk's managed identity system rather than becoming application data.
+**Why:** Public metadata and client payloads can be changed outside the trusted server. Re-keying a user by email can also detach historical records that reference the original ID.
 
-**How to apply:** Keep public registration mapped to `customer`; require the master role for role changes, payment receiver settings, and delivery-location administration.
+**How to apply:** Keep public registration mapped to `customer`; allow role changes, payment receiver settings, and delivery-location administration only to the verified `SUPER_ADMIN`. Revoke former elevated roles in place instead of deleting or re-keying user rows.

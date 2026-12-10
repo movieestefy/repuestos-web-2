@@ -21,6 +21,7 @@ import {
   useListDeliveryLocations,
   useUpdatePaymentReceiver,
   useUpdateUserRole,
+  type AssignableUserRole,
   type AdminUser,
 } from '@workspace/api-client-react';
 import {
@@ -56,6 +57,7 @@ export default function SettingsPage() {
   const { data: user } = useGetCurrentUser({
     query: { queryKey: getGetCurrentUserQueryKey(), retry: false },
   });
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const { data: rate, isLoading, isError, refetch } = useGetTodayRate({
     query: { queryKey: getGetTodayRateQueryKey() },
   });
@@ -68,7 +70,7 @@ export default function SettingsPage() {
   const usersQuery = useListAdminUsers({
     query: {
       queryKey: getListAdminUsersQueryKey(),
-      enabled: Boolean(user?.isMaster),
+      enabled: isSuperAdmin,
       retry: false,
     },
   });
@@ -300,8 +302,8 @@ export default function SettingsPage() {
     );
   };
 
-  const changeRole = (target: AdminUser, role: AdminUser['role']) => {
-    if (target.isMaster) return;
+  const changeRole = (target: AdminUser, role: AssignableUserRole) => {
+    if (target.role === 'SUPER_ADMIN') return;
     updateRole.mutate(
       { userId: target.id, data: { role, merchantId: null } },
       {
@@ -377,7 +379,7 @@ export default function SettingsPage() {
               </p>
               <p className="mt-2 flex items-center gap-2 font-medium capitalize">
                 <ShieldCheck className="h-4 w-4 text-accent" />
-                {user?.isMaster ? 'Admin Master' : user?.role ?? 'Cliente'}
+                {isSuperAdmin ? 'Superadministrador' : user?.role ?? 'Cliente'}
               </p>
             </div>
 
@@ -457,7 +459,7 @@ export default function SettingsPage() {
                 Última actualización:{' '}
                 {rate ? dateLabel(rate.effectiveDate) : 'pendiente'}
               </p>
-              {user?.isMaster ? (
+              {isSuperAdmin ? (
                 <form
                   onSubmit={saveRate}
                   className="mt-6 space-y-3"
@@ -638,7 +640,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {user?.isMaster && (
+      {isSuperAdmin && (
         <div className="mt-7 space-y-7">
           <section className="rounded-2xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
             <div className="flex items-start gap-4">
@@ -900,15 +902,15 @@ export default function SettingsPage() {
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="text-xs text-muted-foreground">
-                        {target.isMaster ? 'Admin Master' : 'Rol'}
+                        {target.role === 'SUPER_ADMIN' ? 'Superadministrador' : 'Rol'}
                       </span>
-                      {target.isMaster ? (
+                      {target.role === 'SUPER_ADMIN' ? (
                         <ShieldCheck className="h-4 w-4 text-accent" />
                       ) : (
                         <select
                           value={target.role}
                           onChange={(event) =>
-                            changeRole(target, event.target.value as AdminUser['role'])
+                            changeRole(target, event.target.value as AssignableUserRole)
                           }
                           className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                           data-testid={`select-user-role-${target.id}`}

@@ -12,7 +12,9 @@ export interface PaymentReceiver {
   phone: string;
   identityNumber: string;
   isActive: boolean;
+  /** @nullable */
   qrImageData?: string | null;
+  /** @nullable */
   qrSha256?: string | null;
   allowClipboardCopy?: boolean;
   updatedAt: Date;

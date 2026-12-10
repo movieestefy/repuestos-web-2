@@ -10,6 +10,8 @@ export interface Product {
   id: string;
   merchantId: string;
   merchantName: string;
+  merchantRating?: number;
+  merchantRatingsCount?: number;
   name: string;
   sku: string;
   category: string;

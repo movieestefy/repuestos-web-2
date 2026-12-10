@@ -4,21 +4,22 @@ Marketplace venezolano para encontrar repuestos, comparar inventario local, comp
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- Replit Preview runs `artifacts/repuestos-marketplace: web` and `artifacts/api-server: API Server`; their managed services provide `PORT` and `BASE_PATH`.
+- For local shell development, run `pnpm dev:api` and `pnpm dev:web` in separate terminals. The API defaults to port 5000 locally.
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- For a new, empty development database, run `pnpm run db:push`, then `pnpm --filter @workspace/api-server run db:push`, then `pnpm --filter @workspace/db exec drizzle-kit push`. The first command creates the base tables and is not repeatable on an already initialized database.
+- Replit supplies `DATABASE_URL` and the managed Clerk keys. Local shell runs need those values configured in Replit Secrets.
 
 ## Stack
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
+- pnpm workspaces, Node.js 20.20, TypeScript 5.9
 - API: Express 5
 - DB: PostgreSQL + Drizzle ORM
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Build: esbuild (CJS bundle), Vite 8
 
 ## Where things live
 

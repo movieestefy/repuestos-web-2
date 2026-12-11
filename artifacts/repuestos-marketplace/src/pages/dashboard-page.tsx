@@ -65,40 +65,28 @@ interface MetricCardProps {
 function MetricCard({ label, value, hint, icon: Icon, accent, href, subValue }: MetricCardProps) {
   const content = (
     <div
-      className={`rounded-2xl border border-card-border bg-card p-5 shadow-xs transition ${
-        href ? 'hover:-translate-y-0.5 hover:shadow-sm' : ''
+      className={`rounded-xl border border-card-border bg-card p-5 shadow-2xs transition-[border-color,box-shadow] duration-150 ${
+        href ? 'hover:border-foreground/20 hover:shadow-sm' : ''
       }`}
       data-testid={`metric-${label.toLowerCase().replaceAll(' ', '-')}`}
     >
-      <div className="flex items-start justify-between">
-        <span
-          className={`grid h-10 w-10 place-items-center rounded-xl ${
-            accent === 'amber'
-              ? 'bg-[#fcecc4] text-[#835b0b]'
-              : accent === 'coral'
-                ? 'bg-[#f7dfd8] text-[#a94535]'
-                : accent === 'teal'
-                  ? 'bg-[#d9eee5] text-[#256b55]'
-                  : accent === 'indigo'
-                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
-                    : 'bg-muted text-primary'
-          }`}
-        >
-          <Icon className="h-5 w-5" />
-        </span>
-        {href && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <div className="flex items-center gap-1.5 text-muted-foreground">
+          <Icon className="h-4 w-4" strokeWidth={1.5} />
+          {href && <ChevronRight className="h-4 w-4" strokeWidth={1.5} />}
+        </div>
       </div>
-      <p className="mt-5 text-xs text-muted-foreground">{label}</p>
       <p
-        className="mt-1 font-display text-3xl font-bold tracking-[-.04em]"
+        className="mt-3 font-mono text-2xl font-medium tabular-nums tracking-[-0.02em] text-foreground sm:text-3xl"
         data-testid={`value-${label.toLowerCase().replaceAll(' ', '-')}`}
       >
         {value}
       </p>
       {subValue && (
-        <p className="font-mono text-xs font-semibold text-accent mt-0.5">{subValue}</p>
+        <p className="mt-1 font-mono text-xs tabular-nums text-accent">{subValue}</p>
       )}
-      <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{hint}</p>
     </div>
   );
 
@@ -329,38 +317,38 @@ export default function DashboardPage() {
   const pendingRequestsCount = partRequests.filter((r) => r.status === 'pending').length;
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10 lg:py-14">
+    <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
       {/* Header and Title */}
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[.2em] text-accent">
-            {isAdmin ? 'Centro Ejecutivo & Operaciones' : 'Panel de la Tienda'}
+          <p className="text-xs font-medium text-muted-foreground">
+            {isAdmin ? 'Operaciones de plataforma' : 'Operaciones de tienda'}
           </p>
-          <h1 className="mt-2 font-display text-4xl font-bold tracking-[-.05em] sm:text-5xl">
-            {isAdmin ? 'Panel Ejecutivo RUTA 44' : `Buenos días${user?.name ? `, ${user.name}` : ''}`}
+          <h1 className="mt-1.5 font-display text-3xl font-medium tracking-[-0.02em] text-foreground sm:text-4xl">
+            {isAdmin ? 'Panel ejecutivo' : 'Panel de la tienda'}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {isAdmin
-              ? 'Métricas multimoneda, control operativo, analíticas de inventario y solicitudes de clientes.'
+              ? 'Métricas multimoneda, control operativo, rendimiento de inventario y solicitudes de clientes.'
               : 'Resumen financiero, reputación, rendimiento de piezas y solicitudes en tiempo real.'}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Link
             href="/inventory"
-            className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium shadow-xs hover:border-primary transition"
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted"
             data-testid="link-dashboard-inventory"
           >
-            <Boxes className="h-4 w-4 text-accent" />
-            <span>Gestionar Inventario</span>
+            <Boxes className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+            <span>Inventario</span>
           </Link>
           <Link
             href="/payments"
-            className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium shadow-xs hover:border-primary transition"
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted"
             data-testid="link-dashboard-payments"
           >
-            <WalletCards className="h-4 w-4 text-accent" />
-            <span>Ver Pagos ({summary.pendingPayments})</span>
+            <WalletCards className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+            <span className="tabular-nums">Pagos ({summary.pendingPayments})</span>
           </Link>
         </div>
       </div>
@@ -370,31 +358,31 @@ export default function DashboardPage() {
         <button
           type="button"
           onClick={() => setActiveTab('analytics')}
-          className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+          className={`inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors duration-150 ${
             activeTab === 'analytics'
-              ? 'bg-primary text-primary-foreground shadow-xs'
+              ? 'bg-primary text-primary-foreground'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground'
           }`}
           data-testid="tab-analytics"
         >
-          <TrendingUp className="h-4 w-4" />
-          <span>Ingresos & Analíticas</span>
+          <TrendingUp className="h-4 w-4" strokeWidth={1.5} />
+          <span>Ingresos y analíticas</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('requests')}
-          className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+          className={`inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors duration-150 ${
             activeTab === 'requests'
-              ? 'bg-primary text-primary-foreground shadow-xs'
+              ? 'bg-primary text-primary-foreground'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground'
           }`}
           data-testid="tab-requests"
         >
-          <Wrench className="h-4 w-4" />
-          <span>Solicitudes de Repuestos</span>
+          <Wrench className="h-4 w-4" strokeWidth={1.5} />
+          <span>Solicitudes de repuestos</span>
           {pendingRequestsCount > 0 && (
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-accent text-[11px] font-bold text-accent-foreground">
+            <span className="grid h-5 min-w-5 place-items-center rounded-md bg-secondary px-1.5 font-mono text-xs font-medium tabular-nums text-secondary-foreground">
               {pendingRequestsCount}
             </span>
           )}
@@ -403,69 +391,69 @@ export default function DashboardPage() {
         <button
           type="button"
           onClick={() => setActiveTab('orders')}
-          className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+          className={`inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors duration-150 ${
             activeTab === 'orders'
-              ? 'bg-primary text-primary-foreground shadow-xs'
+              ? 'bg-primary text-primary-foreground'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground'
           }`}
           data-testid="tab-orders"
         >
-          <LayoutDashboard className="h-4 w-4" />
-          <span>Movimiento & Pedidos Recientes</span>
+          <LayoutDashboard className="h-4 w-4" strokeWidth={1.5} />
+          <span>Pedidos recientes</span>
         </button>
       </div>
 
       {/* TAB 1: REVENUE & EXECUTIVE ANALYTICS */}
       {activeTab === 'analytics' && (
-        <div className="mt-7 space-y-9">
+        <div className="mt-8 space-y-10">
           {/* Revenue Cards: Multicurrency USD & Bs */}
           <section>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-widest text-accent">Ingresos Consolidados</p>
-                <h2 className="mt-1 font-display text-2xl font-bold">Ventas Multimoneda (USD & Bs.)</h2>
+                <p className="text-xs font-medium text-muted-foreground">Ingresos consolidados</p>
+                <h2 className="mt-1 font-display text-2xl font-medium tracking-[-0.015em] text-foreground">Ventas multimoneda</h2>
               </div>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => refetchAnalytics()}
-                className="h-8 gap-1.5 text-xs"
+                className="h-9 gap-1.5 rounded-lg px-3 text-xs font-medium"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Actualizar
+                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span>Actualizar</span>
               </Button>
             </div>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <MetricCard
-                label="Hoy (Día)"
+                label="Hoy"
                 value={usd(analytics?.revenue.today.usd ?? summary.todaySalesUsd)}
                 subValue={bs(analytics?.revenue.today.bs ?? 0)}
-                hint="facturado hoy con pago verificado"
+                hint="Facturado hoy con pago verificado"
                 icon={Banknote}
                 accent="amber"
               />
               <MetricCard
-                label="Últimos 7 Días (Semana)"
+                label="Últimos 7 días"
                 value={usd(analytics?.revenue.week.usd ?? 0)}
                 subValue={bs(analytics?.revenue.week.bs ?? 0)}
-                hint="rendimiento semanal acumulado"
+                hint="Rendimiento semanal acumulado"
                 icon={TrendingUp}
                 accent="teal"
               />
               <MetricCard
-                label="Quincena (Últimos 15 días)"
+                label="Últimos 15 días"
                 value={usd(analytics?.revenue.fortnight.usd ?? 0)}
                 subValue={bs(analytics?.revenue.fortnight.bs ?? 0)}
-                hint="cierre y balance quincenal"
+                hint="Cierre y balance quincenal"
                 icon={WalletCards}
                 accent="indigo"
               />
               <MetricCard
-                label="Mes (Últimos 30 días)"
+                label="Últimos 30 días"
                 value={usd(analytics?.revenue.month.usd ?? 0)}
                 subValue={bs(analytics?.revenue.month.bs ?? 0)}
-                hint="volumen mensual total de ventas"
+                hint="Volumen mensual de ventas"
                 icon={Store}
                 accent="coral"
               />
@@ -474,116 +462,92 @@ export default function DashboardPage() {
 
           {/* Operational KPIs */}
           <section>
-            <p className="font-mono text-[10px] uppercase tracking-widest text-accent">Métricas de Rendimiento</p>
-            <h2 className="mt-1 font-display text-2xl font-bold">
-              {isAdmin ? 'KPIs Operativos & Logística de Plataforma' : 'Rendimiento y Operaciones de tu Tienda'}
+            <p className="text-xs font-medium text-muted-foreground">Métricas de rendimiento</p>
+            <h2 className="mt-1 font-display text-2xl font-medium tracking-[-0.015em] text-foreground">
+              {isAdmin ? 'Operaciones y logística' : 'Rendimiento de tu tienda'}
             </h2>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {isAdmin ? (
                 <>
-                  <div className="rounded-2xl border border-card-border bg-card p-5 shadow-xs">
+                  <div className="rounded-xl border border-card-border bg-card p-5 shadow-2xs">
                     <div className="flex items-center justify-between">
-                      <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                        <Users className="h-5 w-5" />
-                      </span>
+                      <p className="text-xs font-medium text-muted-foreground">Clientes registrados</p>
+                      <Users className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                     </div>
-                    <p className="mt-4 text-xs text-muted-foreground">Clientes Registrados</p>
-                    <p className="mt-1 font-display text-3xl font-bold">{analytics?.totalCustomers ?? '—'}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">usuarios compradores activos</p>
+                    <p className="mt-3 font-mono text-3xl font-medium tabular-nums text-foreground">{analytics?.totalCustomers ?? '—'}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">Compradores activos</p>
                   </div>
 
-                  <div className="rounded-2xl border border-card-border bg-card p-5 shadow-xs">
+                  <div className="rounded-xl border border-card-border bg-card p-5 shadow-2xs">
                     <div className="flex items-center justify-between">
-                      <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                        <Store className="h-5 w-5" />
-                      </span>
+                      <p className="text-xs font-medium text-muted-foreground">Comercios aliados</p>
+                      <Store className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                     </div>
-                    <p className="mt-4 text-xs text-muted-foreground">Comercios Aliados</p>
-                    <p className="mt-1 font-display text-3xl font-bold">{analytics?.totalMerchants ?? summary.activeMerchants ?? 1}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">tiendas y talleres en plataforma</p>
+                    <p className="mt-3 font-mono text-3xl font-medium tabular-nums text-foreground">{analytics?.totalMerchants ?? summary.activeMerchants ?? 1}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">Tiendas y talleres en plataforma</p>
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="rounded-2xl border border-card-border bg-card p-5 shadow-xs">
+                  <div className="rounded-xl border border-card-border bg-card p-5 shadow-2xs">
                     <div className="flex items-center justify-between">
-                      <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                        <Boxes className="h-5 w-5" />
-                      </span>
+                      <p className="text-xs font-medium text-muted-foreground">Pedidos de tu tienda</p>
+                      <Boxes className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                     </div>
-                    <p className="mt-4 text-xs text-muted-foreground">Pedidos de tu Tienda</p>
-                    <p className="mt-1 font-display text-3xl font-bold">{analytics?.totalOrders ?? summary.recentOrders.length}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">pedidos y ventas procesadas</p>
+                    <p className="mt-3 font-mono text-3xl font-medium tabular-nums text-foreground">{analytics?.totalOrders ?? summary.recentOrders.length}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">Pedidos procesados</p>
                   </div>
 
-                  <div className="rounded-2xl border border-card-border bg-card p-5 shadow-xs">
+                  <div className="rounded-xl border border-card-border bg-card p-5 shadow-2xs">
                     <div className="flex items-center justify-between">
-                      <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                        <Star className="h-5 w-5 fill-amber-500 text-amber-500" />
-                      </span>
-                      <span className="font-mono text-xs font-bold text-amber-600">
+                      <p className="text-xs font-medium text-muted-foreground">Reputación comercial</p>
+                      <span className="font-mono text-xs tabular-nums text-muted-foreground">
                         {reputation?.totalCount ? `${reputation.totalCount} reseñas` : 'Nuevo'}
                       </span>
                     </div>
-                    <p className="mt-4 text-xs text-muted-foreground">Reputación Comercial</p>
-                    <p className="mt-1 font-display text-3xl font-bold">
-                      {reputation?.avgScore ? `${reputation.avgScore.toFixed(1)} / 5` : '5.0 / 5'}
+                    <p className="mt-3 flex items-center gap-2 font-mono text-3xl font-medium tabular-nums text-foreground">
+                      <span>{reputation?.avgScore ? `${reputation.avgScore.toFixed(1)} / 5` : '5.0 / 5'}</span>
+                      <Star className="h-5 w-5 fill-secondary text-secondary" strokeWidth={1.5} />
                     </p>
-                    <p className="mt-1 text-xs text-muted-foreground">calificación media de clientes</p>
+                    <p className="mt-2 text-xs text-muted-foreground">Calificación media de clientes</p>
                   </div>
                 </>
               )}
 
-              <div className="rounded-2xl border border-card-border bg-card p-5 shadow-xs">
+              <div className="rounded-xl border border-card-border bg-card p-5 shadow-2xs">
                 <div className="flex items-center justify-between">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                    <Truck className="h-5 w-5" />
-                  </span>
-                  <span className="font-mono text-xs font-bold text-emerald-600">
-                    {analytics?.deliveryPercentage ?? 0}%
-                  </span>
+                  <p className="text-xs font-medium text-muted-foreground">Envíos con delivery</p>
+                  <Truck className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                 </div>
-                <p className="mt-4 text-xs text-muted-foreground">Envíos con Delivery</p>
-                <p className="mt-1 font-display text-3xl font-bold">
+                <p className="mt-3 font-mono text-3xl font-medium tabular-nums text-foreground">
                   {analytics?.deliveryPercentage ?? 0}%
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">preferencia de entrega a domicilio</p>
+                <p className="mt-2 text-xs text-muted-foreground">Preferencia de entrega a domicilio</p>
               </div>
 
-              <div className="rounded-2xl border border-card-border bg-card p-5 shadow-xs">
+              <div className="rounded-xl border border-card-border bg-card p-5 shadow-2xs">
                 <div className="flex items-center justify-between">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
-                    <Store className="h-5 w-5" />
-                  </span>
-                  <span className="font-mono text-xs font-bold text-purple-600">
-                    {analytics?.pickupPercentage ?? 0}%
-                  </span>
+                  <p className="text-xs font-medium text-muted-foreground">Retiro en tienda</p>
+                  <Store className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                 </div>
-                <p className="mt-4 text-xs text-muted-foreground">Retiro en Tienda (Pick-up)</p>
-                <p className="mt-1 font-display text-3xl font-bold">
+                <p className="mt-3 font-mono text-3xl font-medium tabular-nums text-foreground">
                   {analytics?.pickupPercentage ?? 0}%
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">recogidas directas en local</p>
+                <p className="mt-2 text-xs text-muted-foreground">Recogidas directas en local</p>
               </div>
             </div>
           </section>
 
           {/* Performance: Top 10 Most Sold and Top 10 Least Sold */}
-          <div className="grid gap-7 lg:grid-cols-2">
-            {/* Top 10 Most Sold */}
-            <section className="rounded-2xl border border-card-border bg-card p-6 shadow-xs">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <section className="rounded-xl border border-card-border bg-card p-6 shadow-2xs">
               <div className="flex items-center justify-between border-b border-border pb-4">
-                <div className="flex items-center gap-2.5">
-                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                    <Flame className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <h3 className="font-display text-lg font-bold">Top 10 Más Vendidos</h3>
-                    <p className="text-xs text-muted-foreground">Repuestos de mayor demanda y rotación</p>
-                  </div>
+                <div>
+                  <h3 className="font-display text-lg font-medium text-foreground">Top 10 más vendidos</h3>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Repuestos de mayor demanda y rotación</p>
                 </div>
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                <span className="rounded-md border border-emerald-700/20 bg-emerald-700/10 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
                   Alta rotación
                 </span>
               </div>
@@ -591,19 +555,19 @@ export default function DashboardPage() {
               <div className="mt-4 divide-y divide-border overflow-hidden">
                 {analytics?.topSoldProducts?.length ? (
                   analytics.topSoldProducts.map((p, idx) => (
-                    <div key={p.id} className="flex items-center justify-between py-3 text-xs">
-                      <div className="flex items-center gap-3">
-                        <span className="grid h-6 w-6 place-items-center rounded-full bg-muted font-mono font-bold text-[11px]">
-                          #{idx + 1}
+                    <div key={p.id} className="flex items-center justify-between gap-3 py-3 text-xs">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-muted font-mono text-xs tabular-nums text-muted-foreground">
+                          {idx + 1}
                         </span>
-                        <div>
-                          <p className="font-semibold text-foreground">{p.name}</p>
-                          <p className="font-mono text-[10px] text-muted-foreground">SKU: {p.sku} · {p.category}</p>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">{p.name}</p>
+                          <p className="font-mono text-[11px] tabular-nums text-muted-foreground">{p.sku} · {p.category}</p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-bold text-foreground">{p.totalSold} unid. vendidas</p>
-                        <p className="font-mono text-[11px] text-emerald-600">{usd(p.totalRevenueUsd)}</p>
+                      <div className="shrink-0 text-right">
+                        <p className="font-mono font-medium tabular-nums text-foreground">{p.totalSold} unid.</p>
+                        <p className="font-mono text-[11px] tabular-nums text-emerald-700 dark:text-emerald-400">{usd(p.totalRevenueUsd)}</p>
                       </div>
                     </div>
                   ))
@@ -615,19 +579,13 @@ export default function DashboardPage() {
               </div>
             </section>
 
-            {/* Top 10 Least Sold */}
-            <section className="rounded-2xl border border-card-border bg-card p-6 shadow-xs">
+            <section className="rounded-xl border border-card-border bg-card p-6 shadow-2xs">
               <div className="flex items-center justify-between border-b border-border pb-4">
-                <div className="flex items-center gap-2.5">
-                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                    <TrendingDown className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <h3 className="font-display text-lg font-bold">Top 10 Menos Vendidos</h3>
-                    <p className="text-xs text-muted-foreground">Piezas de baja o nula rotación en anaquel</p>
-                  </div>
+                <div>
+                  <h3 className="font-display text-lg font-medium text-foreground">Top 10 menos vendidos</h3>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Piezas de baja o nula rotación en anaquel</p>
                 </div>
-                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                <span className="rounded-md border border-accent/25 bg-secondary/20 px-2.5 py-0.5 text-xs font-medium text-accent">
                   Oportunidad
                 </span>
               </div>
@@ -635,19 +593,19 @@ export default function DashboardPage() {
               <div className="mt-4 divide-y divide-border overflow-hidden">
                 {analytics?.leastSoldProducts?.length ? (
                   analytics.leastSoldProducts.map((p, idx) => (
-                    <div key={p.id} className="flex items-center justify-between py-3 text-xs">
-                      <div className="flex items-center gap-3">
-                        <span className="grid h-6 w-6 place-items-center rounded-full bg-muted font-mono font-bold text-[11px]">
-                          #{idx + 1}
+                    <div key={p.id} className="flex items-center justify-between gap-3 py-3 text-xs">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-muted font-mono text-xs tabular-nums text-muted-foreground">
+                          {idx + 1}
                         </span>
-                        <div>
-                          <p className="font-semibold text-foreground">{p.name}</p>
-                          <p className="font-mono text-[10px] text-muted-foreground">SKU: {p.sku} · Stock: {p.stock}</p>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">{p.name}</p>
+                          <p className="font-mono text-[11px] tabular-nums text-muted-foreground">{p.sku} · Stock {p.stock}</p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-bold text-muted-foreground">{p.totalSold} unid. vendidas</p>
-                        <p className="font-mono text-[11px] text-accent">{usd(p.priceUsd)}</p>
+                      <div className="shrink-0 text-right">
+                        <p className="font-mono tabular-nums text-muted-foreground">{p.totalSold} unid.</p>
+                        <p className="font-mono text-[11px] tabular-nums text-accent">{usd(p.priceUsd)}</p>
                       </div>
                     </div>
                   ))
@@ -715,25 +673,25 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-card-border bg-card shadow-xs">
+          <div className="overflow-x-auto rounded-xl border border-card-border bg-card shadow-2xs">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-muted/40 font-mono text-[10px] uppercase text-muted-foreground">
+              <thead className="border-b border-border bg-muted/50 text-xs font-medium text-muted-foreground">
                 <tr>
-                  <th className="px-5 py-3.5">Fecha</th>
-                  {isAdmin && <th className="px-5 py-3.5">Cliente</th>}
-                  <th className="px-5 py-3.5">Moto</th>
-                  <th className="px-5 py-3.5">Repuesto Solicitado</th>
-                  <th className="px-5 py-3.5">Estado</th>
-                  {isAdmin && <th className="px-5 py-3.5">Venta Atribuida</th>}
-                  <th className="px-5 py-3.5 text-right">{isAdmin ? 'Acciones' : 'Acción con Ruta 44'}</th>
+                  <th className="px-5 py-3.5 font-medium">Fecha</th>
+                  {isAdmin && <th className="px-5 py-3.5 font-medium">Cliente</th>}
+                  <th className="px-5 py-3.5 font-medium">Vehículo</th>
+                  <th className="px-5 py-3.5 font-medium">Repuesto solicitado</th>
+                  <th className="px-5 py-3.5 font-medium">Estado</th>
+                  {isAdmin && <th className="px-5 py-3.5 font-medium">Venta atribuida</th>}
+                  <th className="px-5 py-3.5 text-right font-medium">{isAdmin ? 'Acciones' : 'Acción con Ruta 44'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filteredRequests.length ? (
                   filteredRequests.map((req) => {
                     return (
-                      <tr key={req.id} className="hover:bg-muted/30 transition">
-                        <td className="px-5 py-4 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                      <tr key={req.id} className="transition-colors duration-150 hover:bg-muted/35">
+                        <td className="whitespace-nowrap px-5 py-4 font-mono text-xs tabular-nums text-muted-foreground">
                           {new Date(req.createdAt).toLocaleDateString('es-VE', {
                             day: '2-digit',
                             month: 'short',
@@ -743,24 +701,24 @@ export default function DashboardPage() {
                         </td>
                         {isAdmin && (
                           <td className="px-5 py-4">
-                            <p className="font-semibold text-foreground">{req.customerName}</p>
-                            <p className="font-mono text-[10px] text-muted-foreground">{req.contactPhone}</p>
+                            <p className="font-medium text-foreground">{req.customerName}</p>
+                            <p className="font-mono text-[11px] tabular-nums text-muted-foreground">{req.contactPhone}</p>
                           </td>
                         )}
-                        <td className="px-5 py-4 font-medium text-foreground whitespace-nowrap">
+                        <td className="whitespace-nowrap px-5 py-4 font-medium text-foreground">
                           {req.motorcycleModel}
                         </td>
-                        <td className="px-5 py-4 max-w-xs">
-                          <p className="font-semibold text-foreground line-clamp-2">{req.partDescription}</p>
+                        <td className="max-w-xs px-5 py-4">
+                          <p className="line-clamp-2 font-medium text-foreground">{req.partDescription}</p>
                         </td>
-                        <td className="px-5 py-4 whitespace-nowrap">
+                        <td className="whitespace-nowrap px-5 py-4">
                           <span
-                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium ${
                               req.status === 'pending'
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                                ? 'border-accent/25 bg-secondary/20 text-accent'
                                 : req.status === 'contacted'
-                                  ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
-                                  : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                  ? 'border-border bg-muted text-foreground'
+                                  : 'border-emerald-700/20 bg-emerald-700/10 text-emerald-800 dark:text-emerald-300'
                             }`}
                           >
                             <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -772,29 +730,29 @@ export default function DashboardPage() {
                           </span>
                         </td>
                         {isAdmin && (
-                          <td className="px-5 py-4 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-5 py-4">
                             {req.assignedMerchantId ? (
-                              <span className="font-semibold text-emerald-600 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20">
-                                ✓ Vendido por: {req.merchantName || 'Tienda'} ({usd(Number(req.saleAmountUsd || 0))})
+                              <span className="inline-flex items-center rounded-md border border-emerald-700/20 bg-emerald-700/10 px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums text-emerald-800 dark:text-emerald-300">
+                                {req.merchantName || 'Tienda'} · {usd(Number(req.saleAmountUsd || 0))}
                               </span>
                             ) : (
-                              <span className="text-muted-foreground italic text-[11px]">Sin asignar</span>
+                              <span className="text-xs text-muted-foreground">Sin asignar</span>
                             )}
                           </td>
                         )}
-                        <td className="px-5 py-4 text-right whitespace-nowrap">
+                        <td className="whitespace-nowrap px-5 py-4 text-right">
                           <div className="flex items-center justify-end gap-2">
                             {isAdmin ? (
                               <>
                                 <button
                                   type="button"
                                   onClick={() => handleAdminContactCustomer(req)}
-                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1ebe5d] transition shadow-xs"
+                                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 active:scale-[0.98]"
                                   title="Contactar al cliente por WhatsApp con mensaje automático"
                                   data-testid={`link-wa-request-${req.id}`}
                                 >
-                                  <Phone className="h-3.5 w-3.5" />
-                                  <span>WhatsApp Cliente</span>
+                                  <Phone className="h-3.5 w-3.5" strokeWidth={1.5} />
+                                  <span>WhatsApp</span>
                                 </button>
 
                                 {req.status === 'pending' && (
@@ -802,9 +760,9 @@ export default function DashboardPage() {
                                     type="button"
                                     onClick={() => updateRequestStatus.mutate({ id: req.id, status: 'contacted' })}
                                     disabled={updateRequestStatus.isPending}
-                                    className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px] font-medium text-foreground hover:border-primary transition"
+                                    className="inline-flex h-8 items-center rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-muted"
                                   >
-                                    Marcar contactado
+                                    Contactado
                                   </button>
                                 )}
 
@@ -816,9 +774,9 @@ export default function DashboardPage() {
                                       setSelectedMerchantId('');
                                       setSalePriceUsd('');
                                     }}
-                                    className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition"
+                                    className="inline-flex h-8 items-center rounded-lg border border-emerald-700/25 bg-emerald-700/10 px-2.5 text-xs font-medium text-emerald-800 transition-colors duration-150 hover:bg-emerald-700/15 dark:text-emerald-300"
                                   >
-                                    Asignar Venta a Tienda
+                                    Asignar venta
                                   </button>
                                 )}
                               </>
@@ -828,15 +786,15 @@ export default function DashboardPage() {
                                   <button
                                     type="button"
                                     onClick={() => handleMerchantContactAdmin(req)}
-                                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1ebe5d] transition shadow-xs"
-                                    title="Notificar al Admin de Ruta 44 que tienes este repuesto"
+                                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 active:scale-[0.98]"
+                                    title="Notificar al administrador de Ruta 44 que tienes este repuesto"
                                     data-testid={`btn-merchant-contact-admin-${req.id}`}
                                   >
-                                    <MessageCircle className="h-3.5 w-3.5" />
-                                    <span>Tengo este repuesto (Hablar con Admin)</span>
+                                    <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.5} />
+                                    <span>Tengo este repuesto</span>
                                   </button>
                                 ) : (
-                                  <span className="text-emerald-600 font-semibold text-xs">✓ Resuelto</span>
+                                  <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Resuelto</span>
                                 )}
                               </>
                             )}
@@ -860,24 +818,24 @@ export default function DashboardPage() {
 
       {/* TAB 3: ORDERS & RECENT MOVEMENT */}
       {activeTab === 'orders' && (
-        <div className="mt-7 grid gap-7 xl:grid-cols-[1.25fr_.75fr]">
-          <section className="rounded-2xl border border-card-border bg-card p-6 shadow-xs sm:p-7">
+        <div className="mt-8 grid gap-6 xl:grid-cols-[1.25fr_.75fr]">
+          <section className="rounded-xl border border-card-border bg-card p-6 shadow-2xs">
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent">
+                <p className="text-xs font-medium text-muted-foreground">
                   Movimiento reciente
                 </p>
-                <h2 className="mt-2 font-display text-2xl font-bold">Últimos pedidos</h2>
+                <h2 className="mt-1 font-display text-2xl font-medium tracking-[-0.015em] text-foreground">Últimos pedidos</h2>
               </div>
               <Link
                 href="/orders"
-                className="text-xs font-semibold text-accent hover:underline"
+                className="text-xs font-medium text-accent hover:underline"
                 data-testid="link-dashboard-orders"
               >
                 Ver todos
               </Link>
             </div>
-            <div className="mt-6 divide-y divide-border">
+            <div className="mt-5 space-y-3">
               {summary.recentOrders.length ? (
                 summary.recentOrders.slice(0, 8).map((order) => (
                   <OrderRow key={order.id} order={order} />
@@ -890,17 +848,17 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-card-border bg-card p-6 shadow-xs sm:p-7">
+          <section className="h-fit rounded-xl border border-card-border bg-card p-6 shadow-2xs">
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent">
+                <p className="text-xs font-medium text-muted-foreground">
                   Demanda
                 </p>
-                <h2 className="mt-2 font-display text-2xl font-bold">Categorías fuertes</h2>
+                <h2 className="mt-1 font-display text-2xl font-medium tracking-[-0.015em] text-foreground">Categorías fuertes</h2>
               </div>
-              <TrendingUp className="h-5 w-5 text-accent" />
+              <TrendingUp className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
             </div>
-            <div className="mt-7 space-y-5">
+            <div className="mt-6 space-y-5">
               {summary.topCategories.length ? (
                 summary.topCategories.map((item, index) => {
                   const max = Math.max(
@@ -910,19 +868,15 @@ export default function DashboardPage() {
                   return (
                     <div key={item.category} data-testid={`row-category-${item.category}`}>
                       <div className="flex items-center justify-between text-sm">
-                        <span className="font-medium">{item.category}</span>
-                        <span className="font-mono text-xs text-muted-foreground">
+                        <span className="font-medium text-foreground">{item.category}</span>
+                        <span className="font-mono text-xs tabular-nums text-muted-foreground">
                           {item.count} ventas
                         </span>
                       </div>
                       <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
                         <div
                           className={`h-full rounded-full ${
-                            index === 0
-                              ? 'bg-secondary'
-                              : index === 1
-                                ? 'bg-accent'
-                                : 'bg-primary'
+                            index === 0 ? 'bg-accent' : 'bg-primary/50'
                           }`}
                           style={{ width: `${(item.count / max) * 100}%` }}
                         />
@@ -942,31 +896,31 @@ export default function DashboardPage() {
 
       {/* MODAL: ASIGNAR VENTA A TIENDA Y RESOLVER SOLICITUD (ADMIN) */}
       <Dialog open={Boolean(resolvingRequest)} onOpenChange={(open) => !open && setResolvingRequest(null)}>
-        <DialogContent className="sm:max-w-[480px]">
+        <DialogContent className="rounded-xl border-card-border bg-card sm:max-w-[480px]">
           <DialogHeader>
-            <DialogTitle>Asignar Venta y Resolver Solicitud</DialogTitle>
-            <DialogDescription>
-              Selecciona qué comercio suministró el repuesto y el monto acordado. Se registrará la venta para que compute automáticamente en las métricas de esa tienda.
+            <DialogTitle className="font-display text-xl font-medium">Asignar venta y resolver solicitud</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Selecciona qué comercio suministró el repuesto y el monto acordado. Se registrará la venta en las métricas de esa tienda.
             </DialogDescription>
           </DialogHeader>
 
           {resolvingRequest && (
             <div className="space-y-4 py-2">
-              <div className="rounded-xl border border-border bg-muted/40 p-3.5 text-xs">
-                <p className="font-bold text-foreground">{resolvingRequest.partDescription}</p>
-                <p className="text-muted-foreground mt-1">
-                  Moto: <span className="font-semibold text-foreground">{resolvingRequest.motorcycleModel}</span> · Cliente: <span className="font-semibold text-foreground">{resolvingRequest.customerName}</span> ({resolvingRequest.contactPhone})
+              <div className="rounded-xl border border-border bg-muted/50 p-3.5 text-xs">
+                <p className="font-medium text-foreground">{resolvingRequest.partDescription}</p>
+                <p className="mt-1 text-muted-foreground">
+                  Vehículo: <span className="font-medium text-foreground">{resolvingRequest.motorcycleModel}</span> · Cliente: <span className="font-medium text-foreground">{resolvingRequest.customerName}</span> ({resolvingRequest.contactPhone})
                 </p>
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-foreground">Comercio que vendió el repuesto *</label>
+                <label className="text-xs font-medium text-foreground">Comercio que vendió el repuesto</label>
                 <select
                   value={selectedMerchantId}
                   onChange={(e) => setSelectedMerchantId(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <option value="">-- Seleccionar tienda o taller --</option>
+                  <option value="">Seleccionar tienda o taller</option>
                   {merchantsList.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.businessName || m.name} ({m.city || 'Barinas'})
@@ -976,25 +930,26 @@ export default function DashboardPage() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-foreground">Monto final acordado de venta (USD $) *</label>
+                <label className="text-xs font-medium text-foreground">Monto final acordado (USD)</label>
                 <input
                   type="number"
                   step="0.01"
                   min="0"
-                  placeholder="Ej: 35.00"
+                  placeholder="35.00"
                   value={salePriceUsd}
                   onChange={(e) => setSalePriceUsd(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
             </div>
           )}
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter className="gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="h-9 rounded-lg px-4 text-xs font-medium"
               onClick={() => setResolvingRequest(null)}
               disabled={resolvingLoading}
             >
@@ -1003,16 +958,16 @@ export default function DashboardPage() {
             <Button
               type="button"
               size="sm"
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              className="h-9 rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground hover:bg-primary/90 active:scale-[0.98]"
               disabled={!selectedMerchantId || !salePriceUsd || resolvingLoading}
               onClick={handleConfirmResolveWithSale}
             >
               {resolvingLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" strokeWidth={1.5} />
               ) : (
-                <CheckCircle2 className="h-4 w-4 mr-1.5" />
+                <CheckCircle2 className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
               )}
-              <span>Registrar Venta y Resolver</span>
+              <span>Registrar venta</span>
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -13,6 +13,7 @@ import {
   Minus,
   Plus,
   ShoppingCart,
+  Star,
   Trash2,
 } from 'lucide-react';
 import { getGetTodayRateQueryKey, useGetTodayRate, type Product } from '@workspace/api-client-react';
@@ -26,9 +27,6 @@ interface CartRowProps {
   quantity: number;
 }
 
-/**
- * Individual cart item row supporting keyboard and button quantity modifications.
- */
 function CartItemRow({ product, quantity }: CartRowProps) {
   const cart = useCart();
   const [localQty, setLocalQty] = useState(String(quantity));
@@ -62,50 +60,55 @@ function CartItemRow({ product, quantity }: CartRowProps) {
 
   return (
     <div
-      className="flex gap-4 rounded-2xl border border-card-border bg-card p-4 shadow-xs sm:p-5"
+      className="flex gap-4 rounded-xl border border-card-border bg-card p-4 shadow-2xs sm:p-5"
       data-testid={`row-cart-${product.id}`}
     >
-      <div className="w-24 shrink-0 overflow-hidden rounded-xl sm:w-32">
+      <div className="w-24 shrink-0 overflow-hidden rounded-lg sm:w-32">
         <ProductVisual product={product} />
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
+          <div className="min-w-0">
+            <p className="font-mono text-xs tabular-nums text-muted-foreground">
               {product.sku}
             </p>
             <Link
               href={`/product/${product.id}`}
-              className="mt-1 block font-display text-lg font-semibold leading-tight hover:text-accent"
+              className="mt-1 block font-display text-base font-medium leading-snug text-foreground transition-colors duration-150 hover:text-accent sm:text-lg"
               data-testid={`link-cart-product-${product.id}`}
             >
               {product.name}
             </Link>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Comercio Verificado · Reputación ⭐ {Number(product.merchantRating ?? 5.0).toFixed(1)}
-            </p>
+            <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span>Comercio verificado</span>
+              <span>·</span>
+              <Star className="h-3.5 w-3.5 fill-secondary text-secondary" strokeWidth={1.5} />
+              <span className="font-mono tabular-nums text-foreground">
+                {Number(product.merchantRating ?? 5.0).toFixed(1)}
+              </span>
+            </div>
           </div>
           <button
             type="button"
-            className="text-muted-foreground hover:text-destructive"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive"
             onClick={() => cart.remove(product.id)}
             aria-label={`Eliminar ${product.name}`}
             data-testid={`button-remove-cart-${product.id}`}
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" strokeWidth={1.5} />
           </button>
         </div>
 
-        <div className="mt-4 flex items-center justify-between">
+        <div className="mt-4 flex items-center justify-between gap-4">
           <div className="flex items-center rounded-lg border border-border bg-background">
             <button
               type="button"
-              className="grid h-8 w-8 place-items-center"
+              className="grid h-9 w-9 place-items-center text-muted-foreground transition-colors duration-150 hover:text-foreground"
               onClick={handleDecrease}
               aria-label="Disminuir cantidad"
               data-testid={`button-decrease-cart-${product.id}`}
             >
-              <Minus className="h-3.5 w-3.5" />
+              <Minus className="h-4 w-4" strokeWidth={1.5} />
             </button>
             <input
               type="number"
@@ -115,24 +118,26 @@ function CartItemRow({ product, quantity }: CartRowProps) {
               value={localQty}
               onChange={handleChange}
               onBlur={handleBlur}
-              className="h-8 w-12 bg-transparent text-center font-mono text-xs outline-none"
+              className="h-9 w-12 bg-transparent text-center font-mono text-sm tabular-nums text-foreground outline-none"
               aria-label={`Cantidad de ${product.name}`}
               data-testid={`input-cart-quantity-${product.id}`}
             />
             <button
               type="button"
-              className="grid h-8 w-8 place-items-center"
+              className="grid h-9 w-9 place-items-center text-muted-foreground transition-colors duration-150 hover:text-foreground"
               onClick={handleIncrease}
               aria-label="Aumentar cantidad"
               data-testid={`button-increase-cart-${product.id}`}
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-4 w-4" strokeWidth={1.5} />
             </button>
           </div>
 
           <div className="text-right">
-            <p className="font-mono font-bold">{usd(product.priceUsd * quantity)}</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="font-mono text-base font-medium tabular-nums text-foreground">
+              {usd(product.priceUsd * quantity)}
+            </p>
+            <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
               {quantity} × {usd(product.priceUsd)}
             </p>
           </div>
@@ -142,10 +147,6 @@ function CartItemRow({ product, quantity }: CartRowProps) {
   );
 }
 
-/**
- * Customer cart page displaying added products, editable quantities,
- * real-time exchange conversion, and checkout progression.
- */
 export default function CartPage() {
   const cart = useCart();
   const { data: rate } = useGetTodayRate({
@@ -155,19 +156,19 @@ export default function CartPage() {
 
   if (!cart.items.length) {
     return (
-      <div className="mx-auto max-w-[900px] px-4 py-20 sm:px-6">
+      <div className="mx-auto max-w-[900px] px-4 py-16 sm:px-6 lg:py-20">
         <EmptyState
           icon={ShoppingCart}
-          title="Tu carrito está esperando una pieza"
-          description="Agrega repuestos desde el catálogo y aquí verás el total con su equivalente en bolívares."
+          title="Tu carrito está vacío"
+          description="Agrega repuestos desde el catálogo para ver el total con su equivalente en bolívares a la tasa del día."
           action={
             <Link
               href="/"
-              className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 active:scale-[0.98]"
               data-testid="link-empty-cart-catalog"
             >
               <span>Explorar catálogo</span>
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
             </Link>
           }
         />
@@ -176,15 +177,17 @@ export default function CartPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1180px] px-4 py-10 sm:px-6 lg:py-14">
-      <div className="flex items-end justify-between gap-4">
+    <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[.2em] text-accent">Revisión de compra</p>
-          <h1 className="mt-2 font-display text-4xl font-bold tracking-[-.05em] sm:text-5xl">Tu carrito</h1>
+          <p className="text-xs font-medium text-muted-foreground">Revisión de compra</p>
+          <h1 className="mt-1.5 font-display text-3xl font-medium tracking-[-0.02em] text-foreground sm:text-4xl">
+            Tu carrito
+          </h1>
         </div>
         <button
           type="button"
-          className="text-xs text-muted-foreground underline-offset-4 hover:text-destructive hover:underline"
+          className="text-xs font-medium text-muted-foreground underline-offset-4 transition-colors duration-150 hover:text-destructive hover:underline"
           onClick={cart.clear}
           data-testid="button-clear-cart"
         >
@@ -192,32 +195,32 @@ export default function CartPage() {
         </button>
       </div>
 
-      <div className="mt-10 grid gap-7 lg:grid-cols-[1fr_360px]">
-        {/* Cart Item List */}
+      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-3">
           {cart.items.map(({ product, quantity }) => (
             <CartItemRow key={product.id} product={product} quantity={quantity} />
           ))}
         </div>
 
-        {/* Order Summary Aside */}
-        <aside className="h-fit rounded-2xl border border-card-border bg-card p-6 shadow-sm">
-          <p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent">Resumen</p>
+        <aside className="h-fit rounded-xl border border-card-border bg-card p-6 shadow-2xs">
+          <p className="text-sm font-medium text-foreground">Resumen del pedido</p>
           <div className="mt-5 space-y-3 text-sm">
             <div className="flex justify-between text-muted-foreground">
               <span>Repuestos ({cart.totalItems})</span>
-              <span className="font-mono text-foreground">{usd(cart.totalUsd)}</span>
+              <span className="font-mono tabular-nums text-foreground">{usd(cart.totalUsd)}</span>
             </div>
             <div className="flex justify-between text-muted-foreground">
               <span>Envío</span>
               <span className="text-xs">A coordinar</span>
             </div>
             <div className="border-t border-border pt-4">
-              <div className="flex items-end justify-between">
-                <span className="font-semibold">Total</span>
-                <span className="font-display text-3xl font-bold text-primary">{usd(cart.totalUsd)}</span>
+              <div className="flex items-baseline justify-between">
+                <span className="text-sm font-medium text-foreground">Total</span>
+                <span className="font-mono text-2xl font-medium tabular-nums text-foreground">
+                  {usd(cart.totalUsd)}
+                </span>
               </div>
-              <p className="mt-1 text-right font-mono text-xs text-accent" data-testid="text-cart-total-bs">
+              <p className="mt-1 text-right font-mono text-xs tabular-nums text-accent" data-testid="text-cart-total-bs">
                 {rateValue
                   ? `${bs(cart.totalUsd * rateValue)} · tasa ${rateValue.toFixed(2)}`
                   : 'Tasa no disponible'}
@@ -227,16 +230,16 @@ export default function CartPage() {
 
           <Link
             href="/checkout"
-            className="mt-7 flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-accent"
+            className="mt-6 flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 active:scale-[0.98]"
             data-testid="link-checkout"
           >
             <span>Continuar al checkout</span>
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
           </Link>
 
-          <div className="mt-5 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
-            <LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
-            <span>Tus datos se usan solo para coordinar este pedido.</span>
+          <div className="mt-4 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
+            <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
+            <span>Tus datos se usan únicamente para coordinar este pedido.</span>
           </div>
         </aside>
       </div>

@@ -108,37 +108,37 @@ interface OrderSummaryProps {
  */
 export function OrderSummary({ amountUsd, rate, submitting }: OrderSummaryProps) {
   return (
-    <aside className="h-fit rounded-2xl border border-card-border bg-card p-6 shadow-sm">
-      <p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent">Resumen del pedido</p>
+    <aside className="h-fit rounded-xl border border-card-border bg-card p-6 shadow-2xs">
+      <p className="text-sm font-medium text-foreground">Resumen del pedido</p>
       <div className="mt-5 flex items-center justify-between text-sm text-muted-foreground">
         <span>Repuestos</span>
-        <span className="font-mono text-foreground">{usd(amountUsd)}</span>
+        <span className="font-mono tabular-nums text-foreground">{usd(amountUsd)}</span>
       </div>
       <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground">
         <span>Entrega</span>
         <span className="text-xs">A coordinar</span>
       </div>
       <div className="mt-5 border-t border-border pt-4">
-        <div className="flex items-end justify-between">
-          <span className="font-semibold">Total</span>
-          <span className="font-display text-3xl font-bold">{usd(amountUsd)}</span>
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm font-medium text-foreground">Total</span>
+          <span className="font-mono text-2xl font-medium tabular-nums text-foreground">{usd(amountUsd)}</span>
         </div>
         {rate ? (
-          <p className="mt-1 text-right font-mono text-xs text-accent">{bs(amountUsd * rate)}</p>
+          <p className="mt-1 text-right font-mono text-xs tabular-nums text-accent">{bs(amountUsd * rate)}</p>
         ) : (
           <p className="mt-1 text-right text-xs text-muted-foreground">Tasa pendiente</p>
         )}
       </div>
       <Button
         type="submit"
-        className="mt-7 w-full"
+        className="mt-6 h-11 w-full rounded-lg text-sm font-medium active:scale-[0.98]"
         disabled={submitting}
         data-testid="button-create-order"
       >
         {submitting ? (
-          <Loader2 key="icon-submitting" className="h-4 w-4 animate-spin" />
+          <Loader2 key="icon-submitting" className="h-4 w-4 animate-spin" strokeWidth={1.5} />
         ) : (
-          <ArrowRight key="icon-arrow" className="h-4 w-4" />
+          <ArrowRight key="icon-arrow" className="h-4 w-4" strokeWidth={1.5} />
         )}
         <span>Crear pedido</span>
       </Button>
@@ -515,28 +515,28 @@ export default function CheckoutPage() {
         <span>Volver al carrito</span>
       </Link>
 
-      <div className="mt-7 flex items-end justify-between gap-4">
+      <div className="mt-6 flex items-end justify-between gap-4 border-b border-border pb-6">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[.2em] text-accent">Compra segura</p>
-          <h1 className="mt-2 font-display text-4xl font-bold tracking-[-.05em] sm:text-5xl">
+          <p className="text-xs font-medium text-muted-foreground">Compra verificada</p>
+          <h1 className="mt-1.5 font-display text-3xl font-medium tracking-[-0.02em] text-foreground sm:text-4xl">
             {order ? 'Registra tu pago móvil' : 'Coordina tu pedido'}
           </h1>
         </div>
         <div className="hidden items-center gap-2 sm:flex">
           <span
-            className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold ${
-              order ? 'bg-accent text-white' : 'bg-primary text-primary-foreground'
+            className={`grid h-7 w-7 place-items-center rounded-md font-mono text-xs font-medium tabular-nums ${
+              order ? 'bg-accent text-accent-foreground' : 'bg-primary text-primary-foreground'
             }`}
           >
             {order ? (
-              <Check key="icon-step-1" className="h-4 w-4" />
+              <Check key="icon-step-1" className="h-4 w-4" strokeWidth={1.5} />
             ) : (
               <span key="text-step-1">1</span>
             )}
           </span>
           <span className="h-px w-8 bg-border" />
           <span
-            className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold ${
+            className={`grid h-7 w-7 place-items-center rounded-md font-mono text-xs font-medium tabular-nums ${
               order ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
             }`}
           >
@@ -559,8 +559,8 @@ export default function CheckoutPage() {
             className="grid gap-7 lg:grid-cols-[1fr_340px]"
             data-testid="form-create-order"
           >
-            <div className="rounded-2xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
-              <h2 className="font-display text-2xl font-bold">Datos de contacto</h2>
+            <div className="rounded-xl border border-card-border bg-card p-6 shadow-2xs sm:p-8">
+              <h2 className="font-display text-xl font-medium tracking-[-0.015em] text-foreground">Datos de contacto</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 El comerciante los usará para confirmar disponibilidad y entrega.
               </p>
@@ -637,32 +637,32 @@ export default function CheckoutPage() {
             className="grid gap-7 lg:grid-cols-[1fr_340px]"
             data-testid="form-submit-payment"
           >
-            <div className="rounded-2xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
+            <div className="rounded-xl border border-card-border bg-card p-6 shadow-2xs sm:p-8">
               {/* 45-Minute Reservation Countdown Banner */}
               <div
-                className={`flex items-center justify-between rounded-xl border p-4 text-sm transition-colors ${
+                className={`flex items-center justify-between rounded-xl border p-4 text-sm transition-colors duration-150 ${
                   reservationRemaining.isExpired
                     ? 'border-destructive/30 bg-destructive/10 text-destructive'
                     : reservationRemaining.minutes < 10
-                      ? 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300'
-                      : 'border-accent/20 bg-accent/5 text-foreground'
+                      ? 'border-accent/30 bg-secondary/15 text-foreground'
+                      : 'border-border bg-muted/50 text-foreground'
                 }`}
                 data-testid="banner-reservation-timer"
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-3">
                   {reservationRemaining.isExpired ? (
-                    <AlertTriangle key="icon-timer-expired" className="h-5 w-5 shrink-0 text-destructive" />
+                    <AlertTriangle key="icon-timer-expired" className="h-5 w-5 shrink-0 text-destructive" strokeWidth={1.5} />
                   ) : (
-                    <Clock key="icon-timer-active" className="h-5 w-5 shrink-0 text-accent animate-pulse" />
+                    <Clock key="icon-timer-active" className="h-5 w-5 shrink-0 text-accent" strokeWidth={1.5} />
                   )}
                   <div>
-                    <p className="font-semibold leading-tight">
+                    <p className="font-medium leading-tight">
                       {reservationRemaining.isExpired ? (
                         'La reserva ha expirado'
                       ) : (
                         <>
                           Tu repuesto está reservado por{' '}
-                          <span className="font-mono text-base font-bold text-accent">
+                          <span className="font-mono text-base font-medium tabular-nums text-accent">
                             {String(reservationRemaining.minutes).padStart(2, '0')}:
                             {String(reservationRemaining.seconds).padStart(2, '0')}
                           </span>
@@ -679,61 +679,58 @@ export default function CheckoutPage() {
               </div>
 
               {/* Order Created Notification Banner */}
-              <div className="mt-4 rounded-xl border border-[#b8dccd] bg-[#e8f4ef] p-4 text-sm text-[#256b55]">
-                <div className="flex items-center gap-2 font-semibold">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>Pedido #{order.id.slice(0, 8).toUpperCase()} creado con éxito</span>
+              <div className="mt-4 rounded-xl border border-emerald-700/20 bg-emerald-700/10 p-4 text-sm text-emerald-800 dark:text-emerald-300">
+                <div className="flex items-center gap-2 font-medium">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                  <span>Pedido #{order.id.slice(0, 8).toUpperCase()} creado</span>
                 </div>
                 <p className="mt-1 text-xs leading-5">
-                  Transfiere el monto exacto de <strong className="font-mono font-bold">{bs(order.totalBs)}</strong> y registra los datos de verificación abajo.
+                  Transfiere el monto exacto de <span className="font-mono font-medium tabular-nums">{bs(order.totalBs)}</span> y registra los datos de verificación abajo.
                 </p>
               </div>
 
               {/* Double Modal Selector: QR Code vs Chunked Protected Copy */}
               {receiver && (
-                <div className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-xs">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+                <div className="mt-6 rounded-xl border border-border bg-card p-5 shadow-2xs">
+                  <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <span className="font-mono text-[10px] uppercase tracking-[.18em] text-accent font-bold">
-                        Modalidad de Pago Móvil
+                      <span className="text-xs font-medium text-muted-foreground">
+                        Modalidad de pago móvil
                       </span>
-                      <h3 className="font-display text-lg font-bold text-foreground">
+                      <h3 className="mt-0.5 font-display text-lg font-medium text-foreground">
                         Escoge cómo prefieres transferir
                       </h3>
                     </div>
 
                     {/* Mode Tabs */}
-                    <div className="flex rounded-xl bg-muted p-1 border border-border text-xs font-medium">
+                    <div className="flex rounded-lg border border-border bg-muted p-1 text-xs font-medium">
                       {receiver.qrImageData && (
                         <button
                           type="button"
                           onClick={() => setPaymentModalTab('qr')}
-                          className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                          className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors duration-150 ${
                             paymentModalTab === 'qr'
-                              ? 'bg-card font-semibold text-foreground shadow-xs'
+                              ? 'bg-card font-medium text-foreground shadow-2xs'
                               : 'text-muted-foreground hover:text-foreground'
                           }`}
                           data-testid="tab-payment-qr"
                         >
-                          <QrCode className="h-3.5 w-3.5 text-accent" />
+                          <QrCode className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.5} />
                           <span>Escanear QR</span>
-                          <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.2 text-[9px] font-bold text-emerald-600 dark:text-emerald-400">
-                            Recomendado
-                          </span>
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => setPaymentModalTab('manual')}
-                        className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                        className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors duration-150 ${
                           paymentModalTab === 'manual'
-                            ? 'bg-card font-semibold text-foreground shadow-xs'
+                            ? 'bg-card font-medium text-foreground shadow-2xs'
                             : 'text-muted-foreground hover:text-foreground'
                         }`}
                         data-testid="tab-payment-manual"
                       >
-                        <FileText className="h-3.5 w-3.5 text-accent" />
-                        <span>Ver Datos / Copiar</span>
+                        <FileText className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.5} />
+                        <span>Ver datos y copiar</span>
                       </button>
                     </div>
                   </div>
@@ -816,21 +813,21 @@ export default function CheckoutPage() {
                       {/* Chunked Optical Display Cards */}
                       <div className={`grid gap-3.5 sm:grid-cols-2 ${noClipboardMode ? 'select-none' : ''}`}>
                         {/* Banco */}
-                        <div className="rounded-xl border border-border bg-muted/30 p-4">
-                          <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-                            Banco Receptor
+                        <div className="rounded-xl border border-border bg-muted/40 p-4">
+                          <span className="text-xs text-muted-foreground">
+                            Banco receptor
                           </span>
-                          <p className="mt-1 font-display text-base font-bold text-foreground">
+                          <p className="mt-1 font-display text-base font-medium text-foreground">
                             {receiver.bank}
                           </p>
                           {!noClipboardMode && receiver.allowClipboardCopy !== false && (
                             <button
                               type="button"
-                              onClick={() => handleSafeCopy(receiver.bank, 'Banco Receptor', 'bank')}
+                              onClick={() => handleSafeCopy(receiver.bank, 'Banco receptor', 'bank')}
                               className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"
                               data-testid="button-copy-bank"
                             >
-                              <Copy className="h-3.5 w-3.5" />
+                              <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
                               <span>Copiar banco</span>
                             </button>
                           )}
@@ -840,25 +837,25 @@ export default function CheckoutPage() {
                         {(() => {
                           const phoneChunks = formatPhoneChunked(receiver.phone);
                           return (
-                            <div className="rounded-xl border border-border bg-muted/30 p-4">
-                              <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-                                Teléfono Pago Móvil
+                            <div className="rounded-xl border border-border bg-muted/40 p-4">
+                              <span className="text-xs text-muted-foreground">
+                                Teléfono pago móvil
                               </span>
-                              <p className="mt-1 font-mono text-lg font-bold tracking-wider text-foreground">
+                              <p className="mt-1 font-mono text-lg font-medium tabular-nums text-foreground">
                                 <span className="text-muted-foreground">{phoneChunks.prefix}</span> -{' '}
                                 <span className="text-foreground">{phoneChunks.mid}</span> -{' '}
-                                <span className="rounded bg-accent/15 px-1 py-0.5 text-accent font-extrabold">
+                                <span className="rounded bg-secondary/25 px-1.5 py-0.5 text-accent">
                                   {phoneChunks.last4}
                                 </span>
                               </p>
                               {!noClipboardMode && receiver.allowClipboardCopy !== false && (
                                 <button
                                   type="button"
-                                  onClick={() => handleSafeCopy(receiver.phone.replace(/\D/g, ''), 'Teléfono Pago Móvil', 'phone')}
+                                  onClick={() => handleSafeCopy(receiver.phone.replace(/\D/g, ''), 'Teléfono pago móvil', 'phone')}
                                   className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"
                                   data-testid="button-copy-phone"
                                 >
-                                  <Copy className="h-3.5 w-3.5" />
+                                  <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
                                   <span>Copiar teléfono</span>
                                 </button>
                               )}
@@ -870,16 +867,16 @@ export default function CheckoutPage() {
                         {(() => {
                           const idChunks = formatIdentityChunked(receiver.identityNumber);
                           return (
-                            <div className="rounded-xl border border-border bg-muted/30 p-4">
-                              <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-                                Cédula / RIF del Titular
+                            <div className="rounded-xl border border-border bg-muted/40 p-4">
+                              <span className="text-xs text-muted-foreground">
+                                Cédula o RIF del titular
                               </span>
-                              <p className="mt-1 font-mono text-lg font-bold tracking-wider text-foreground">
+                              <p className="mt-1 font-mono text-lg font-medium tabular-nums text-foreground">
                                 <span>{idChunks.type}</span>
                                 <span>{idChunks.main}</span>
                                 {idChunks.last4 && (
                                   <>
-                                    .<span className="rounded bg-accent/15 px-1 py-0.5 text-accent font-extrabold">
+                                    .<span className="rounded bg-secondary/25 px-1.5 py-0.5 text-accent">
                                       {idChunks.last4}
                                     </span>
                                   </>
@@ -892,7 +889,7 @@ export default function CheckoutPage() {
                                   className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"
                                   data-testid="button-copy-identity"
                                 >
-                                  <Copy className="h-3.5 w-3.5" />
+                                  <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
                                   <span>Copiar cédula</span>
                                 </button>
                               )}
@@ -901,21 +898,21 @@ export default function CheckoutPage() {
                         })()}
 
                         {/* Monto exacto en Bs. */}
-                        <div className="rounded-xl border border-border bg-muted/30 p-4">
-                          <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-                            Monto Exacto a Transferir
+                        <div className="rounded-xl border border-border bg-muted/40 p-4">
+                          <span className="text-xs text-muted-foreground">
+                            Monto exacto a transferir
                           </span>
-                          <p className="mt-1 font-mono text-xl font-bold text-primary">
+                          <p className="mt-1 font-mono text-xl font-medium tabular-nums text-foreground">
                             {bs(order.totalBs)}
                           </p>
                           {!noClipboardMode && receiver.allowClipboardCopy !== false && (
                             <button
                               type="button"
-                              onClick={() => handleSafeCopy(order.totalBs.toFixed(2), 'Monto Exacto en Bs.', 'amount')}
+                              onClick={() => handleSafeCopy(order.totalBs.toFixed(2), 'Monto exacto en Bs.', 'amount')}
                               className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"
                               data-testid="button-copy-amount"
                             >
-                              <Copy className="h-3.5 w-3.5" />
+                              <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
                               <span>Copiar monto exacto</span>
                             </button>
                           )}
@@ -947,66 +944,64 @@ export default function CheckoutPage() {
 
               {/* Mandatory Anti-Clipboard Hijacking Confirmation Modal */}
               <AlertDialog open={isSecurityModalOpen} onOpenChange={setIsSecurityModalOpen}>
-                <AlertDialogContent className="max-w-xl p-6 sm:p-7" data-testid="modal-anti-clipboard-hijacking">
+                <AlertDialogContent className="max-w-xl rounded-xl border-card-border bg-card p-6 sm:p-7" data-testid="modal-anti-clipboard-hijacking">
                   <AlertDialogHeader>
-                    <AlertDialogTitle className="flex items-center gap-2.5 font-display text-xl font-bold text-amber-600 dark:text-amber-400">
-                      <ShieldAlert className="h-6 w-6 shrink-0" />
-                      <span>⚠️ Verifica los datos antes de transferir</span>
+                    <AlertDialogTitle className="flex items-center gap-2.5 font-display text-xl font-medium text-foreground">
+                      <ShieldAlert className="h-5 w-5 shrink-0 text-accent" strokeWidth={1.5} />
+                      <span>Verifica los datos antes de transferir</span>
                     </AlertDialogTitle>
-                    <AlertDialogDescription className="text-sm leading-relaxed text-muted-foreground pt-1">
-                      Has copiado los datos al portapapeles. Existen virus en teléfonos y PCs que cambian los números copiados sin que te des cuenta. Confirma que en tu aplicación del banco aparezcan <strong>EXACTAMENTE</strong> estos datos completos:
+                    <AlertDialogDescription className="pt-1 text-sm leading-6 text-muted-foreground">
+                      Has copiado los datos al portapapeles. Confirma que en tu aplicación bancaria aparezcan exactamente estos datos completos:
                     </AlertDialogDescription>
                   </AlertDialogHeader>
 
                   <div className="mt-3 space-y-4">
-                    {/* Highlighted Recently Copied Value */}
                     {copiedDetail && (
-                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
-                        <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+                      <div className="rounded-xl border border-emerald-700/20 bg-emerald-700/10 p-3 text-xs">
+                        <span className="font-medium text-emerald-800 dark:text-emerald-300">
                           Dato copiado ({copiedDetail.label}):
                         </span>
-                        <p className="mt-1 font-mono font-bold text-sm text-emerald-900 dark:text-emerald-200 break-all select-all">
+                        <p className="mt-1 break-all select-all font-mono text-sm font-medium text-foreground">
                           {copiedDetail.value}
                         </p>
                       </div>
                     )}
 
-                    {/* Official Receiver Account Summary Card */}
                     {receiver && (
-                      <div className="rounded-xl border border-border bg-card p-4 space-y-2.5 text-xs shadow-xs">
-                        <p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent font-bold">
-                          Resumen Oficial de la Cuenta Receptora
+                      <div className="space-y-2.5 rounded-xl border border-border bg-muted/40 p-4 text-xs">
+                        <p className="text-xs font-medium text-muted-foreground">
+                          Resumen de la cuenta receptora
                         </p>
-                        <div className="grid gap-2 font-mono sm:grid-cols-2">
+                        <div className="grid gap-3 font-mono sm:grid-cols-2">
                           <div>
-                            <span className="text-muted-foreground block text-[11px]">Banco Receptor:</span>
-                            <span className="font-semibold text-sm text-foreground">{receiver.bank}</span>
+                            <span className="block font-sans text-xs text-muted-foreground">Banco receptor</span>
+                            <span className="font-sans text-sm font-medium text-foreground">{receiver.bank}</span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground block text-[11px]">Teléfono Pago Móvil:</span>
+                            <span className="block font-sans text-xs text-muted-foreground">Teléfono pago móvil</span>
                             {(() => {
                               const p = formatPhoneChunked(receiver.phone);
                               return (
-                                <span className="font-semibold text-sm text-foreground">
-                                  {p.prefix} - {p.mid} - <strong className="text-accent underline font-extrabold">{p.last4}</strong>
+                                <span className="text-sm font-medium tabular-nums text-foreground">
+                                  {p.prefix} - {p.mid} - <span className="text-accent underline">{p.last4}</span>
                                 </span>
                               );
                             })()}
                           </div>
                           <div>
-                            <span className="text-muted-foreground block text-[11px]">Cédula / RIF:</span>
+                            <span className="block font-sans text-xs text-muted-foreground">Cédula o RIF</span>
                             {(() => {
                               const c = formatIdentityChunked(receiver.identityNumber);
                               return (
-                                <span className="font-semibold text-sm text-foreground">
-                                  {c.type}{c.main}.<strong className="text-accent underline font-extrabold">{c.last4}</strong>
+                                <span className="text-sm font-medium tabular-nums text-foreground">
+                                  {c.type}{c.main}.<span className="text-accent underline">{c.last4}</span>
                                 </span>
                               );
                             })()}
                           </div>
                           <div>
-                            <span className="text-muted-foreground block text-[11px]">Monto Exacto en Bs.:</span>
-                            <span className="font-bold text-sm text-primary">{bs(order.totalBs)}</span>
+                            <span className="block font-sans text-xs text-muted-foreground">Monto exacto en Bs.</span>
+                            <span className="text-sm font-medium tabular-nums text-foreground">{bs(order.totalBs)}</span>
                           </div>
                         </div>
                       </div>
@@ -1016,7 +1011,7 @@ export default function CheckoutPage() {
                   <AlertDialogFooter className="mt-5">
                     <AlertDialogAction
                       onClick={() => setIsSecurityModalOpen(false)}
-                      className="w-full h-12 text-sm font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl"
+                      className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
                       data-testid="button-confirm-clipboard-security"
                     >
                       <span>Entendido, verificaré estos datos en mi banco</span>
@@ -1026,7 +1021,7 @@ export default function CheckoutPage() {
               </AlertDialog>
 
               {/* Real-time Validated Pago Móvil Form */}
-              <h2 className="mt-8 font-display text-2xl font-bold">Datos de tu comprobante</h2>
+              <h2 className="mt-8 font-display text-xl font-medium tracking-[-0.015em] text-foreground">Datos de tu comprobante</h2>
               <p className="mt-1 text-xs text-muted-foreground">
                 Ingresa los datos exactos del pago para que el sistema valide la transacción al instante.
               </p>
@@ -1243,17 +1238,17 @@ export default function CheckoutPage() {
               </p>
             </div>
 
-            <aside className="h-fit rounded-2xl border border-card-border bg-card p-6 shadow-sm">
-              <p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent">Monto a transferir</p>
-              <p className="mt-3 font-display text-4xl font-bold text-primary" data-testid="text-payment-total-bs">
+            <aside className="h-fit rounded-xl border border-card-border bg-card p-6 shadow-2xs">
+              <p className="text-xs font-medium text-muted-foreground">Monto a transferir</p>
+              <p className="mt-2 font-mono text-3xl font-medium tabular-nums text-foreground" data-testid="text-payment-total-bs">
                 {bs(order.totalBs)}
               </p>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
                 {usd(order.totalUsd)} · tasa {order.exchangeRate.toFixed(2)}
               </p>
               <Button
                 type="submit"
-                className="mt-7 w-full"
+                className="mt-6 h-11 w-full rounded-lg text-sm font-medium active:scale-[0.98]"
                 disabled={
                   submitPayment.isPending ||
                   reservationRemaining.isExpired ||

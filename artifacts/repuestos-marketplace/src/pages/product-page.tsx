@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   ShoppingCart,
   Star,
-  Store,
 } from 'lucide-react';
 import { getGetProductQueryKey, useGetProduct } from '@workspace/api-client-react';
 import { usd } from '@/lib/formatters';
@@ -23,10 +22,6 @@ import { ErrorState } from '@/components/shared/error-state';
 import { PageLoader } from '@/components/shared/page-loader';
 import { ProductVisual } from '@/components/shared/product-visual';
 
-/**
- * Product detail view allowing customers to inspect SKU details, merchant info,
- * stock availability, and select quantity to add to their cart.
- */
 export default function ProductPage() {
   const { id = '' } = useParams<{ id: string }>();
   const query = useGetProduct(id, {
@@ -43,7 +38,7 @@ export default function ProductPage() {
 
   if (query.isError || !query.data) {
     return (
-      <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6 lg:px-8">
         <ErrorState retry={() => query.refetch()} />
       </div>
     );
@@ -76,23 +71,30 @@ export default function ProductPage() {
     navigate('/cart');
   };
 
+  const conditionLabel =
+    product.condition === 'new'
+      ? 'Nuevo'
+      : product.condition === 'used'
+        ? 'Usado'
+        : 'Reacondicionado';
+
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10">
+    <div className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
       <Link
         href="/"
-        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground"
         data-testid="link-back-catalog"
       >
-        <ArrowLeft className="h-4 w-4" />
-        Volver al catálogo
+        <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+        <span>Volver al catálogo</span>
       </Link>
 
-      <div className="mt-8 grid gap-10 lg:grid-cols-[1.08fr_.92fr]">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1.08fr_.92fr] lg:gap-12">
         {/* Product Visual Card */}
-        <div className="overflow-hidden rounded-3xl border border-card-border bg-card shadow-sm">
+        <div className="overflow-hidden rounded-xl border border-card-border bg-card shadow-2xs">
           <ProductVisual product={product} large imageUrlOverride={activePhoto} />
           {galleryPhotos.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto border-t border-border bg-muted/20 px-4 py-3">
+            <div className="flex gap-2 overflow-x-auto border-t border-border bg-muted/40 px-4 py-3">
               {galleryPhotos.map((photoUrl, index) => {
                 const isSelected = photoUrl === activePhoto;
                 return (
@@ -100,9 +102,9 @@ export default function ProductPage() {
                     key={photoUrl}
                     type="button"
                     onClick={() => setSelectedPhoto(photoUrl)}
-                    className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border transition ${
+                    className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border transition-colors duration-150 ${
                       isSelected
-                        ? 'border-accent ring-2 ring-accent/40'
+                        ? 'border-primary ring-2 ring-ring/40'
                         : 'border-border opacity-75 hover:opacity-100'
                     }`}
                     aria-label={`Ver fotografía ${index + 1} de ${product.name}`}
@@ -119,84 +121,83 @@ export default function ProductPage() {
               })}
             </div>
           )}
-          <div className="flex items-center justify-between border-t border-border px-5 py-4 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between border-t border-border px-5 py-3.5 text-xs text-muted-foreground">
             <span className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-accent" />
-              Publicación verificada
+              <ShieldCheck className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+              <span>Publicación verificada</span>
             </span>
-            <span className="font-mono">{product.sku}</span>
+            <span className="font-mono tabular-nums">{product.sku}</span>
           </div>
         </div>
 
         {/* Product Details & Actions */}
         <div className="flex flex-col justify-center">
-          <div className="flex items-center gap-3">
-            <span className="rounded-full bg-muted px-3 py-1 font-mono text-[10px] uppercase tracking-[.15em] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
               {product.category}
             </span>
             <span
-              className={`rounded-full border px-3 py-1 text-[10px] uppercase tracking-[.12em] ${
+              className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                 product.condition === 'new'
-                  ? 'border-[#b8dccd] bg-[#e8f4ef] text-[#256b55]'
+                  ? 'border-emerald-700/20 bg-emerald-700/10 text-emerald-800 dark:text-emerald-300'
                   : 'border-border bg-card text-muted-foreground'
               }`}
             >
-              {product.condition === 'new'
-                ? 'Nuevo'
-                : product.condition === 'used'
-                  ? 'Usado'
-                  : 'Reacondicionado'}
+              {conditionLabel}
             </span>
           </div>
 
           <h1
-            className="mt-5 max-w-xl font-display text-4xl font-bold leading-[1.02] tracking-[-.055em] sm:text-6xl"
+            className="mt-4 max-w-xl font-display text-3xl font-medium leading-[1.1] tracking-[-0.02em] text-foreground sm:text-5xl"
             data-testid="text-product-title"
           >
             {product.name}
           </h1>
 
           <p
-            className="mt-5 max-w-xl text-base leading-7 text-muted-foreground"
+            className="mt-4 max-w-xl text-base leading-7 text-muted-foreground"
             data-testid="text-product-description"
           >
             {product.description ||
               'Pieza seleccionada por comerciantes locales. Confirma compatibilidad antes de pagar.'}
           </p>
 
-          <div className="mt-8 grid max-w-md grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border">
-            <div className="bg-card p-4">
-              <p className="font-mono text-[10px] uppercase tracking-[.15em] text-muted-foreground">Precio USD</p>
-              <p className="mt-1 font-display text-3xl font-bold text-primary" data-testid="text-product-price">
+          <div className="mt-8 grid max-w-md grid-cols-2 gap-px overflow-hidden rounded-xl border border-card-border bg-border">
+            <div className="bg-card p-5">
+              <p className="text-xs text-muted-foreground">Precio USD</p>
+              <p
+                className="mt-1.5 font-mono text-3xl font-medium tabular-nums text-foreground"
+                data-testid="text-product-price"
+              >
                 {usd(product.priceUsd)}
               </p>
             </div>
-            <div className="bg-card p-4">
-              <p className="font-mono text-[10px] uppercase tracking-[.15em] text-muted-foreground">Disponibilidad</p>
-              <div className="mt-1">
+            <div className="bg-card p-5">
+              <p className="text-xs text-muted-foreground">Disponibilidad</p>
+              <div className="mt-2.5">
                 {product.stock > 5 ? (
                   <span
-                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-950/40 dark:text-emerald-400"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 dark:text-emerald-300"
                     data-testid="badge-product-detail-stock"
                   >
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                    Disponible ({product.stock})
+                    <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                    <span className="tabular-nums">Disponible ({product.stock})</span>
                   </span>
                 ) : product.stock >= 1 ? (
                   <span
-                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 animate-pulse dark:border-amber-800/40 dark:bg-amber-950/40 dark:text-amber-300"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-accent"
                     data-testid="badge-product-detail-stock"
                   >
-                    <span className="h-2 w-2 rounded-full bg-amber-500" />
-                    ¡Solo quedan {product.stock}!
+                    <span className="h-2 w-2 rounded-full bg-secondary" />
+                    <span className="tabular-nums">Solo quedan {product.stock}</span>
                   </span>
                 ) : (
                   <span
-                    className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-500 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-400"
+                    className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"
                     data-testid="badge-product-detail-stock"
                   >
-                    <span className="h-2 w-2 rounded-full bg-zinc-400" />
-                    Agotado
+                    <span className="h-2 w-2 rounded-full bg-muted-foreground/40" />
+                    <span>Agotado</span>
                   </span>
                 )}
               </div>
@@ -208,12 +209,12 @@ export default function ProductPage() {
             <div className="flex items-center rounded-lg border border-border bg-card">
               <button
                 type="button"
-                className="grid h-11 w-10 place-items-center text-muted-foreground hover:text-primary"
+                className="grid h-11 w-10 place-items-center text-muted-foreground transition-colors duration-150 hover:text-foreground"
                 onClick={handleDecrease}
                 aria-label="Disminuir cantidad"
                 data-testid="button-decrease-quantity"
               >
-                <Minus className="h-4 w-4" />
+                <Minus className="h-4 w-4" strokeWidth={1.5} />
               </button>
               <input
                 type="number"
@@ -223,52 +224,54 @@ export default function ProductPage() {
                 value={quantity}
                 onChange={(event) => setQuantity(event.target.value.replace(/[^0-9]/g, ''))}
                 onBlur={() => setQuantity(String(safeQuantity))}
-                className="h-11 w-14 bg-transparent text-center font-mono text-sm outline-none"
+                className="h-11 w-14 bg-transparent text-center font-mono text-sm tabular-nums text-foreground outline-none"
                 aria-label="Cantidad"
                 data-testid="input-product-quantity"
               />
               <button
                 type="button"
-                className="grid h-11 w-10 place-items-center text-muted-foreground hover:text-primary"
+                className="grid h-11 w-10 place-items-center text-muted-foreground transition-colors duration-150 hover:text-foreground"
                 onClick={handleIncrease}
                 aria-label="Aumentar cantidad"
                 data-testid="button-increase-quantity"
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-4 w-4" strokeWidth={1.5} />
               </button>
             </div>
 
             <Button
               type="button"
               size="lg"
-              className="flex-1 sm:flex-none"
+              className="h-11 flex-1 gap-2 rounded-lg px-6 text-sm font-medium active:scale-[0.98] sm:flex-none"
               disabled={product.stock < 1}
               onClick={handleAddToCart}
               data-testid="button-add-to-cart"
             >
-              <ShoppingCart className="h-4 w-4" />
+              <ShoppingCart className="h-4 w-4" strokeWidth={1.5} />
               <span>Agregar al carrito</span>
             </Button>
           </div>
 
           <div className="mt-8 flex items-start gap-3 border-t border-border pt-6 text-sm text-muted-foreground">
-            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-foreground">Comercio Verificado Ruta 44</span>
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400" strokeWidth={1.5} />
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="font-medium text-foreground">Comercio verificado Ruta 44</span>
                 <div
-                  className="flex items-center gap-1 rounded-md border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-xs font-bold text-amber-500"
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-0.5 text-xs text-foreground"
                   data-testid="badge-product-merchant-reputation"
                 >
-                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                  <span>{Number(product.merchantRating ?? 5.0).toFixed(1)} / 5</span>
-                  <span className="font-normal text-[11px] text-muted-foreground">
-                    ({product.merchantRatingsCount ? `${product.merchantRatingsCount} calificaciones` : 'Nuevo'})
+                  <Star className="h-3.5 w-3.5 fill-secondary text-secondary" strokeWidth={1.5} />
+                  <span className="font-mono font-medium tabular-nums">
+                    {Number(product.merchantRating ?? 5.0).toFixed(1)}
+                  </span>
+                  <span className="text-muted-foreground">
+                    ({product.merchantRatingsCount ? `${product.merchantRatingsCount} reseñas` : 'Nuevo'})
                   </span>
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Los datos de contacto y WhatsApp directo de la tienda se habilitan tras la confirmación del pago para coordinar la entrega.
+              <p className="text-xs leading-5 text-muted-foreground">
+                Los datos de contacto y WhatsApp directo del comercio se habilitan tras la confirmación del pago para coordinar la entrega.
               </p>
             </div>
           </div>

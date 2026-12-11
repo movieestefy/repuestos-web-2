@@ -22,9 +22,6 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { ErrorState } from '@/components/shared/error-state';
 import { OrderRow } from '@/components/shared/order-row';
 
-/**
- * Orders history page for customer tracking of past and active purchases.
- */
 export default function OrdersPage() {
   const [, setLocation] = useLocation();
   const { data: user, isLoading: isUserLoading } = useGetCurrentUser({
@@ -44,30 +41,30 @@ export default function OrdersPage() {
 
   if (!isUserLoading && !user) {
     return (
-      <div className="mx-auto max-w-[600px] px-4 py-20 text-center sm:px-6">
-        <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-secondary/15 text-primary">
-          <ClipboardList className="h-8 w-8 text-secondary" />
+      <div className="mx-auto max-w-[540px] px-4 py-20 text-center sm:px-6">
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-muted text-foreground">
+          <ClipboardList className="h-5 w-5" strokeWidth={1.5} />
         </div>
-        <h1 className="mt-6 font-display text-3xl font-bold tracking-tight">
+        <h1 className="mt-5 font-display text-3xl font-medium tracking-[-0.02em] text-foreground">
           Inicia sesión para ver tus pedidos
         </h1>
-        <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
           Tus compras y estados de entrega están vinculados a tu cuenta personal. Inicia sesión para ver el historial y hacer seguimiento a tus repuestos.
         </p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <Button
             type="button"
             onClick={() => setLocation('/sign-in?redirect_url=/orders')}
-            className="gap-2"
+            className="h-10 gap-2 rounded-lg px-5 text-sm font-medium active:scale-[0.98]"
           >
-            <LogIn className="h-4 w-4" />
+            <LogIn className="h-4 w-4" strokeWidth={1.5} />
             <span>Iniciar sesión</span>
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={() => setLocation('/')}
-            className="gap-2"
+            className="h-10 gap-2 rounded-lg px-5 text-sm font-medium"
           >
             <span>Volver al catálogo</span>
           </Button>
@@ -77,29 +74,31 @@ export default function OrdersPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1100px] px-4 py-10 sm:px-6 lg:py-14">
-      <div className="flex items-end justify-between gap-4">
+    <div className="mx-auto max-w-[1100px] px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[.2em] text-accent">Historial</p>
-          <h1 className="mt-2 font-display text-4xl font-bold tracking-[-.05em]">Mis pedidos</h1>
+          <p className="text-xs font-medium text-muted-foreground">Historial de compras</p>
+          <h1 className="mt-1.5 font-display text-3xl font-medium tracking-[-0.02em] text-foreground sm:text-4xl">
+            Mis pedidos
+          </h1>
         </div>
         <Link
           href="/"
-          className="hidden items-center gap-2 text-sm text-muted-foreground hover:text-foreground sm:flex"
+          className="hidden items-center gap-2 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex"
           data-testid="link-orders-shop"
         >
-          <ShoppingCart className="h-4 w-4" />
+          <ShoppingCart className="h-4 w-4" strokeWidth={1.5} />
           <span>Seguir comprando</span>
         </Link>
       </div>
 
-      <div className="mt-9">
+      <div className="mt-8">
         {query.isLoading ? (
           <div className="space-y-3">
             {[1, 2, 3].map((item) => (
               <div
                 key={item}
-                className="h-24 animate-pulse rounded-2xl bg-muted"
+                className="h-24 rounded-xl border border-card-border bg-card"
                 data-testid={`skeleton-order-${item}`}
               />
             ))}
@@ -114,11 +113,11 @@ export default function OrdersPage() {
             action={
               <Link
                 href="/"
-                className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 active:scale-[0.98]"
                 data-testid="link-orders-empty-shop"
               >
                 <span>Ver catálogo</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
               </Link>
             }
           />

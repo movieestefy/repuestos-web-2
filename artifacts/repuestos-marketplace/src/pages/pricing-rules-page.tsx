@@ -112,10 +112,10 @@ function RuleRow({ rule }: { rule: PriceMarkupRule }) {
         </p>
       </div>
       <div className="flex items-center gap-2 sm:block">
-        <span className="font-mono text-lg font-bold tracking-tight text-foreground" data-testid={`text-rule-markup-${rule.id}`}>
+        <span className="font-mono text-lg font-medium tracking-tight text-foreground" data-testid={`text-rule-markup-${rule.id}`}>
           +{rule.markupPercent}%
         </span>
-        <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground sm:hidden">recargo</span>
+        <span className="text-xs font-medium text-muted-foreground sm:hidden">recargo</span>
       </div>
       <div>
         <span
@@ -150,7 +150,7 @@ function PricePreviewTable({ preview }: { preview: PriceMarkupPreview }) {
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-background/80">
-      <div className="hidden grid-cols-[minmax(0,1fr)_90px_110px_110px] gap-3 border-b border-border bg-muted/50 px-4 py-2.5 font-mono text-[9px] uppercase tracking-[.14em] text-muted-foreground sm:grid">
+      <div className="hidden grid-cols-[minmax(0,1fr)_90px_110px_110px] gap-3 border-b border-border bg-muted/50 px-4 py-2.5 text-xs font-medium text-muted-foreground sm:grid">
         <span>Repuesto</span><span className="text-right">Actual</span><span className="text-right">Nuevo</span><span className="text-right">Cambio</span>
       </div>
       <div className="divide-y divide-border/75">
@@ -274,13 +274,13 @@ export default function PricingRulesPage() {
         <div className="pointer-events-none absolute -right-2 -top-10 h-52 w-52 rounded-full border border-secondary/15" />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
-            <div className="mb-3 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.2em] text-secondary">
+            <div className="mb-3 flex items-center gap-2 text-xs font-medium text-secondary">
               <ShieldCheck className="h-3.5 w-3.5" />
               <span>Control de administración</span>
               <ChevronRight className="h-3 w-3 opacity-60" />
               <span className="text-primary-foreground/60">Precios</span>
             </div>
-            <h1 className="font-display text-4xl font-bold tracking-[-.055em] sm:text-5xl">Reglas de recargo</h1>
+            <h1 className="font-display text-3xl font-medium tracking-[-0.02em] sm:text-5xl">Reglas de recargo</h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-primary-foreground/70 sm:text-base">
               Ajusta precios de catálogo con una vista previa antes de actualizar los repuestos.
             </p>
@@ -291,24 +291,24 @@ export default function PricingRulesPage() {
             </div>
             <div>
               <p className="text-xs font-semibold">Acceso verificado</p>
-              <p className="mt-0.5 font-mono text-[9px] uppercase tracking-wider text-primary-foreground/55">Superadministrador</p>
+              <p className="mt-0.5 text-xs font-medium text-primary-foreground/55">Superadministrador</p>
             </div>
           </div>
         </div>
-        <div className="relative mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-primary-foreground/15 pt-4 font-mono text-[10px] uppercase tracking-wider text-primary-foreground/55">
+        <div className="relative mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-primary-foreground/15 pt-4 text-xs font-medium text-primary-foreground/55">
           <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-secondary" /> Precios base en USD</span>
           <span className="inline-flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5" /> Vista previa requerida para aplicar</span>
         </div>
       </header>
 
       <div className="mt-7 grid gap-7 xl:grid-cols-[minmax(0,1.04fr)_minmax(400px,.96fr)] xl:items-start">
-        <section className="overflow-hidden rounded-2xl border border-card-border bg-card shadow-xs" aria-labelledby="rule-builder-title">
+        <section className="overflow-hidden rounded-xl border border-card-border bg-card shadow-xs" aria-labelledby="rule-builder-title">
           <div className="flex items-start justify-between gap-4 border-b border-border/80 px-5 py-5 sm:px-7">
             <div>
-              <div className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[.18em] text-accent">
+              <div className="flex items-center gap-2 text-xs font-medium text-accent">
                 <SlidersHorizontal className="h-3.5 w-3.5" /> Aplicación controlada
               </div>
-              <h2 id="rule-builder-title" className="mt-2 font-display text-2xl font-bold tracking-tight">Definir recargo</h2>
+              <h2 id="rule-builder-title" className="mt-2 font-display text-2xl font-medium tracking-[-0.015em]">Definir recargo</h2>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">Primero simula el impacto; ningún precio cambia hasta confirmar.</p>
             </div>
             <span className="hidden rounded-lg bg-muted px-2.5 py-1.5 font-mono text-[10px] text-muted-foreground sm:inline-flex">01 / CONFIGURAR</span>
@@ -447,13 +447,13 @@ export default function PricingRulesPage() {
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-card-border bg-card shadow-xs" aria-labelledby="preview-title">
+        <section className="overflow-hidden rounded-xl border border-card-border bg-card shadow-xs" aria-labelledby="preview-title">
           <div className="flex items-start justify-between gap-4 border-b border-border/80 px-5 py-5 sm:px-6">
             <div>
-              <div className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[.18em] text-accent">
+              <div className="flex items-center gap-2 text-xs font-medium text-accent">
                 <CircleDollarSign className="h-3.5 w-3.5" /> Impacto en catálogo
               </div>
-              <h2 id="preview-title" className="mt-2 font-display text-2xl font-bold tracking-tight">Vista previa</h2>
+              <h2 id="preview-title" className="mt-2 font-display text-2xl font-medium tracking-[-0.015em]">Vista previa</h2>
               <p className="mt-1 text-xs text-muted-foreground">Revisa precios antes de aplicarlos.</p>
             </div>
             <span className="rounded-lg bg-muted px-2.5 py-1.5 font-mono text-[10px] text-muted-foreground">02 / REVISAR</span>
@@ -463,13 +463,13 @@ export default function PricingRulesPage() {
             {previewMutation.isPending ? (
               <div className="space-y-4" aria-label="Calculando vista previa" data-testid="status-preview-loading">
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="h-[82px] animate-pulse rounded-xl bg-muted" />
-                  <div className="h-[82px] animate-pulse rounded-xl bg-muted" />
+                  <div className="h-[82px] rounded-xl bg-muted" />
+                  <div className="h-[82px] rounded-xl bg-muted" />
                 </div>
                 <div className="space-y-2 rounded-xl border border-border p-4">
-                  <div className="h-3 w-2/5 animate-pulse rounded bg-muted" />
-                  <div className="h-9 animate-pulse rounded bg-muted/75" />
-                  <div className="h-9 animate-pulse rounded bg-muted/75" />
+                  <div className="h-3 w-2/5 rounded bg-muted" />
+                  <div className="h-9 rounded bg-muted/75" />
+                  <div className="h-9 rounded bg-muted/75" />
                 </div>
               </div>
             ) : preview ? (
@@ -482,17 +482,17 @@ export default function PricingRulesPage() {
                 )}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-xl border border-border bg-background/70 p-4">
-                    <p className="font-mono text-[9px] uppercase tracking-[.14em] text-muted-foreground">Productos incluidos</p>
-                    <p className="mt-2 font-display text-3xl font-bold tracking-tight" data-testid="text-preview-matched-count">{preview.matchedProductCount.toLocaleString('es-VE')}</p>
+                    <p className="text-xs font-medium text-muted-foreground">Productos incluidos</p>
+                    <p className="mt-2 font-display text-3xl font-medium tracking-[-0.02em]" data-testid="text-preview-matched-count">{preview.matchedProductCount.toLocaleString('es-VE')}</p>
                     <p className="mt-0.5 text-[10px] text-muted-foreground">Coinciden con la regla</p>
                   </div>
                   <div className="rounded-xl border border-accent/25 bg-accent/[.055] p-4">
-                    <p className="font-mono text-[9px] uppercase tracking-[.14em] text-muted-foreground">Precios por cambiar</p>
-                    <p className="mt-2 font-display text-3xl font-bold tracking-tight text-accent" data-testid="text-preview-changed-count">{preview.changedProductCount.toLocaleString('es-VE')}</p>
+                    <p className="text-xs font-medium text-muted-foreground">Precios por cambiar</p>
+                    <p className="mt-2 font-display text-3xl font-medium tracking-[-0.02em] text-accent" data-testid="text-preview-changed-count">{preview.changedProductCount.toLocaleString('es-VE')}</p>
                     <p className="mt-0.5 text-[10px] text-muted-foreground">Requieren actualización</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[.14em] text-muted-foreground">
+                <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                   <span className="h-px flex-1 bg-border" /> Muestra de productos <span className="h-px flex-1 bg-border" />
                 </div>
                 <PricePreviewTable preview={preview} />
@@ -527,7 +527,7 @@ export default function PricingRulesPage() {
                   <p className="mt-1.5 text-xs leading-5 text-emerald-900/75">
                     {applyResult.changed.toLocaleString('es-VE')} precios actualizados de {applyResult.affected.toLocaleString('es-VE')} productos afectados.
                   </p>
-                  <span className="mt-4 inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[.16em] text-emerald-800">
+                  <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
                     <Check className="h-3 w-3" /> Cambios guardados
                   </span>
                 </div>
@@ -535,12 +535,12 @@ export default function PricingRulesPage() {
             ) : (
               <div className="grid min-h-[290px] place-items-center rounded-xl border border-dashed border-border bg-background/60 px-6 py-9 text-center" data-testid="status-preview-empty">
                 <div className="max-w-xs">
-                  <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-muted text-muted-foreground">
+                  <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-muted text-muted-foreground">
                     <ArrowRight className="h-5 w-5" />
                   </div>
                   <p className="mt-4 text-sm font-semibold">Aún no hay una simulación</p>
                   <p className="mt-1.5 text-xs leading-5 text-muted-foreground">Configura el alcance y el porcentaje. La vista previa mostrará cuántos productos cambian y sus nuevos precios.</p>
-                  <span className="mt-4 inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[.16em] text-accent">
+                  <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-accent">
                     <span className="h-1.5 w-1.5 rounded-full bg-accent" /> Paso 1: configurar
                   </span>
                 </div>
@@ -551,13 +551,13 @@ export default function PricingRulesPage() {
         </section>
       </div>
 
-      <section className="mt-8 overflow-hidden rounded-2xl border border-card-border bg-card shadow-xs" aria-labelledby="rules-list-title">
+      <section className="mt-8 overflow-hidden rounded-xl border border-card-border bg-card shadow-xs" aria-labelledby="rules-list-title">
         <div className="flex flex-col gap-3 border-b border-border/80 px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-7">
           <div>
-            <div className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[.18em] text-accent">
+            <div className="flex items-center gap-2 text-xs font-medium text-accent">
               <Clock3 className="h-3.5 w-3.5" /> Registro de reglas
             </div>
-            <h2 id="rules-list-title" className="mt-2 font-display text-2xl font-bold tracking-tight">Reglas existentes</h2>
+            <h2 id="rules-list-title" className="mt-2 font-display text-2xl font-medium tracking-[-0.015em]">Reglas existentes</h2>
           </div>
           {!rulesQuery.isLoading && !rulesQuery.isError && (
             <div className="flex items-center gap-3 text-xs" data-testid="text-rule-summary">
@@ -570,7 +570,7 @@ export default function PricingRulesPage() {
 
         {rulesQuery.isLoading ? (
           <div className="space-y-3 p-5 sm:p-6" aria-label="Cargando reglas de recargo" data-testid="status-rules-loading">
-            {[0, 1, 2].map((item) => <div key={item} className="h-[58px] animate-pulse rounded-lg bg-muted/80" />)}
+            {[0, 1, 2].map((item) => <div key={item} className="h-[58px] rounded-lg bg-muted/80" />)}
           </div>
         ) : rulesQuery.isError ? (
           <div className="flex flex-col items-center px-5 py-12 text-center" role="alert" data-testid="status-rules-error">
@@ -589,7 +589,7 @@ export default function PricingRulesPage() {
           </div>
         ) : (
           <div>
-            <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(100px,.7fr)_minmax(120px,.8fr)_minmax(130px,.9fr)] gap-3 bg-muted/45 px-6 py-2.5 font-mono text-[9px] uppercase tracking-[.14em] text-muted-foreground sm:grid">
+            <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(100px,.7fr)_minmax(120px,.8fr)_minmax(130px,.9fr)] gap-3 bg-muted/45 px-6 py-2.5 text-xs font-medium text-muted-foreground sm:grid">
               <span>Regla / objetivo</span><span>Recargo</span><span>Estado</span><span>Responsable</span>
             </div>
             {(rulesQuery.data ?? []).map((rule) => <RuleRow key={rule.id} rule={rule} />)}

@@ -391,7 +391,7 @@ function BulkImportDialog({ open, onClose, onSuccess }: BulkImportDialogProps) {
           </div>
 
           <div className="grid gap-2">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <label className="text-xs font-medium text-muted-foreground">
               Seleccionar archivo (.xlsx ó .csv)
             </label>
             <input
@@ -562,10 +562,10 @@ export default function InventoryPage() {
     <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10 lg:py-14">
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[.2em] text-accent">
+          <p className="text-xs font-medium text-accent">
             Comerciante
           </p>
-          <h1 className="mt-2 font-display text-4xl font-bold tracking-[-.05em]">
+          <h1 className="mt-2 font-display text-3xl font-medium tracking-[-0.02em]">
             Inventario
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -595,10 +595,10 @@ export default function InventoryPage() {
         </div>
       )}
 
-      <div className="mt-9 overflow-hidden rounded-2xl border border-card-border bg-card shadow-xs">
+      <div className="mt-9 overflow-hidden rounded-xl border border-card-border bg-card shadow-xs">
         {query.isLoading ? (
           <div key="inventory-loading" className="p-8">
-            <div className="h-10 animate-pulse rounded bg-muted" />
+            <div className="h-10 rounded bg-muted" />
           </div>
         ) : query.isError ? (
           <div key="inventory-error" className="p-6">
@@ -625,7 +625,7 @@ export default function InventoryPage() {
         ) : (
           <div key="inventory-table" className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="border-b border-border bg-muted/60 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
+              <thead className="border-b border-border bg-muted/60 text-xs font-medium text-muted-foreground">
                 <tr>
                   <th className="px-5 py-4">Repuesto</th>
                   <th className="px-5 py-4">SKU</th>
@@ -653,7 +653,7 @@ export default function InventoryPage() {
                             className="h-10 w-10 shrink-0 rounded-lg border border-border bg-muted object-cover"
                           />
                         ) : (
-                          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted font-mono text-xs font-bold text-accent">
+                          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted font-mono text-xs font-medium text-accent">
                             {product.name
                               .split(' ')
                               .slice(0, 2)

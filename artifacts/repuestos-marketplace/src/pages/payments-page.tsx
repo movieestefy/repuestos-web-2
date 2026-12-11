@@ -8,8 +8,6 @@ import {
   Check,
   ChevronRight,
   CreditCard,
-  ExternalLink,
-  FileText,
   Loader2,
   X,
 } from 'lucide-react';
@@ -25,9 +23,10 @@ export default function PaymentsPage() {
   const client = useQueryClient();
   const [processingId, setProcessingId] = useState<string | null>(null);
   const payments = query.data?.items ?? [];
+  const pendingCount = payments.filter((payment) => payment.status === 'pending').length;
 
   const handleConfirmPayment = async (paymentId: string) => {
-    if (!window.confirm('¿Confirmas que verificaste el abono de este pago en tu banco? Al confirmar, el pedido se marcará como PAGADO.')) {
+    if (!window.confirm('¿Confirmas que verificaste el abono de este pago en tu banco? Al confirmar, el pedido se marcará como pagado.')) {
       return;
     }
     setProcessingId(paymentId);
@@ -40,8 +39,8 @@ export default function PaymentsPage() {
       if (!res.ok) throw new Error(data.error || 'Error al confirmar pago');
       query.refetch();
       client.invalidateQueries();
-    } catch (err: any) {
-      alert(err.message || 'Error al confirmar pago');
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Error al confirmar pago');
     } finally {
       setProcessingId(null);
     }
@@ -59,42 +58,39 @@ export default function PaymentsPage() {
       if (!res.ok) throw new Error(data.error || 'Error al rechazar pago');
       query.refetch();
       client.invalidateQueries();
-    } catch (err: any) {
-      alert(err.message || 'Error al rechazar pago');
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Error al rechazar pago');
     } finally {
       setProcessingId(null);
     }
   };
 
   return (
-    <div className="mx-auto max-w-[1250px] px-4 py-10 sm:px-6 lg:px-10 lg:py-14">
-      <div className="flex items-end justify-between gap-4">
+    <div className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[.2em] text-accent">
-            Administración
-          </p>
-          <h1 className="mt-2 font-display text-4xl font-bold tracking-[-.05em]">
+          <p className="text-xs font-medium text-muted-foreground">Administración</p>
+          <h1 className="mt-1.5 font-display text-3xl font-medium tracking-[-0.02em] text-foreground sm:text-4xl">
             Pagos móviles
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Verifica depósitos bancarios y confirma los pedidos de tus clientes.
           </p>
         </div>
-        <div className="hidden rounded-xl border border-border bg-card px-4 py-3 text-right sm:block">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-            Por verificar
-          </p>
-          <p className="font-display text-2xl font-bold text-amber-600">
-            {payments.filter((payment) => payment.status === 'pending').length}
+        <div className="rounded-xl border border-card-border bg-card px-5 py-3 text-right shadow-2xs">
+          <p className="text-xs text-muted-foreground">Por verificar</p>
+          <p className="mt-1 font-mono text-2xl font-medium tabular-nums text-accent">
+            {pendingCount}
           </p>
         </div>
       </div>
 
-      <div className="mt-9 overflow-hidden rounded-2xl border border-card-border bg-card shadow-xs">
+      <div className="mt-8 overflow-hidden rounded-xl border border-card-border bg-card shadow-2xs">
         {query.isLoading ? (
           <div className="space-y-3 p-6">
-            <div className="h-10 animate-pulse rounded bg-muted" />
-            <div className="h-10 animate-pulse rounded bg-muted" />
+            <div className="h-12 rounded-lg bg-muted" />
+            <div className="h-12 rounded-lg bg-muted" />
+            <div className="h-12 rounded-lg bg-muted" />
           </div>
         ) : query.isError ? (
           <div className="p-6">
@@ -110,48 +106,48 @@ export default function PaymentsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-sm">
-              <thead className="border-b border-border bg-muted/60 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
+            <table className="w-full min-w-[880px] text-left text-sm">
+              <thead className="border-b border-border bg-muted/50 text-xs font-medium text-muted-foreground">
                 <tr>
-                  <th className="px-5 py-4">Pedido</th>
-                  <th className="px-5 py-4">Banco / referencia</th>
-                  <th className="px-5 py-4">Cliente</th>
-                  <th className="px-5 py-4">Monto</th>
-                  <th className="px-5 py-4">Estado</th>
-                  <th className="px-5 py-4">Comprobante</th>
-                  <th className="px-5 py-4">Fecha</th>
-                  <th className="px-5 py-4">Acción</th>
-                  <th className="px-5 py-4 text-right">Ver</th>
+                  <th className="px-5 py-3.5 font-medium">Pedido</th>
+                  <th className="px-5 py-3.5 font-medium">Banco y referencia</th>
+                  <th className="px-5 py-3.5 font-medium">Cliente</th>
+                  <th className="px-5 py-3.5 text-right font-medium">Monto</th>
+                  <th className="px-5 py-3.5 font-medium">Estado</th>
+                  <th className="px-5 py-3.5 font-medium">Comprobante</th>
+                  <th className="px-5 py-3.5 font-medium">Fecha</th>
+                  <th className="px-5 py-3.5 font-medium">Acción</th>
+                  <th className="px-5 py-3.5 text-right font-medium">Ver</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {payments.map((payment) => (
                   <tr
                     key={payment.id}
-                    className="hover:bg-muted/30"
+                    className="transition-colors duration-150 hover:bg-muted/35"
                     data-testid={`row-payment-${payment.id}`}
                   >
-                    <td className="px-5 py-4 font-mono text-xs font-bold">
+                    <td className="px-5 py-4 font-mono text-xs font-medium tabular-nums text-foreground">
                       #{payment.orderId.slice(0, 8).toUpperCase()}
                     </td>
                     <td className="px-5 py-4">
-                      <p className="font-medium">{payment.bank}</p>
-                      <p className="font-mono text-xs text-muted-foreground">
-                        Ref: {payment.reference}
+                      <p className="font-medium text-foreground">{payment.bank}</p>
+                      <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+                        Ref. {payment.reference}
                       </p>
                     </td>
                     <td className="px-5 py-4">
-                      <p>{payment.phone}</p>
-                      <p className="font-mono text-xs text-muted-foreground">
+                      <p className="font-mono text-xs tabular-nums text-foreground">{payment.phone}</p>
+                      <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
                         {payment.identityNumber}
                       </p>
                     </td>
-                    <td className="px-5 py-4 font-mono font-bold">
+                    <td className="px-5 py-4 text-right font-mono text-sm font-medium tabular-nums text-foreground">
                       {bs(payment.amountBs)}
                     </td>
                     <td className="px-5 py-4">
                       <Badge
-                        className={`border text-[10px] font-medium ${statusClass(payment.status)}`}
+                        className={`rounded-md border px-2 py-0.5 text-xs font-medium ${statusClass(payment.status)}`}
                       >
                         {statusLabel(payment.status)}
                       </Badge>
@@ -168,19 +164,19 @@ export default function PaymentsPage() {
                     </td>
                     <td className="px-5 py-4">
                       {payment.status === 'pending' ? (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
                             disabled={processingId === payment.id}
                             onClick={() => handleConfirmPayment(payment.id)}
-                            className="inline-flex items-center gap-1 rounded-md bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white transition disabled:opacity-50"
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50"
                             title="Confirmar y aprobar pago"
                             data-testid={`btn-confirm-payment-${payment.id}`}
                           >
                             {processingId === payment.id ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
                             ) : (
-                              <Check className="h-3 w-3" />
+                              <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
                             )}
                             <span>Confirmar</span>
                           </button>
@@ -188,31 +184,34 @@ export default function PaymentsPage() {
                             type="button"
                             disabled={processingId === payment.id}
                             onClick={() => handleRejectPayment(payment.id)}
-                            className="inline-flex items-center gap-1 rounded-md border border-destructive/40 text-destructive hover:bg-destructive/10 px-2 py-1 text-xs font-semibold transition disabled:opacity-50"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-destructive/30 text-destructive transition-colors duration-150 hover:bg-destructive/10 disabled:opacity-50"
                             title="Rechazar pago"
+                            aria-label="Rechazar pago"
                             data-testid={`btn-reject-payment-${payment.id}`}
                           >
-                            <X className="h-3 w-3" />
+                            <X className="h-4 w-4" strokeWidth={1.5} />
                           </button>
                         </div>
                       ) : payment.status === 'approved' ? (
-                        <span className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
-                          <Check className="h-3 w-3" /> Confirmado
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                          <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          <span>Confirmado</span>
                         </span>
                       ) : (
-                        <span className="text-xs text-destructive font-semibold">
-                          ✕ Rechazado
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-destructive">
+                          <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          <span>Rechazado</span>
                         </span>
                       )}
                     </td>
                     <td className="px-5 py-4 text-right">
                       <Link
                         href={`/orders/${payment.orderId}`}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
                         aria-label="Ver pedido asociado"
                         data-testid={`link-payment-order-${payment.id}`}
                       >
-                        <ChevronRight className="h-4 w-4" />
+                        <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
                       </Link>
                     </td>
                   </tr>

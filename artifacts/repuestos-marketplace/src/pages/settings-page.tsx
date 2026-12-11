@@ -323,10 +323,10 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-[1000px] px-4 py-10 sm:px-6 lg:py-14">
       <div>
-        <p className="font-mono text-[10px] uppercase tracking-[.2em] text-accent">
+        <p className="text-xs font-medium text-accent">
           Cuenta y operación
         </p>
-        <h1 className="mt-2 font-display text-4xl font-bold tracking-[-.05em]">
+        <h1 className="mt-2 font-display text-3xl font-medium tracking-[-0.02em]">
           Ajustes
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -341,13 +341,13 @@ export default function SettingsPage() {
       )}
 
       <div className="mt-9 grid gap-7 lg:grid-cols-[1fr_330px]">
-        <section className="rounded-2xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
+        <section className="rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
           <div className="flex items-start gap-4">
             <span className="grid h-11 w-11 place-items-center rounded-xl bg-muted text-accent">
               <UserCircle className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="font-display text-2xl font-bold">Tu cuenta</h2>
+              <h2 className="font-display text-2xl font-medium">Tu cuenta</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Identidad y permisos dentro de Ruta 44.
               </p>
@@ -355,7 +355,7 @@ export default function SettingsPage() {
           </div>
           <div className="mt-7 grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-border bg-background p-4">
-              <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 Nombre
               </p>
               <p className="mt-2 font-medium" data-testid="text-settings-name">
@@ -363,7 +363,7 @@ export default function SettingsPage() {
               </p>
             </div>
             <div className="rounded-xl border border-border bg-background p-4">
-              <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 Correo
               </p>
               <p
@@ -374,7 +374,7 @@ export default function SettingsPage() {
               </p>
             </div>
             <div className="rounded-xl border border-border bg-background p-4 sm:col-span-2">
-              <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 Rol
               </p>
               <p className="mt-2 flex items-center gap-2 font-medium capitalize">
@@ -424,13 +424,13 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="h-fit rounded-2xl border border-card-border bg-card p-6 shadow-xs sm:p-7">
+        <section className="h-fit rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-7">
           <div className="flex items-start justify-between">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent">
+              <p className="text-xs font-medium text-accent">
                 Tasa del día
               </p>
-              <h2 className="mt-2 font-display text-3xl font-bold">
+              <h2 className="mt-2 font-display text-3xl font-medium">
                 {isLoading ? '—' : rate ? `${Number(rate.value).toFixed(2)} Bs.` : 'Sin tasa'}
               </h2>
             </div>
@@ -511,13 +511,13 @@ export default function SettingsPage() {
 
       {/* Merchant Profile Form (Visible for merchants) */}
       {user?.role === 'merchant' && (
-        <section className="mt-7 rounded-2xl border border-card-border bg-card p-6 shadow-xs sm:p-8" data-testid="section-merchant-profile">
+        <section className="mt-7 rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-8" data-testid="section-merchant-profile">
           <div className="flex items-start gap-4">
             <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent/10 text-accent">
               <Building2 className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="font-display text-2xl font-bold">Perfil del Comercio / Tienda</h2>
+              <h2 className="font-display text-2xl font-medium">Perfil del Comercio / Tienda</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Configura los datos fiscales y de atención al público de tu venta de repuestos.
               </p>
@@ -622,13 +622,13 @@ export default function SettingsPage() {
         </section>
       )}
 
-      <section className="mt-7 rounded-2xl border border-[#d7dcbf] bg-[#f0f3df] p-6 sm:p-7">
+      <section className="mt-7 rounded-xl border border-border bg-muted/50 p-6 sm:p-7">
         <div className="flex gap-4">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
             <LockKeyhole className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="font-display text-xl font-bold">
+            <h2 className="font-display text-xl font-medium">
               Una nota sobre la conversión
             </h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-primary/70">
@@ -642,16 +642,16 @@ export default function SettingsPage() {
 
       {isSuperAdmin && (
         <div className="mt-7 space-y-7">
-          <section className="rounded-2xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
+          <section className="rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
             <div className="flex items-start gap-4">
               <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#e8f4ef] text-[#256b55]">
                 <CreditCard className="h-5 w-5" />
               </span>
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent">
+                <p className="text-xs font-medium text-accent">
                   Admin Master
                 </p>
-                <h2 className="font-display text-2xl font-bold">
+                <h2 className="font-display text-2xl font-medium">
                   Datos receptores de pago
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -701,7 +701,7 @@ export default function SettingsPage() {
               <div className="rounded-xl border border-border bg-muted/30 p-5">
                 <div className="flex items-center gap-2">
                   <QrCode className="h-4 w-4 text-accent" />
-                  <h3 className="text-sm font-bold text-foreground">Código QR Oficial de Pago Móvil</h3>
+                  <h3 className="text-sm font-medium text-foreground">Código QR Oficial de Pago Móvil</h3>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Sube el comprobante o código QR generado por tu banco. Se generará una firma SHA-256 única para verificar su integridad en el navegador del cliente.
@@ -763,7 +763,7 @@ export default function SettingsPage() {
                         </p>
                       </div>
                     ) : (
-                      <p className="text-xs text-muted-foreground italic">
+                      <p className="text-xs text-muted-foreground">
                         No hay código QR cargado. Se mostrarán únicamente los datos en formato texto al cliente.
                       </p>
                     )}
@@ -807,12 +807,12 @@ export default function SettingsPage() {
             </form>
           </section>
 
-          <section className="rounded-2xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
+          <section className="rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent">
+              <p className="text-xs font-medium text-accent">
                 Cobertura
               </p>
-              <h2 className="font-display text-2xl font-bold">
+              <h2 className="font-display text-2xl font-medium">
                 Ciudades de entrega
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -871,12 +871,12 @@ export default function SettingsPage() {
             </form>
           </section>
 
-          <section className="rounded-2xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
+          <section className="rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent">
+              <p className="text-xs font-medium text-accent">
                 Accesos
               </p>
-              <h2 className="font-display text-2xl font-bold">
+              <h2 className="font-display text-2xl font-medium">
                 Usuarios y roles
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">

@@ -57,6 +57,7 @@ export function statusLabel(status?: string): string {
     paid: 'Pago confirmado',
     preparing: 'Preparando',
     ready: 'Listo para retirar',
+    shipped: 'Enviado',
     delivered: 'Entregado',
     cancelled: 'Cancelado',
     pending: 'Por revisar',
@@ -67,17 +68,17 @@ export function statusLabel(status?: string): string {
 }
 
 /**
- * Returns Tailwind CSS color & border classes for status badge badges.
+ * Returns Tailwind CSS color & border classes for status badges.
  */
 export function statusClass(status?: string): string {
   if (status === 'approved' || status === 'paid' || status === 'delivered') {
-    return 'bg-[#d9eee5] text-[#256b55] border-[#b8dccd]';
+    return 'border-emerald-700/20 bg-emerald-700/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300';
   }
   if (status === 'rejected' || status === 'cancelled') {
-    return 'bg-[#f7dfd8] text-[#a94535] border-[#e8bdb3]';
+    return 'border-destructive/25 bg-destructive/10 text-destructive';
   }
-  if (status === 'ready') {
-    return 'bg-[#fcecc4] text-[#835b0b] border-[#eed795]';
+  if (status === 'ready' || status === 'shipped') {
+    return 'border-accent/25 bg-secondary/20 text-accent dark:text-secondary';
   }
-  return 'bg-[#e8e9db] text-[#53604d] border-[#d4d8bf]';
+  return 'border-border bg-muted text-muted-foreground';
 }

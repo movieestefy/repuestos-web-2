@@ -140,24 +140,24 @@ export function ProductImageUploader({
       <div className="rounded-xl border border-dashed border-input bg-muted/25 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
-            <UploadCloud className="h-4 w-4 text-accent" />
+            <UploadCloud className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
             <span>Selecciona fotos desde tu teléfono o computadora</span>
           </div>
           <button
             type="button"
             disabled={isUploading || remainingSlots === 0}
             onClick={() => inputRef.current?.click()}
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="button-select-product-images"
           >
             {isUploading ? (
               <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
                 <span>Subiendo {progress}%</span>
               </>
             ) : (
               <>
-                <ImagePlus className="h-3.5 w-3.5" />
+                <ImagePlus className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                 <span>Agregar fotos</span>
               </>
             )}
@@ -176,7 +176,7 @@ export function ProductImageUploader({
         {isUploading && (
           <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full bg-accent transition-all duration-150"
+              className="h-full bg-accent transition-[width] duration-150"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -208,7 +208,7 @@ export function ProductImageUploader({
                   className="aspect-square w-full object-cover"
                 />
                 {isMain && (
-                  <span className="absolute left-1.5 top-1.5 rounded bg-primary/90 px-1.5 py-0.5 font-mono text-[9px] uppercase text-primary-foreground">
+                  <span className="absolute left-1.5 top-1.5 rounded-md bg-primary/90 px-1.5 py-0.5 text-[11px] font-medium text-primary-foreground">
                     Principal
                   </span>
                 )}

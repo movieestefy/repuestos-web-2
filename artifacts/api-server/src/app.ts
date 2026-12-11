@@ -144,10 +144,13 @@ if (!clerkSecretKey) {
 
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 app.use(
-  clerkMiddleware({
-    publishableKey: clerkPublishableKey,
+  clerkMiddleware((req) => ({
+    publishableKey: publishableKeyFromHost(
+      getClerkProxyHost(req) ?? "",
+      process.env.CLERK_PUBLISHABLE_KEY,
+    ),
     secretKey: clerkSecretKey,
-  }),
+  })),
 );
 
 // Selective payload limits: 50kb for general API endpoints, 10mb for file uploads, receipts, and imports

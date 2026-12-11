@@ -2,18 +2,12 @@
  * Sign-up page rendering Clerk SignUp component with fallback when auth is unavailable.
  */
 import { SignUp } from '@clerk/react';
-import { publishableKeyFromHost } from '@clerk/react/internal';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Link } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Logo } from '@/components/layout/logo';
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
-const DEFAULT_CLERK_KEY = 'pk_test_ZmFzdC1sYWItODQzNS5jbGVyay5hY2NvdW50cy5kZXYk';
-const clerkPubKey =
-  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ||
-  publishableKeyFromHost(window.location.hostname, DEFAULT_CLERK_KEY) ||
-  DEFAULT_CLERK_KEY;
 
 function AuthUnavailable({ kind }: { kind: 'sign-in' | 'sign-up' }) {
   return (
@@ -57,17 +51,13 @@ export default function SignUpPage() {
         </div>
       </header>
       <main className="flex flex-1 items-center justify-center px-4 py-10">
-        {!clerkPubKey ? (
-          <AuthUnavailable kind="sign-up" />
-        ) : (
-          <ErrorBoundary FallbackComponent={() => <AuthUnavailable kind="sign-up" />}>
-            <SignUp
-              routing="path"
-              path={`${basePath}/sign-up`}
-              signInUrl={`${basePath}/sign-in`}
-            />
-          </ErrorBoundary>
-        )}
+        <ErrorBoundary FallbackComponent={() => <AuthUnavailable kind="sign-up" />}>
+          <SignUp
+            routing="path"
+            path={`${basePath}/sign-up`}
+            signInUrl={`${basePath}/sign-in`}
+          />
+        </ErrorBoundary>
       </main>
     </div>
   );

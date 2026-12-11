@@ -63,13 +63,16 @@ const queryClient = new QueryClient({
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
-const DEFAULT_CLERK_KEY = 'pk_test_ZmFzdC1sYWItODQzNS5jbGVyay5hY2NvdW50cy5kZXYk';
-const clerkPubKey =
-  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ||
-  publishableKeyFromHost(window.location.hostname, DEFAULT_CLERK_KEY) ||
-  DEFAULT_CLERK_KEY;
+const clerkPubKey = publishableKeyFromHost(
+  window.location.hostname,
+  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
+);
 
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+
+if (!clerkPubKey) {
+  throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY for Clerk authentication.');
+}
 
 /* -------------------------------------------------------------------------- */
 /*  Suspense fallback wrapper                                                 */
@@ -257,8 +260,6 @@ function stripBase(path: string) {
 
 function ClerkProviderWithRoutes() {
   const [, setLocation] = useLocation();
-
-  if (!clerkPubKey) return <RoutedApp />;
 
   const appearance = {
     theme: shadcn,

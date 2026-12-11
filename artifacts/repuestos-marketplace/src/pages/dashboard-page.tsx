@@ -334,6 +334,16 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
+          {user?.role === 'merchant' && user.merchantId && (
+            <Link
+              href="/merchant/pos"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted"
+              data-testid="link-dashboard-pos"
+            >
+              <Banknote className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+              <span>Punto de venta</span>
+            </Link>
+          )}
           <Link
             href="/inventory"
             className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted"

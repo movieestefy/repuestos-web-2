@@ -136,6 +136,15 @@ router.post("/merchant/pos/sales", requireAuth, adminLimiter, async (req, res, n
   try {
     const result = await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL lock_timeout = '4s'`);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${scope.merchantId}:${parsed.data.idempotencyKey}`}, 0))`);
+      const [existingSale] = await tx.select({ id: merchantPosSalesTable.id })
+        .from(merchantPosSalesTable)
+        .where(and(
+          eq(merchantPosSalesTable.merchantId, scope.merchantId),
+          eq(merchantPosSalesTable.idempotencyKey, parsed.data.idempotencyKey),
+        ))
+        .limit(1);
+      if (existingSale) return { saleId: existingSale.id, created: false };
       const [rateRow] = await tx.select({ value: exchangeRatesTable.value }).from(exchangeRatesTable)
         .where(eq(exchangeRatesTable.effectiveDate, utcToday()))
         .limit(1);
@@ -223,9 +232,12 @@ router.post("/merchant/pos/sales", requireAuth, adminLimiter, async (req, res, n
           markupPercent,
         };
       });
-      const totalUsd = roundUsd(lines.reduce((sum, line) => sum + line.subtotalUsd, 0));
+      const grossTotalUsd = roundUsd(lines.reduce((sum, line) => sum + line.subtotalUsd, 0));
+      const discountPercent = parsed.data.discountPercent ?? 0;
+      const discountUsd = roundUsd(grossTotalUsd * discountPercent / 100);
+      const totalUsd = roundUsd(grossTotalUsd - discountUsd);
       const totalBs = roundUsd(totalUsd * exchangeRate);
-      if (totalUsd <= 0 || totalUsd > MAX_STORED_AMOUNT || totalBs > MAX_STORED_AMOUNT ||
+      if (totalUsd <= 0 || totalUsd > MAX_STORED_AMOUNT || discountUsd > MAX_STORED_AMOUNT || totalBs > MAX_STORED_AMOUNT ||
           lines.some((line) => line.subtotalUsd > MAX_STORED_AMOUNT || line.costUsd > MAX_STORED_AMOUNT)) {
         return { error: "El total de la venta supera el límite financiero permitido.", status: 400 as const };
       }
@@ -281,8 +293,10 @@ router.post("/merchant/pos/sales", requireAuth, adminLimiter, async (req, res, n
         notes: parsed.data.notes?.trim() ?? "",
         totalUsd,
         totalBs,
+        discountUsd,
         exchangeRate,
         amountPaidUsd,
+        idempotencyKey: parsed.data.idempotencyKey,
         status: balanceUsd <= 0 ? "paid" : amountPaidUsd > 0 ? "partial" : "unpaid",
         createdBy: scope.userId,
       }).returning();
@@ -359,7 +373,7 @@ router.post("/merchant/pos/sales", requireAuth, adminLimiter, async (req, res, n
         });
       }
 
-      return { saleId: sale.id };
+      return { saleId: sale.id, created: true };
     });
     if ("error" in result) {
       res.status(result.status ?? 400).json({ error: result.error });
@@ -375,7 +389,7 @@ router.post("/merchant/pos/sales", requireAuth, adminLimiter, async (req, res, n
       res.status(500).json({ error: "La venta se guardó, pero no se pudo cargar su comprobante." });
       return;
     }
-    res.status(201).json(CreateMerchantPosSaleResponse.parse(sale));
+    res.status(result.created ? 201 : 200).json(CreateMerchantPosSaleResponse.parse(sale));
   } catch (error: any) {
     if (error?.statusCode === 400 || error?.statusCode === 409) {
       res.status(error.statusCode).json({ error: error.message });
@@ -422,6 +436,20 @@ router.post("/merchant/pos/sales/:saleId/payments", requireAuth, adminLimiter, a
   try {
     const result = await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL lock_timeout = '4s'`);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${scope.merchantId}:${parsed.data.idempotencyKey}`}, 0))`);
+      const [previousPayment] = await tx.select({ saleId: merchantPosPaymentsTable.saleId })
+        .from(merchantPosPaymentsTable)
+        .where(and(
+          eq(merchantPosPaymentsTable.merchantId, scope.merchantId),
+          eq(merchantPosPaymentsTable.idempotencyKey, parsed.data.idempotencyKey),
+        ))
+        .limit(1);
+      if (previousPayment) {
+        if (previousPayment.saleId !== params.data.saleId) {
+          return { error: "La clave de idempotencia ya se usó para otro cobro.", status: 409 as const };
+        }
+        return { saleId: previousPayment.saleId, created: false };
+      }
       const [sale] = await tx.select().from(merchantPosSalesTable)
         .where(and(
           eq(merchantPosSalesTable.id, params.data.saleId),
@@ -469,6 +497,7 @@ router.post("/merchant/pos/sales/:saleId/payments", requireAuth, adminLimiter, a
         currency: parsed.data.currency,
         method: parsed.data.method,
         note: parsed.data.note?.trim() ?? "",
+        idempotencyKey: parsed.data.idempotencyKey,
         createdBy: scope.userId,
       }).returning();
       await tx.update(merchantPosSalesTable)
@@ -487,6 +516,7 @@ router.post("/merchant/pos/sales/:saleId/payments", requireAuth, adminLimiter, a
           exchangeRate,
           method: parsed.data.method,
           note: parsed.data.note?.trim() ?? "",
+          idempotencyKey: parsed.data.idempotencyKey,
           createdBy: scope.userId,
         }).returning();
         await tx.update(merchantLedgerAccountsTable)
@@ -530,7 +560,7 @@ router.post("/merchant/pos/sales/:saleId/payments", requireAuth, adminLimiter, a
           createdBy: scope.userId,
         });
       }
-      return { saleId: sale.id };
+      return { saleId: sale.id, created: true };
     });
     if ("error" in result) {
       res.status(result.status ?? 400).json({ error: result.error });
@@ -545,7 +575,7 @@ router.post("/merchant/pos/sales/:saleId/payments", requireAuth, adminLimiter, a
       res.status(500).json({ error: "El pago se guardó, pero no se pudo cargar el comprobante." });
       return;
     }
-    res.status(201).json(AddMerchantPosSalePaymentResponse.parse(sale));
+    res.status(result.created ? 201 : 200).json(AddMerchantPosSalePaymentResponse.parse(sale));
   } catch (error) {
     next(error);
   }

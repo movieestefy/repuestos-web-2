@@ -31,4 +31,5 @@ export interface MerchantLedgerAccountInput {
   totalUsd: number;
   /** @nullable */
   dueDate?: Date | null;
+  idempotencyKey: string;
 }

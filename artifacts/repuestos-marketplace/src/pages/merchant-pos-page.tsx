@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetMerchantPosReportQueryKey,
@@ -53,6 +53,7 @@ type Section = 'counter' | 'sales' | 'cashbook';
 type Notice = { tone: 'success' | 'error'; text: string };
 type CartLine = { product: Product; variantId?: string; variantSku?: string; quantity: number; price: number; stock: number };
 type PaymentLine = { amount: string; currency: 'USD' | 'Bs'; method: string; note: string };
+type IdempotencySlot = { fingerprint: string; key: string } | null;
 
 const today = () => new Date().toLocaleDateString('en-CA');
 const usd = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value || 0);
@@ -66,6 +67,12 @@ const methodLabels: Record<string, string> = {
 };
 const statusText: Record<string, string> = { paid: 'Pagada', partial: 'Abono', unpaid: 'Pendiente', void: 'Anulada' };
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'No se pudo completar. Revisa la conexión e intenta de nuevo.';
+function idempotencyKey(slot: React.MutableRefObject<IdempotencySlot>, fingerprint: string) {
+  if (!slot.current || slot.current.fingerprint !== fingerprint) {
+    slot.current = { fingerprint, key: crypto.randomUUID() };
+  }
+  return slot.current.key;
+}
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className={labelClass}>{label}{children}</label>;
@@ -122,11 +129,15 @@ export default function MerchantPosPage() {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [saleNotes, setSaleNotes] = useState('');
-  const [initialPayment, setInitialPayment] = useState<PaymentLine>({ amount: '', currency: 'USD', method: 'cash_usd', note: '' });
+  const [initialPayments, setInitialPayments] = useState<PaymentLine[]>([{ amount: '', currency: 'USD', method: 'cash_usd', note: '' }]);
+  const [discountPercent, setDiscountPercent] = useState('0');
   const [selectedSaleId, setSelectedSaleId] = useState('');
   const [range, setRange] = useState({ startDate: today(), endDate: today() });
   const [cashForm, setCashForm] = useState({ entryType: 'expense' as 'expense' | 'cash_in' | 'cash_out', amount: '', currency: 'USD' as 'USD' | 'Bs', method: 'cash_usd', note: '' });
   const [cashFormOpen, setCashFormOpen] = useState(false);
+  const [printMode, setPrintMode] = useState<'receipt' | 'delivery'>('receipt');
+  const saleIdempotency = useRef<IdempotencySlot>(null);
+  const cashIdempotency = useRef<IdempotencySlot>(null);
 
   const currentUserQuery = useGetCurrentUser({
     query: { queryKey: getGetCurrentUserQueryKey(), retry: false },
@@ -166,6 +177,9 @@ export default function MerchantPosPage() {
   const selectedProduct = products.find((product) => product.id === chosenProductId);
   const selectedVariant = variants.find((variant) => variant.id === chosenVariantId);
   const total = Number(cart.reduce((sum, line) => sum + line.price * line.quantity, 0).toFixed(2));
+  const discountValue = Number(discountPercent);
+  const discountUsd = Number((total * (Number.isFinite(discountValue) ? discountValue : 0) / 100).toFixed(2));
+  const discountedTotal = Number((total - discountUsd).toFixed(2));
   const selectedSale = saleDetailQuery.data;
   const report = reportQuery.data;
   const cashbook = cashbookQuery.data;
@@ -226,21 +240,29 @@ export default function MerchantPosPage() {
     if (!cart.length) { announce('error', 'Agrega al menos un repuesto antes de registrar la venta.'); return; }
     const stockIssue = cart.find((line) => line.quantity > line.stock);
     if (stockIssue) { announce('error', `Stock insuficiente para ${stockIssue.variantSku ?? stockIssue.product.sku}.`); return; }
-    const payError = paymentError(initialPayment, total);
+    if (!Number.isFinite(discountValue) || discountValue < 0 || discountValue > 100 || discountedTotal <= 0) {
+      announce('error', 'El descuento debe estar entre 0 % y menos del total de la venta.'); return;
+    }
+    const activePayments = initialPayments.filter((payment) => payment.amount.trim());
+    const payError = initialPayments.map((payment) => paymentError(payment)).find(Boolean);
     if (payError) { announce('error', payError); return; }
+    if (activePayments.length > 5) { announce('error', 'Puedes registrar hasta cinco métodos de pago por venta.'); return; }
     const data = {
       ...(customerId ? { customerId } : {}),
       ...(customerName.trim() ? { customerName: customerName.trim() } : {}),
       ...(customerPhone.trim() ? { customerPhone: customerPhone.trim() } : {}),
       ...(saleNotes.trim() ? { notes: saleNotes.trim() } : {}),
+      ...(discountValue > 0 ? { discountPercent: discountValue } : {}),
       items: cart.map((line) => ({ productId: line.product.id, ...(line.variantId ? { variantId: line.variantId } : {}), quantity: line.quantity })),
-      ...(Number(initialPayment.amount) > 0 ? { payments: [{ amount: Number(initialPayment.amount), currency: initialPayment.currency, method: initialPayment.method as 'cash_usd' | 'cash_bs' | 'mobile_payment' | 'bank_transfer' | 'zelle' | 'binance_usdt' | 'pos' | 'other', ...(initialPayment.note.trim() ? { note: initialPayment.note.trim() } : {}) }] } : {}),
+      ...(activePayments.length ? { payments: activePayments.map((payment) => ({ amount: Number(payment.amount), currency: payment.currency, method: payment.method as 'cash_usd' | 'cash_bs' | 'mobile_payment' | 'bank_transfer' | 'zelle' | 'binance_usdt' | 'pos' | 'other', ...(payment.note.trim() ? { note: payment.note.trim() } : {}) })) } : {}),
     };
-    createSale.mutate({ data }, {
+    const request = { ...data, idempotencyKey: idempotencyKey(saleIdempotency, JSON.stringify(data)) };
+    createSale.mutate({ data: request }, {
       onSuccess: (sale) => {
+        saleIdempotency.current = null;
         invalidatePos();
-        setCart([]); setCustomerId(''); setCustomerName(''); setCustomerPhone(''); setSaleNotes('');
-        setInitialPayment({ amount: '', currency: 'USD', method: 'cash_usd', note: '' });
+        setCart([]); setCustomerId(''); setCustomerName(''); setCustomerPhone(''); setSaleNotes(''); setDiscountPercent('0');
+        setInitialPayments([{ amount: '', currency: 'USD', method: 'cash_usd', note: '' }]);
         setSelectedSaleId(sale.id); setSection('sales');
         announce('success', `Venta ${sale.saleNumber} registrada. Inventario y caja actualizados.`);
       },
@@ -252,8 +274,10 @@ export default function MerchantPosPage() {
     const amount = Number(cashForm.amount);
     if (!Number.isFinite(amount) || amount <= 0) { announce('error', 'El monto debe ser mayor que cero.'); return; }
     if (cashForm.note.trim().length < 3) { announce('error', 'Describe el movimiento con al menos 3 caracteres.'); return; }
-    createCashEntry.mutate({ data: { entryType: cashForm.entryType, amount, currency: cashForm.currency, method: cashForm.method as 'cash_usd' | 'cash_bs' | 'mobile_payment' | 'bank_transfer' | 'zelle' | 'binance_usdt' | 'pos' | 'other', note: cashForm.note.trim() } }, {
+    const entryData = { entryType: cashForm.entryType, amount, currency: cashForm.currency, method: cashForm.method as 'cash_usd' | 'cash_bs' | 'mobile_payment' | 'bank_transfer' | 'zelle' | 'binance_usdt' | 'pos' | 'other', note: cashForm.note.trim() };
+    createCashEntry.mutate({ data: { ...entryData, idempotencyKey: idempotencyKey(cashIdempotency, JSON.stringify(entryData)) } }, {
       onSuccess: () => {
+        cashIdempotency.current = null;
         invalidatePos();
         setCashFormOpen(false); setCashForm({ entryType: 'expense', amount: '', currency: 'USD', method: 'cash_usd', note: '' });
         announce('success', 'Movimiento asentado en caja.');
@@ -261,7 +285,13 @@ export default function MerchantPosPage() {
       onError: (error) => announce('error', errorText(error)),
     });
   };
-  const print = () => window.print();
+  const print = (mode: 'receipt' | 'delivery' = 'receipt') => {
+    setPrintMode(mode);
+    window.requestAnimationFrame(() => {
+      window.print();
+      setPrintMode('receipt');
+    });
+  };
   const download = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
@@ -311,6 +341,18 @@ export default function MerchantPosPage() {
       ];
       daily.addRows(report.daily);
       daily.getRow(1).font = { bold: true };
+      const productSheet = workbook.addWorksheet('Productos');
+      productSheet.columns = [
+        { header: 'Producto', key: 'productName', width: 36 },
+        { header: 'SKU', key: 'sku', width: 18 },
+        { header: 'Unidades', key: 'quantity', width: 12 },
+        { header: 'Ventas web USD', key: 'webSalesUsd', width: 18 },
+        { header: 'Mostrador USD', key: 'counterSalesUsd', width: 18 },
+        { header: 'Ventas totales USD', key: 'totalSalesUsd', width: 20 },
+        { header: 'Utilidad bruta USD', key: 'grossProfitUsd', width: 20 },
+      ];
+      productSheet.addRows(report.products);
+      productSheet.getRow(1).font = { bold: true };
       const buffer = await workbook.xlsx.writeBuffer();
       download(new Blob([buffer as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `ruta44-reporte-${range.startDate}-${range.endDate}.xlsx`);
     } catch (error) { announce('error', errorText(error)); }
@@ -360,11 +402,37 @@ export default function MerchantPosPage() {
         pdf.text(usd(day.expensesUsd), 162, y);
         pdf.text(usd(day.netCashUsd), 212, y);
       }
+      pdf.addPage();
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(14);
+      pdf.text('PRODUCTOS VENDIDOS', 14, 18);
+      pdf.setFontSize(9);
+      pdf.text('Producto', 14, 27);
+      pdf.text('SKU', 94, 27);
+      pdf.text('Unidades', 126, 27);
+      pdf.text('Ventas web', 150, 27);
+      pdf.text('Mostrador', 187, 27);
+      pdf.text('Utilidad', 225, 27);
+      pdf.setFont('helvetica', 'normal');
+      y = 27;
+      for (const product of report.products) {
+        y += 7;
+        if (y > 190) {
+          pdf.addPage();
+          y = 18;
+        }
+        pdf.text(pdf.splitTextToSize(product.productName, 72)[0] ?? '', 14, y);
+        pdf.text(pdf.splitTextToSize(product.sku, 28)[0] ?? '', 94, y);
+        pdf.text(String(product.quantity), 126, y);
+        pdf.text(usd(product.webSalesUsd), 150, y);
+        pdf.text(usd(product.counterSalesUsd), 187, y);
+        pdf.text(usd(product.grossProfitUsd), 225, y);
+      }
       pdf.save(`ruta44-reporte-${range.startDate}-${range.endDate}.pdf`);
     } catch (error) { announce('error', errorText(error)); }
   };
 
-  return <main className="route-enter min-h-[100dvh] bg-background text-foreground">
+  return <main className="route-enter min-h-[100dvh] bg-background text-foreground" data-print-mode={printMode}>
     <div className="mx-auto max-w-[1500px] px-4 pb-12 pt-5 sm:px-6 lg:px-9 lg:pt-8">
       <header className="flex flex-col justify-between gap-5 border-b border-border pb-6 md:flex-row md:items-end">
         <div>
@@ -449,17 +517,20 @@ export default function MerchantPosPage() {
               <Field label="Nota de venta"><input value={saleNotes} onChange={(event) => setSaleNotes(event.target.value)} placeholder="Referencia o detalle" className={inputClass} data-testid="input-pos-sale-note" /></Field>
             </div>
             <div className="mx-4 border-t border-dashed border-border pt-3">
-              <p className="mb-2 text-xs font-medium text-[#738078]">Cobro inicial · opcional</p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_100px_1fr]">
-                <input type="number" min="0" step="0.01" value={initialPayment.amount} onChange={(event) => setInitialPayment({ ...initialPayment, amount: event.target.value })} placeholder="Monto" className={inputClass} aria-label="Monto de cobro inicial" data-testid="input-pos-initial-payment" />
-                <select value={initialPayment.currency} onChange={(event) => setInitialPayment({ ...initialPayment, currency: event.target.value as 'USD' | 'Bs', method: event.target.value === 'Bs' ? 'cash_bs' : 'cash_usd' })} className={inputClass} aria-label="Moneda de cobro inicial" data-testid="select-pos-initial-currency"><option value="USD">USD</option><option value="Bs">Bs</option></select>
-                <select value={initialPayment.method} onChange={(event) => setInitialPayment({ ...initialPayment, method: event.target.value })} className={`${inputClass} col-span-2 sm:col-span-1`} aria-label="Método de pago inicial" data-testid="select-pos-initial-method">{Object.entries(methodLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+              <div className="mb-2 flex items-center justify-between"><p className="text-xs font-medium text-[#738078]">Pagos iniciales · opcionales</p>{initialPayments.length < 5 && <button type="button" className="text-xs font-medium text-accent hover:underline" onClick={() => setInitialPayments((rows) => [...rows, { amount: '', currency: 'USD', method: 'cash_usd', note: '' }])} data-testid="button-add-pos-payment">Agregar método</button>}</div>
+              <div className="space-y-2">
+                {initialPayments.map((payment, index) => <div key={index} className="grid grid-cols-[1fr_90px_1fr_auto] gap-2">
+                  <input type="number" min="0.01" step="0.01" value={payment.amount} onChange={(event) => setInitialPayments((rows) => rows.map((row, i) => i === index ? { ...row, amount: event.target.value } : row))} placeholder="Monto" className={inputClass} aria-label={`Monto del cobro ${index + 1}`} data-testid={index === 0 ? 'input-pos-initial-payment' : `input-pos-payment-${index}`} />
+                  <select value={payment.currency} onChange={(event) => setInitialPayments((rows) => rows.map((row, i) => i === index ? { ...row, currency: event.target.value as 'USD' | 'Bs', method: event.target.value === 'Bs' ? 'cash_bs' : 'cash_usd' } : row))} className={inputClass} aria-label={`Moneda del cobro ${index + 1}`} data-testid={index === 0 ? 'select-pos-initial-currency' : `select-pos-payment-currency-${index}`}><option value="USD">USD</option><option value="Bs">Bs</option></select>
+                  <select value={payment.method} onChange={(event) => setInitialPayments((rows) => rows.map((row, i) => i === index ? { ...row, method: event.target.value } : row))} className={inputClass} aria-label={`Método de pago ${index + 1}`} data-testid={index === 0 ? 'select-pos-initial-method' : `select-pos-payment-method-${index}`}>{Object.entries(methodLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+                  {initialPayments.length > 1 && <button type="button" className="rounded px-2 text-[#9b6c60] hover:bg-destructive/10" aria-label={`Quitar cobro ${index + 1}`} onClick={() => setInitialPayments((rows) => rows.filter((_, i) => i !== index))}><Trash2 className="h-4 w-4" /></button>}
+                  {paymentError(payment) && <p className="col-span-4 text-[11px] font-medium text-destructive" data-testid="status-pos-payment-validation">{paymentError(payment)}</p>}
+                </div>)}
               </div>
-              {paymentError(initialPayment, total) && <p className="mt-1.5 text-[11px] font-medium text-destructive" data-testid="status-pos-payment-validation">{paymentError(initialPayment, total)}</p>}
             </div>
             <div className="mt-4 border-t border-[#e4e2d8] bg-muted/40 p-4">
-              <div className="flex items-end justify-between"><div><p className="text-xs font-medium text-[#7d877e]">Total de la venta</p><p className="mt-1 font-mono text-[26px] font-medium tracking-tight tabular-nums">{usd(total)}</p></div><div className="text-right text-[10px] leading-5 text-[#77827b]">{cart.length} líneas<br />Precio de catálogo</div></div>
-              <Button className="mt-3 h-11 w-full" type="submit" disabled={createSale.isPending || !cart.length || Boolean(paymentError(initialPayment, total))} data-testid="button-submit-pos-sale">
+              <div className="grid grid-cols-[1fr_110px] items-end gap-3"><div><p className="text-xs font-medium text-[#7d877e]">Total de la venta</p><p className="mt-1 font-mono text-[26px] font-medium tracking-tight tabular-nums">{usd(discountedTotal)}</p><p className="text-[10px] text-[#77827b]">Subtotal {usd(total)}{discountUsd > 0 ? ` · Descuento −${usd(discountUsd)}` : ''}</p></div><Field label="Descuento %"><input type="number" min="0" max="100" step="0.01" value={discountPercent} onChange={(event) => setDiscountPercent(event.target.value)} className={inputClass} data-testid="input-pos-discount-percent" /></Field></div>
+              <Button className="mt-3 h-11 w-full" type="submit" disabled={createSale.isPending || !cart.length || initialPayments.some((payment) => Boolean(paymentError(payment)))} data-testid="button-submit-pos-sale">
                 {createSale.isPending ? 'Registrando venta…' : <><Check className="h-4 w-4" /> Registrar venta</>}
               </Button>
             </div>
@@ -491,7 +562,7 @@ export default function MerchantPosPage() {
         </section>
 
         <section className="overflow-hidden rounded-xl border border-border bg-card">
-          {selectedSale ? <Receipt sale={selectedSale} onPrint={print} /> : saleDetailQuery.isLoading ? <div className="grid gap-3 p-5"><div className="h-8 rounded bg-[#efeee7]" /><div className="h-36 rounded bg-[#efeee7]" /><div className="h-20 rounded bg-[#efeee7]" /></div> : saleDetailQuery.isError ? <QueryError label="No se pudo cargar el recibo" retry={() => saleDetailQuery.refetch()} /> : <div className="grid min-h-[360px] place-items-center px-6 text-center"><div><div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-[#e8e9df] text-[#63736a]"><FileText className="h-5 w-5" /></div><h3 className="mt-4 font-display text-lg font-medium">Recibo y cobros</h3><p className="mt-1 max-w-xs text-xs leading-5 text-[#77817b]">Elige una venta para imprimir el recibo, revisar pagos o cobrar un saldo.</p></div></div>}
+          {selectedSale ? <Receipt sale={selectedSale} onPrint={print} printMode={printMode} /> : saleDetailQuery.isLoading ? <div className="grid gap-3 p-5"><div className="h-8 rounded bg-[#efeee7]" /><div className="h-36 rounded bg-[#efeee7]" /><div className="h-20 rounded bg-[#efeee7]" /></div> : saleDetailQuery.isError ? <QueryError label="No se pudo cargar el recibo" retry={() => saleDetailQuery.refetch()} /> : <div className="grid min-h-[360px] place-items-center px-6 text-center"><div><div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-[#e8e9df] text-[#63736a]"><FileText className="h-5 w-5" /></div><h3 className="mt-4 font-display text-lg font-medium">Recibo y cobros</h3><p className="mt-1 max-w-xs text-xs leading-5 text-[#77817b]">Elige una venta para imprimir el recibo, revisar pagos o cobrar un saldo.</p></div></div>}
         </section>
       </div>}
 
@@ -501,7 +572,7 @@ export default function MerchantPosPage() {
           <div className="flex flex-wrap items-end gap-2">
             <Field label="Desde"><input type="date" value={range.startDate} onChange={(event) => { setRange((current) => ({ ...current, startDate: event.target.value })); setCashPage(1); }} className={`${inputClass} w-[145px]`} data-testid="input-pos-start-date" /></Field>
             <Field label="Hasta"><input type="date" value={range.endDate} onChange={(event) => { setRange((current) => ({ ...current, endDate: event.target.value })); setCashPage(1); }} className={`${inputClass} w-[145px]`} data-testid="input-pos-end-date" /></Field>
-            <Button variant="outline" onClick={print} data-testid="button-print-pos-report"><Printer className="h-4 w-4" /> Imprimir</Button>
+            <Button variant="outline" onClick={() => print()} data-testid="button-print-pos-report"><Printer className="h-4 w-4" /> Imprimir</Button>
             <Button variant="outline" onClick={exportCsv} disabled={exportQuery.isFetching} data-testid="button-export-pos-report"><Download className="h-4 w-4" /> {exportQuery.isFetching ? 'Preparando…' : 'CSV'}</Button>
             <Button variant="outline" onClick={exportXlsx} disabled={!report || reportQuery.isFetching} data-testid="button-export-pos-xlsx"><Download className="h-4 w-4" /> XLSX</Button>
             <Button variant="outline" onClick={exportPdf} disabled={!report || reportQuery.isFetching} data-testid="button-export-pos-pdf"><Download className="h-4 w-4" /> PDF</Button>
@@ -555,11 +626,18 @@ export default function MerchantPosPage() {
                   <div className="flex items-center justify-between border-t border-[#e4e2d8] px-4 py-3 text-xs text-[#77817b]"><span>{cashbook?.total ?? 0} movimientos</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={cashPage <= 1 || cashbookQuery.isFetching} onClick={() => setCashPage((page) => Math.max(1, page - 1))} data-testid="button-cash-prev">Anterior</Button><Button variant="outline" size="sm" disabled={cashPage >= (cashbook?.totalPages ?? 1) || cashbookQuery.isFetching} onClick={() => setCashPage((page) => page + 1)} data-testid="button-cash-next">Siguiente</Button></div></div>
                 </section>
               </div>
+              <section className="mt-5 overflow-hidden rounded-xl border border-border bg-card" data-testid="section-pos-report-products">
+                <div className="border-b border-[#e4e2d8] px-5 py-4"><h3 className="font-display text-lg font-medium">Productos vendidos</h3><p className="mt-0.5 text-xs text-[#78837c]">Unidades e ingresos del comercio en el período seleccionado</p></div>
+                {report?.products.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs">
+                  <thead className="bg-muted/40 text-[10px] uppercase tracking-wide text-[#78837c]"><tr><th className="px-5 py-3">Producto</th><th className="px-3 py-3">Unidades</th><th className="px-3 py-3 text-right">Web USD</th><th className="px-3 py-3 text-right">Mostrador USD</th><th className="px-5 py-3 text-right">Utilidad USD</th></tr></thead>
+                  <tbody className="divide-y divide-[#eeece3]">{report.products.map((product) => <tr key={product.productId}><td className="px-5 py-3"><p className="font-medium">{product.productName}</p><p className="mt-0.5 font-mono text-[9px] text-[#829087]">{product.sku}</p></td><td className="px-3 py-3 font-mono">{product.quantity}</td><td className="px-3 py-3 text-right font-mono">{usd(product.webSalesUsd)}</td><td className="px-3 py-3 text-right font-mono">{usd(product.counterSalesUsd)}</td><td className="px-5 py-3 text-right font-mono">{usd(product.grossProfitUsd)}</td></tr>)}</tbody>
+                </table></div> : <p className="px-5 py-8 text-center text-xs text-[#77817b]">No hay productos vendidos en este período.</p>}
+              </section>
             </div>}
       </div>}
       <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-[10px] text-muted-foreground"><span className="font-mono font-medium uppercase tracking-[.12em]">Ruta 44 · operación local</span><span>Importes de venta expresados en USD; caja conserva moneda y tasa de cada movimiento.</span></footer>
     </div>
-    <style>{`@media print { body * { visibility: hidden !important; } .receipt-content, .receipt-content *,.print-report,.print-report * { visibility: visible !important; } .receipt-content,.print-report { position: absolute; inset: 0; width: 100%; border: 0 !important; background: #fff !important; } .receipt-content button,.receipt-content form { display: none !important; } }`}</style>
+    <style>{`@media print { body * { visibility: hidden !important; } .receipt-content, .receipt-content *,.print-report,.print-report * { visibility: visible !important; } .receipt-content,.print-report { position: absolute; inset: 0; width: 100%; border: 0 !important; background: #fff !important; } .receipt-content button,.receipt-content form,.receipt-content a { display: none !important; } .receipt-content[data-print-mode="delivery"] .receipt-pricing,.receipt-content[data-print-mode="delivery"] .receipt-payments { display: none !important; } }`}</style>
   </main>;
 }
 
@@ -567,10 +645,11 @@ function QueryError({ label, retry }: { label: string; retry: () => void }) {
   return <div className="p-8 text-center"><AlertCircle className="mx-auto h-6 w-6 text-destructive" /><p className="mt-2 text-sm font-semibold">{label}</p><Button variant="outline" size="sm" className="mt-3" onClick={retry}>Reintentar</Button></div>;
 }
 
-function Receipt({ sale, onPrint }: { sale: MerchantPosSale; onPrint: () => void }) {
+function Receipt({ sale, onPrint, printMode }: { sale: MerchantPosSale; onPrint: (mode?: 'receipt' | 'delivery') => void; printMode: 'receipt' | 'delivery' }) {
   const [paymentLine, setPaymentLine] = useState<PaymentLine>({ amount: '', currency: 'USD', method: 'cash_usd', note: '' });
   const [error, setError] = useState('');
   const queryClient = useQueryClient();
+  const paymentIdempotency = useRef<IdempotencySlot>(null);
   const addPayment = useAddMerchantPosSalePayment();
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -579,8 +658,10 @@ function Receipt({ sale, onPrint }: { sale: MerchantPosSale; onPrint: () => void
     if (paymentLine.currency === 'USD' && amount > sale.balanceUsd + 0.005) { setError(`El abono supera el saldo de ${usd(sale.balanceUsd)}.`); return; }
     if (paymentLine.currency === 'USD' && paymentLine.method === 'cash_bs' || paymentLine.currency === 'Bs' && paymentLine.method === 'cash_usd') { setError('La moneda y el método de pago no coinciden.'); return; }
     setError('');
-    addPayment.mutate({ saleId: sale.id, data: { amount, currency: paymentLine.currency, method: paymentLine.method as 'cash_usd' | 'cash_bs' | 'mobile_payment' | 'bank_transfer' | 'zelle' | 'binance_usdt' | 'pos' | 'other', ...(paymentLine.note.trim() ? { note: paymentLine.note.trim() } : {}) } }, {
+    const paymentData = { amount, currency: paymentLine.currency, method: paymentLine.method as 'cash_usd' | 'cash_bs' | 'mobile_payment' | 'bank_transfer' | 'zelle' | 'binance_usdt' | 'pos' | 'other', ...(paymentLine.note.trim() ? { note: paymentLine.note.trim() } : {}) };
+    addPayment.mutate({ saleId: sale.id, data: { ...paymentData, idempotencyKey: idempotencyKey(paymentIdempotency, JSON.stringify({ saleId: sale.id, ...paymentData })) } }, {
       onSuccess: (updated) => {
+        paymentIdempotency.current = null;
         queryClient.setQueryData(getGetMerchantPosSaleQueryKey(updated.id), updated);
         queryClient.invalidateQueries({ queryKey: getListMerchantPosSalesQueryKey() });
         queryClient.invalidateQueries({ queryKey: getListMerchantCashbookEntriesQueryKey() });
@@ -592,16 +673,20 @@ function Receipt({ sale, onPrint }: { sale: MerchantPosSale; onPrint: () => void
       onError: (mutationError) => setError(errorText(mutationError)),
     });
   };
-  return <div className="receipt-content">
-    <div className="flex items-start justify-between border-b border-[#e4e2d8] px-5 py-4"><div><p className="text-xs font-medium text-accent">Comprobante de venta</p><h2 className="mt-1 font-display text-xl font-medium">{sale.saleNumber}</h2><p className="mt-1 text-xs text-[#78837c]">{dateTime(sale.createdAt)}</p></div><Button variant="outline" size="sm" onClick={onPrint} data-testid="button-print-receipt"><Printer className="h-4 w-4" /> Imprimir</Button></div>
+  const cleanPhone = sale.customerPhone.replace(/\D/g, '');
+  const shareText = encodeURIComponent(`Comprobante ${sale.saleNumber} · Total ${usd(sale.totalUsd)} · Saldo ${usd(sale.balanceUsd)}. Gracias por su compra.`);
+  const shareUrl = cleanPhone.length >= 7 ? `https://wa.me/${cleanPhone.startsWith('58') ? cleanPhone : `58${cleanPhone.replace(/^0/, '')}`}?text=${shareText}` : null;
+  return <div className="receipt-content" data-print-mode={printMode}>
+    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#e4e2d8] px-5 py-4"><div><p className="text-xs font-medium text-accent">{printMode === 'delivery' ? 'Nota de entrega' : 'Comprobante de venta'}</p><h2 className="mt-1 font-display text-xl font-medium">{sale.saleNumber}</h2><p className="mt-1 text-xs text-[#78837c]">{dateTime(sale.createdAt)}</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => onPrint('receipt')} data-testid="button-print-receipt"><Printer className="h-4 w-4" /> Recibo</Button><Button variant="outline" size="sm" onClick={() => onPrint('delivery')} data-testid="button-print-delivery-note"><Printer className="h-4 w-4" /> Nota de entrega</Button>{shareUrl && <a href={shareUrl} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted" data-testid="link-share-receipt-whatsapp">Compartir</a>}</div></div>
     <div className="space-y-2 border-b border-[#e4e2d8] px-5 py-4 text-xs"><div className="flex justify-between"><span className="text-[#7b867e]">Cliente</span><strong>{sale.customerName || 'Venta sin cliente'}</strong></div>{sale.customerPhone && <div className="flex justify-between"><span className="text-[#7b867e]">Teléfono</span><span>{sale.customerPhone}</span></div>}{sale.notes && <div className="flex justify-between gap-3"><span className="text-[#7b867e]">Nota</span><span className="text-right">{sale.notes}</span></div>}</div>
     <div className="border-b border-[#e4e2d8] px-5 py-4">
       <p className="mb-3 text-xs font-medium text-muted-foreground">Detalle</p>
-      <div className="space-y-3">{sale.items.map((item) => <div key={item.id} className="flex justify-between gap-3 text-xs"><div><p className="font-semibold">{item.productName}</p><p className="mt-0.5 font-mono text-[9px] text-muted-foreground">{item.sku} · {item.quantity} × {usd(item.unitPriceUsd)}</p></div><p className="font-mono font-medium tabular-nums">{usd(item.subtotalUsd)}</p></div>)}</div>
+      <div className="space-y-3">{sale.items.map((item) => <div key={item.id} className="flex justify-between gap-3 text-xs"><div><p className="font-semibold">{item.productName}</p><p className="mt-0.5 font-mono text-[9px] text-muted-foreground">{item.sku} · {item.quantity} × {usd(item.unitPriceUsd)}</p></div><p className="receipt-pricing font-mono font-medium tabular-nums">{usd(item.subtotalUsd)}</p></div>)}</div>
+      <div className="receipt-pricing">{sale.discountUsd > 0 && <div className="mt-3 flex justify-between border-t border-dashed border-[#dddcd1] pt-3 text-xs"><span>Descuento</span><span className="font-mono">−{usd(sale.discountUsd)}</span></div>}
       <div className="mt-4 flex justify-between border-t border-dashed border-[#dddcd1] pt-3 text-sm font-medium"><span>Total</span><span className="font-mono">{usd(sale.totalUsd)}</span></div>
-      <p className="mt-1 text-right font-mono text-[10px] text-[#7d877e]">Equivalente al registrar: {bs(sale.totalBs)} · Tasa {new Intl.NumberFormat('es-VE').format(sale.exchangeRate)}</p>
+      <p className="mt-1 text-right font-mono text-[10px] text-[#7d877e]">Equivalente al registrar: {bs(sale.totalBs)} · Tasa {new Intl.NumberFormat('es-VE').format(sale.exchangeRate)}</p></div>
     </div>
-    <div className="border-b border-[#e4e2d8] px-5 py-4">
+    <div className="receipt-payments border-b border-[#e4e2d8] px-5 py-4">
       <div className="mb-3 flex items-center justify-between"><p className="text-xs font-medium text-muted-foreground">Pagos recibidos</p><span className={`rounded px-2 py-1 text-[9px] font-medium uppercase ${sale.status === 'paid' ? 'bg-[#e5efe7] text-[#37654b]' : 'bg-[#f3ead3] text-[#806125]'}`}>{statusText[sale.status]}</span></div>
       {sale.payments.length ? <div className="space-y-2">{sale.payments.map((item) => <div key={item.id} className="flex justify-between gap-3 text-xs"><span className="text-[#738078]">{methodLabels[item.method] ?? item.method} · {dateTime(item.createdAt)}</span><span className="font-mono font-medium">{item.currency === 'USD' ? usd(item.amountUsd) : bs(item.amountBs)}</span></div>)}</div> : <p className="text-xs text-[#899189]">Aún no hay pagos registrados.</p>}
       <div className="mt-3 flex justify-between border-t border-[#eeece3] pt-2 text-xs"><span className="text-[#77817b]">Saldo pendiente</span><strong className="font-mono text-[#9a4e3e]">{usd(sale.balanceUsd)}</strong></div>

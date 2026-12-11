@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { MerchantPosReportDaily } from './merchantPosReportDaily';
+import type { MerchantPosReportProduct } from './merchantPosReportProduct';
 
 export interface MerchantPosReport {
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
@@ -21,4 +22,5 @@ export interface MerchantPosReport {
   cashOutUsd: number;
   netCashUsd: number;
   daily: MerchantPosReportDaily[];
+  products: MerchantPosReportProduct[];
 }

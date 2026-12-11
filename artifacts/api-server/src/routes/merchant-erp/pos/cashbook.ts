@@ -109,6 +109,15 @@ router.post("/merchant/pos/cashbook/entries", requireAuth, adminLimiter, async (
   }
   try {
     const result = await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL lock_timeout = '4s'`);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${scope.merchantId}:${parsed.data.idempotencyKey}`}, 0))`);
+      const [existing] = await tx.select().from(merchantCashbookEntriesTable)
+        .where(and(
+          eq(merchantCashbookEntriesTable.merchantId, scope.merchantId),
+          eq(merchantCashbookEntriesTable.idempotencyKey, parsed.data.idempotencyKey),
+        ))
+        .limit(1);
+      if (existing) return { entry: existing, created: false };
       const [rateRow] = await tx.select({ value: exchangeRatesTable.value }).from(exchangeRatesTable)
         .where(eq(exchangeRatesTable.effectiveDate, utcToday()))
         .limit(1);
@@ -132,15 +141,16 @@ router.post("/merchant/pos/cashbook/entries", requireAuth, adminLimiter, async (
         currency: parsed.data.currency,
         method: parsed.data.method ?? "other",
         note: parsed.data.note.trim(),
+        idempotencyKey: parsed.data.idempotencyKey,
         createdBy: scope.userId,
       }).returning();
-      return { entry };
+      return { entry, created: true };
     });
     if (!("entry" in result) || !result.entry) {
       res.status(result.status).json({ error: result.error });
       return;
     }
-    res.status(201).json(CreateMerchantCashbookEntryResponse.parse(cashbookEntryResponse(result.entry)));
+    res.status(result.created ? 201 : 200).json(CreateMerchantCashbookEntryResponse.parse(cashbookEntryResponse(result.entry)));
   } catch (error) {
     next(error);
   }

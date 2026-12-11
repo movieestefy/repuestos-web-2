@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetMerchantCustomerQueryKey,
@@ -80,6 +80,13 @@ const labelClass = 'grid gap-1.5 text-xs font-semibold text-foreground';
 const usd = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value || 0);
 const date = (value?: string | null) => value ? new Date(value).toLocaleDateString('es-VE', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Sin fecha límite';
 const errMessage = (error: unknown) => error instanceof Error ? error.message : 'No se pudo completar la operación. Intenta de nuevo.';
+type IdempotencySlot = { fingerprint: string; key: string } | null;
+function idempotencyKey(slot: React.MutableRefObject<IdempotencySlot>, fingerprint: string) {
+  if (!slot.current || slot.current.fingerprint !== fingerprint) {
+    slot.current = { fingerprint, key: crypto.randomUUID() };
+  }
+  return slot.current.key;
+}
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className={labelClass}>{label}{children}</label>;
@@ -153,6 +160,8 @@ export default function MerchantErpPage() {
   const [paymentCurrency, setPaymentCurrency] = useState<'USD' | 'Bs'>('USD');
   const [paymentMethod, setPaymentMethod] = useState('cash_usd');
   const [paymentNote, setPaymentNote] = useState('');
+  const accountIdempotency = useRef<IdempotencySlot>(null);
+  const paymentIdempotency = useRef<IdempotencySlot>(null);
 
   const customersQuery = useListMerchantCustomers();
   const suppliersQuery = useListMerchantSuppliers();
@@ -314,15 +323,17 @@ export default function MerchantErpPage() {
   };
   const submitAccount = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const data = {
+    const accountData = {
       accountType,
       ...(accountType === 'receivable' ? { customerId: accountForm.partyId || null } : { supplierId: accountForm.partyId || null }),
       description: accountForm.description.trim(),
       totalUsd: Number(accountForm.totalUsd),
       dueDate: accountForm.dueDate || null,
     };
+    const data = { ...accountData, idempotencyKey: idempotencyKey(accountIdempotency, JSON.stringify(accountData)) };
     createAccount.mutate({ data }, {
       onSuccess: () => {
+        accountIdempotency.current = null;
         client.invalidateQueries({ queryKey: getListMerchantLedgerAccountsQueryKey() });
         client.invalidateQueries({ queryKey: getListMerchantCustomersQueryKey() });
         client.invalidateQueries({ queryKey: getListMerchantSuppliersQueryKey() });
@@ -336,14 +347,16 @@ export default function MerchantErpPage() {
     event.preventDefault();
     const account = accountDetailQuery.data;
     if (!account) return;
-    const data = {
+    const paymentData = {
       amount: Number(paymentAmount),
       currency: paymentCurrency,
       method: paymentMethod as 'cash_usd' | 'cash_bs' | 'mobile_payment' | 'bank_transfer' | 'zelle' | 'binance_usdt' | 'pos' | 'other',
       note: paymentNote.trim() || undefined,
     };
+    const data = { ...paymentData, idempotencyKey: idempotencyKey(paymentIdempotency, JSON.stringify({ accountId: account.id, ...paymentData })) };
     addPayment.mutate({ accountId: account.id, data }, {
       onSuccess: (updated) => {
+        paymentIdempotency.current = null;
         client.setQueryData(getGetMerchantLedgerAccountQueryKey(account.id), updated);
         client.invalidateQueries({ queryKey: getListMerchantLedgerAccountsQueryKey() });
         client.invalidateQueries({ queryKey: getListMerchantCustomersQueryKey() });

@@ -124,6 +124,7 @@ export async function ensureMerchantErpSchema(): Promise<void> {
         customer_id uuid REFERENCES merchant_customers(id) ON DELETE RESTRICT,
         supplier_id uuid REFERENCES merchant_suppliers(id) ON DELETE RESTRICT,
         description text NOT NULL,
+        idempotency_key text,
         total_usd numeric(14, 2) NOT NULL,
         paid_usd numeric(14, 2) NOT NULL DEFAULT 0,
         due_date date,
@@ -144,6 +145,10 @@ export async function ensureMerchantErpSchema(): Promise<void> {
         ON merchant_ledger_accounts(merchant_id, customer_id);
       CREATE INDEX IF NOT EXISTS merchant_ledger_accounts_supplier_idx
         ON merchant_ledger_accounts(merchant_id, supplier_id);
+      ALTER TABLE merchant_ledger_accounts ADD COLUMN IF NOT EXISTS idempotency_key text;
+      CREATE UNIQUE INDEX IF NOT EXISTS merchant_ledger_accounts_idempotency_unique
+        ON merchant_ledger_accounts(merchant_id, idempotency_key)
+        WHERE idempotency_key IS NOT NULL;
 
       CREATE TABLE IF NOT EXISTS merchant_ledger_payments (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -154,6 +159,7 @@ export async function ensureMerchantErpSchema(): Promise<void> {
         exchange_rate numeric(14, 4) NOT NULL DEFAULT 1,
         method text NOT NULL DEFAULT 'other',
         note text NOT NULL DEFAULT '',
+        idempotency_key text,
         created_by text NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
         created_at timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT merchant_ledger_payments_amount_positive
@@ -161,6 +167,10 @@ export async function ensureMerchantErpSchema(): Promise<void> {
       );
       CREATE INDEX IF NOT EXISTS merchant_ledger_payments_account_created_idx
         ON merchant_ledger_payments(merchant_id, account_id, created_at);
+      ALTER TABLE merchant_ledger_payments ADD COLUMN IF NOT EXISTS idempotency_key text;
+      CREATE UNIQUE INDEX IF NOT EXISTS merchant_ledger_payments_idempotency_unique
+        ON merchant_ledger_payments(merchant_id, idempotency_key)
+        WHERE idempotency_key IS NOT NULL;
 
       CREATE TABLE IF NOT EXISTS merchant_pos_sales (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -172,15 +182,17 @@ export async function ensureMerchantErpSchema(): Promise<void> {
         notes text NOT NULL DEFAULT '',
         total_usd numeric(14, 2) NOT NULL,
         total_bs numeric(14, 2) NOT NULL,
+        discount_usd numeric(14, 2) NOT NULL DEFAULT 0,
         exchange_rate numeric(14, 4) NOT NULL,
         amount_paid_usd numeric(14, 2) NOT NULL DEFAULT 0,
+        idempotency_key text,
         status text NOT NULL DEFAULT 'unpaid',
         ledger_account_id uuid REFERENCES merchant_ledger_accounts(id) ON DELETE SET NULL,
         created_by text NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
         created_at timestamptz NOT NULL DEFAULT now(),
         updated_at timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT merchant_pos_sales_totals_valid CHECK (
-          total_usd > 0 AND total_bs >= 0 AND exchange_rate > 0 AND
+          total_usd > 0 AND total_bs >= 0 AND discount_usd >= 0 AND discount_usd < total_usd AND exchange_rate > 0 AND
           amount_paid_usd >= 0 AND amount_paid_usd <= total_usd
         ),
         CONSTRAINT merchant_pos_sales_status_valid CHECK (status IN ('paid', 'partial', 'unpaid', 'void'))
@@ -191,6 +203,23 @@ export async function ensureMerchantErpSchema(): Promise<void> {
         ON merchant_pos_sales(merchant_id, created_at);
       CREATE INDEX IF NOT EXISTS merchant_pos_sales_merchant_status_idx
         ON merchant_pos_sales(merchant_id, status);
+      ALTER TABLE merchant_pos_sales
+        ADD COLUMN IF NOT EXISTS discount_usd numeric(14, 2) NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS idempotency_key text;
+      DO $$
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conname = 'merchant_pos_sales_discount_valid'
+            AND conrelid = 'merchant_pos_sales'::regclass
+        ) THEN
+          ALTER TABLE merchant_pos_sales ADD CONSTRAINT merchant_pos_sales_discount_valid
+            CHECK (discount_usd >= 0 AND discount_usd < total_usd);
+        END IF;
+      END $$;
+      CREATE UNIQUE INDEX IF NOT EXISTS merchant_pos_sales_idempotency_unique
+        ON merchant_pos_sales(merchant_id, idempotency_key)
+        WHERE idempotency_key IS NOT NULL;
 
       CREATE TABLE IF NOT EXISTS merchant_pos_sale_items (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -225,6 +254,7 @@ export async function ensureMerchantErpSchema(): Promise<void> {
         currency text NOT NULL,
         method text NOT NULL,
         note text NOT NULL DEFAULT '',
+        idempotency_key text,
         created_by text NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
         created_at timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT merchant_pos_payments_amount_valid CHECK (
@@ -233,6 +263,10 @@ export async function ensureMerchantErpSchema(): Promise<void> {
       );
       CREATE INDEX IF NOT EXISTS merchant_pos_payments_sale_created_idx
         ON merchant_pos_payments(merchant_id, sale_id, created_at);
+      ALTER TABLE merchant_pos_payments ADD COLUMN IF NOT EXISTS idempotency_key text;
+      CREATE UNIQUE INDEX IF NOT EXISTS merchant_pos_payments_idempotency_unique
+        ON merchant_pos_payments(merchant_id, idempotency_key)
+        WHERE idempotency_key IS NOT NULL;
 
       CREATE TABLE IF NOT EXISTS merchant_cashbook_entries (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -248,6 +282,7 @@ export async function ensureMerchantErpSchema(): Promise<void> {
         currency text NOT NULL,
         method text NOT NULL DEFAULT 'other',
         note text NOT NULL DEFAULT '',
+        idempotency_key text,
         created_by text NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
         created_at timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT merchant_cashbook_entry_valid CHECK (
@@ -258,6 +293,10 @@ export async function ensureMerchantErpSchema(): Promise<void> {
       );
       CREATE INDEX IF NOT EXISTS merchant_cashbook_merchant_created_idx
         ON merchant_cashbook_entries(merchant_id, created_at);
+      ALTER TABLE merchant_cashbook_entries ADD COLUMN IF NOT EXISTS idempotency_key text;
+      CREATE UNIQUE INDEX IF NOT EXISTS merchant_cashbook_idempotency_unique
+        ON merchant_cashbook_entries(merchant_id, idempotency_key)
+        WHERE idempotency_key IS NOT NULL;
     `);
     await client.query("COMMIT");
   } catch (error) {

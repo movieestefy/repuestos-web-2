@@ -15,8 +15,10 @@ export const merchantPosSalesTable = pgTable("merchant_pos_sales", {
   notes: text("notes").notNull().default(""),
   totalUsd: numeric("total_usd", { precision: 14, scale: 2, mode: "number" }).notNull(),
   totalBs: numeric("total_bs", { precision: 14, scale: 2, mode: "number" }).notNull(),
+  discountUsd: numeric("discount_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
   exchangeRate: numeric("exchange_rate", { precision: 14, scale: 4, mode: "number" }).notNull(),
   amountPaidUsd: numeric("amount_paid_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
+  idempotencyKey: text("idempotency_key"),
   status: text("status").notNull().default("unpaid"),
   ledgerAccountId: uuid("ledger_account_id").references(() => merchantLedgerAccountsTable.id, { onDelete: "set null" }),
   createdBy: text("created_by").notNull().references(() => usersTable.id, { onDelete: "restrict" }),
@@ -26,9 +28,12 @@ export const merchantPosSalesTable = pgTable("merchant_pos_sales", {
   merchantSaleNumberUnique: uniqueIndex("merchant_pos_sales_number_unique").on(table.merchantId, table.saleNumber),
   merchantCreatedIdx: index("merchant_pos_sales_merchant_created_idx").on(table.merchantId, table.createdAt),
   merchantStatusIdx: index("merchant_pos_sales_merchant_status_idx").on(table.merchantId, table.status),
+  merchantIdempotencyUnique: uniqueIndex("merchant_pos_sales_idempotency_unique")
+    .on(table.merchantId, table.idempotencyKey)
+    .where(sql`${table.idempotencyKey} IS NOT NULL`),
   totalsValid: check(
     "merchant_pos_sales_totals_valid",
-    sql`${table.totalUsd} > 0 AND ${table.totalBs} >= 0 AND ${table.exchangeRate} > 0 AND ${table.amountPaidUsd} >= 0 AND ${table.amountPaidUsd} <= ${table.totalUsd}`,
+    sql`${table.totalUsd} > 0 AND ${table.totalBs} >= 0 AND ${table.discountUsd} >= 0 AND ${table.discountUsd} < ${table.totalUsd} AND ${table.exchangeRate} > 0 AND ${table.amountPaidUsd} >= 0 AND ${table.amountPaidUsd} <= ${table.totalUsd}`,
   ),
   statusValid: check("merchant_pos_sales_status_valid", sql`${table.status} IN ('paid', 'partial', 'unpaid', 'void')`),
 }));
@@ -66,10 +71,14 @@ export const merchantPosPaymentsTable = pgTable("merchant_pos_payments", {
   currency: text("currency").notNull(),
   method: text("method").notNull(),
   note: text("note").notNull().default(""),
+  idempotencyKey: text("idempotency_key"),
   createdBy: text("created_by").notNull().references(() => usersTable.id, { onDelete: "restrict" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => ({
   salePaymentsIdx: index("merchant_pos_payments_sale_created_idx").on(table.merchantId, table.saleId, table.createdAt),
+  merchantIdempotencyUnique: uniqueIndex("merchant_pos_payments_idempotency_unique")
+    .on(table.merchantId, table.idempotencyKey)
+    .where(sql`${table.idempotencyKey} IS NOT NULL`),
   paymentAmountValid: check(
     "merchant_pos_payments_amount_valid",
     sql`${table.amountUsd} > 0 AND ${table.amountBs} >= 0 AND ${table.exchangeRate} > 0 AND ${table.currency} IN ('USD', 'Bs')`,
@@ -90,10 +99,14 @@ export const merchantCashbookEntriesTable = pgTable("merchant_cashbook_entries",
   currency: text("currency").notNull(),
   method: text("method").notNull().default("other"),
   note: text("note").notNull().default(""),
+  idempotencyKey: text("idempotency_key"),
   createdBy: text("created_by").notNull().references(() => usersTable.id, { onDelete: "restrict" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => ({
   merchantCreatedIdx: index("merchant_cashbook_merchant_created_idx").on(table.merchantId, table.createdAt),
+  merchantIdempotencyUnique: uniqueIndex("merchant_cashbook_idempotency_unique")
+    .on(table.merchantId, table.idempotencyKey)
+    .where(sql`${table.idempotencyKey} IS NOT NULL`),
   cashbookEntryValid: check(
     "merchant_cashbook_entry_valid",
     sql`${table.entryType} IN ('sale_payment', 'ledger_payment', 'expense', 'cash_in', 'cash_out') AND ${table.direction} IN ('in', 'out') AND ${table.amountUsd} > 0 AND ${table.amountBs} >= 0 AND ${table.exchangeRate} > 0 AND ${table.currency} IN ('USD', 'Bs')`,

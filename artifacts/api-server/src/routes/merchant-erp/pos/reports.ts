@@ -12,8 +12,10 @@ import {
   merchantPosSalesTable,
   orderItemsTable,
   ordersTable,
+  productsTable,
 } from "@workspace/db";
 import { requireAuth } from "../../auth";
+import { allocateCounterProductSales } from "../../../lib/posReportMath";
 import { getMerchantScope, roundUsd } from "../shared";
 import { csvCell, resolveDateRange } from "./shared";
 
@@ -23,7 +25,7 @@ const saleStatuses = ["paid", "preparing", "ready", "shipped", "delivered"];
 async function buildReport(merchantId: string, startDate?: string, endDate?: string) {
   const range = resolveDateRange(startDate, endDate);
   if (!range) return null;
-  const [webRows, counterRows, costRows, cashRows] = await Promise.all([
+  const [webRows, counterRows, costRows, webCostRows, cashRows, webProductRows, counterProductRows] = await Promise.all([
     db.select({
       date: sql<string>`to_char(${ordersTable.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
       salesUsd: sql<number>`coalesce(sum(${orderItemsTable.merchantSubtotalUsd}), 0)`,
@@ -49,6 +51,19 @@ async function buildReport(merchantId: string, startDate?: string, endDate?: str
         lte(merchantPosSalesTable.createdAt, range.end),
       ))
       .groupBy(sql`to_char(${merchantPosSalesTable.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`),
+    db.select({
+      date: sql<string>`to_char(${ordersTable.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
+      costUsd: sql<number>`coalesce(sum(${orderItemsTable.baseUnitPriceUsd} * ${orderItemsTable.quantity}), 0)`,
+    })
+      .from(orderItemsTable)
+      .innerJoin(ordersTable, eq(orderItemsTable.orderId, ordersTable.id))
+      .where(and(
+        eq(orderItemsTable.merchantId, merchantId),
+        inArray(ordersTable.status, saleStatuses),
+        gte(ordersTable.createdAt, range.start),
+        lte(ordersTable.createdAt, range.end),
+      ))
+      .groupBy(sql`to_char(${ordersTable.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`),
     db.select({
       date: sql<string>`to_char(${merchantPosSalesTable.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
       costUsd: sql<number>`coalesce(sum(${merchantPosSaleItemsTable.costUsd}), 0)`,
@@ -80,6 +95,51 @@ async function buildReport(merchantId: string, startDate?: string, endDate?: str
         merchantCashbookEntriesTable.entryType,
         merchantCashbookEntriesTable.direction,
       ),
+    db.select({
+      productId: orderItemsTable.productId,
+      productName: orderItemsTable.productName,
+      sku: productsTable.sku,
+      quantity: sql<number>`coalesce(sum(${orderItemsTable.quantity}), 0)`,
+      salesUsd: sql<number>`coalesce(sum(${orderItemsTable.merchantSubtotalUsd}), 0)`,
+      costUsd: sql<number>`coalesce(sum(${orderItemsTable.baseUnitPriceUsd} * ${orderItemsTable.quantity}), 0)`,
+    })
+      .from(orderItemsTable)
+      .innerJoin(ordersTable, eq(orderItemsTable.orderId, ordersTable.id))
+      .innerJoin(productsTable, eq(orderItemsTable.productId, productsTable.id))
+      .where(and(
+        eq(orderItemsTable.merchantId, merchantId),
+        eq(productsTable.merchantId, merchantId),
+        inArray(ordersTable.status, saleStatuses),
+        gte(ordersTable.createdAt, range.start),
+        lte(ordersTable.createdAt, range.end),
+      ))
+      .groupBy(orderItemsTable.productId, orderItemsTable.productName, productsTable.sku),
+    db.select({
+      saleId: merchantPosSalesTable.id,
+      saleTotalUsd: merchantPosSalesTable.totalUsd,
+      productId: merchantPosSaleItemsTable.productId,
+      productName: merchantPosSaleItemsTable.productName,
+      sku: merchantPosSaleItemsTable.sku,
+      quantity: sql<number>`coalesce(sum(${merchantPosSaleItemsTable.quantity}), 0)`,
+      grossUsd: sql<number>`coalesce(sum(${merchantPosSaleItemsTable.subtotalUsd}), 0)`,
+      costUsd: sql<number>`coalesce(sum(${merchantPosSaleItemsTable.costUsd}), 0)`,
+    })
+      .from(merchantPosSaleItemsTable)
+      .innerJoin(merchantPosSalesTable, eq(merchantPosSaleItemsTable.saleId, merchantPosSalesTable.id))
+      .where(and(
+        eq(merchantPosSaleItemsTable.merchantId, merchantId),
+        eq(merchantPosSalesTable.merchantId, merchantId),
+        sql`${merchantPosSalesTable.status} <> 'void'`,
+        gte(merchantPosSalesTable.createdAt, range.start),
+        lte(merchantPosSalesTable.createdAt, range.end),
+      ))
+      .groupBy(
+        merchantPosSalesTable.id,
+        merchantPosSalesTable.totalUsd,
+        merchantPosSaleItemsTable.productId,
+        merchantPosSaleItemsTable.productName,
+        merchantPosSaleItemsTable.sku,
+      ),
   ]);
 
   const daily = new Map<string, {
@@ -102,6 +162,7 @@ async function buildReport(merchantId: string, startDate?: string, endDate?: str
   for (const row of webRows) getDay(row.date).webSalesUsd += Number(row.salesUsd);
   for (const row of counterRows) getDay(row.date).counterSalesUsd += Number(row.salesUsd);
   for (const row of costRows) getDay(row.date).costUsd += Number(row.costUsd);
+  for (const row of webCostRows) getDay(row.date).costUsd += Number(row.costUsd);
   for (const row of cashRows) {
     const day = getDay(row.date);
     const amount = Number(row.amountUsd);
@@ -124,18 +185,67 @@ async function buildReport(merchantId: string, startDate?: string, endDate?: str
     cashOutUsd: total.cashOutUsd + row.cashOutUsd,
     costUsd: total.costUsd + row.costUsd,
   }), { webSalesUsd: 0, counterSalesUsd: 0, expensesUsd: 0, cashInUsd: 0, cashOutUsd: 0, costUsd: 0 });
+  const products = new Map<string, {
+    productId: string;
+    productName: string;
+    sku: string;
+    quantity: number;
+    webSalesUsd: number;
+    counterSalesUsd: number;
+    costUsd: number;
+  }>();
+  const productFor = (productId: string, productName: string, sku: string) => {
+    let row = products.get(productId);
+    if (!row) {
+      row = { productId, productName, sku, quantity: 0, webSalesUsd: 0, counterSalesUsd: 0, costUsd: 0 };
+      products.set(productId, row);
+    }
+    return row;
+  };
+  for (const row of webProductRows) {
+    const product = productFor(row.productId, row.productName, row.sku);
+    product.quantity += Number(row.quantity);
+    product.webSalesUsd += Number(row.salesUsd);
+    product.costUsd += Number(row.costUsd);
+  }
+  const counterProducts = allocateCounterProductSales(counterProductRows.map((row) => ({
+    ...row,
+    saleTotalUsd: Number(row.saleTotalUsd),
+    quantity: Number(row.quantity),
+    grossUsd: Number(row.grossUsd),
+    costUsd: Number(row.costUsd),
+  })));
+  for (const row of counterProducts) {
+    const product = productFor(row.productId, row.productName, row.sku);
+    product.quantity += row.quantity;
+    product.counterSalesUsd += row.counterSalesUsd;
+    product.costUsd += row.costUsd;
+  }
+  const productRows = [...products.values()]
+    .map((product) => ({
+      productId: product.productId,
+      productName: product.productName,
+      sku: product.sku,
+      quantity: product.quantity,
+      webSalesUsd: roundUsd(product.webSalesUsd),
+      counterSalesUsd: roundUsd(product.counterSalesUsd),
+      totalSalesUsd: roundUsd(product.webSalesUsd + product.counterSalesUsd),
+      grossProfitUsd: roundUsd(product.webSalesUsd + product.counterSalesUsd - product.costUsd),
+    }))
+    .sort((a, b) => b.totalSalesUsd - a.totalSalesUsd || a.productName.localeCompare(b.productName));
   return {
     startDate: range.startDate,
     endDate: range.endDate,
     webSalesUsd: roundUsd(sums.webSalesUsd),
     counterSalesUsd: roundUsd(sums.counterSalesUsd),
     totalSalesUsd: roundUsd(sums.webSalesUsd + sums.counterSalesUsd),
-    grossProfitUsd: roundUsd(sums.counterSalesUsd - sums.costUsd),
+    grossProfitUsd: roundUsd(sums.webSalesUsd + sums.counterSalesUsd - sums.costUsd),
     expensesUsd: roundUsd(sums.expensesUsd),
     cashInUsd: roundUsd(sums.cashInUsd),
     cashOutUsd: roundUsd(sums.cashOutUsd),
     netCashUsd: roundUsd(sums.cashInUsd - sums.cashOutUsd),
     daily: dailyRows,
+    products: productRows,
   };
 }
 
@@ -183,6 +293,17 @@ router.get("/merchant/pos/reports/export", requireAuth, async (req, res, next): 
         row.netCashUsd,
       ].map(csvCell).join(",")),
       ["TOTAL", report.webSalesUsd, report.counterSalesUsd, report.expensesUsd, report.netCashUsd].map(csvCell).join(","),
+      [],
+      ["PRODUCTOS", "SKU", "Unidades", "Ventas web USD", "Ventas mostrador USD", "Ventas totales USD", "Utilidad bruta USD"].map(csvCell).join(","),
+      ...report.products.map((product) => [
+        product.productName,
+        product.sku,
+        product.quantity,
+        product.webSalesUsd,
+        product.counterSalesUsd,
+        product.totalSalesUsd,
+        product.grossProfitUsd,
+      ].map(csvCell).join(",")),
     ];
     res
       .status(200)

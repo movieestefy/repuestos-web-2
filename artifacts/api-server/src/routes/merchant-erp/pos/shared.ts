@@ -79,6 +79,7 @@ export function serializePosSale(
     notes: sale.notes,
     totalUsd: Number(sale.totalUsd),
     totalBs: Number(sale.totalBs),
+    discountUsd: Number(sale.discountUsd),
     amountPaidUsd: Number(sale.amountPaidUsd),
     balanceUsd: roundUsd(Number(sale.totalUsd) - Number(sale.amountPaidUsd)),
     exchangeRate: Number(sale.exchangeRate),

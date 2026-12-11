@@ -18,4 +18,5 @@ export interface MerchantPosSalePaymentInput {
   method: MerchantPosSalePaymentInputMethod;
   /** @maxLength 240 */
   note?: string;
+  idempotencyKey: string;
 }

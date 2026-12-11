@@ -122,6 +122,16 @@ router.post("/merchant/ledger/accounts", requireAuth, adminLimiter, async (req, 
   const supplierId = input.accountType === "payable" ? input.supplierId ?? null : null;
   try {
     const result = await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL lock_timeout = '4s'`);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${scope.merchantId}:${input.idempotencyKey}`}, 0))`);
+      const [existingAccount] = await tx.select({ id: merchantLedgerAccountsTable.id })
+        .from(merchantLedgerAccountsTable)
+        .where(and(
+          eq(merchantLedgerAccountsTable.merchantId, scope.merchantId),
+          eq(merchantLedgerAccountsTable.idempotencyKey, input.idempotencyKey),
+        ))
+        .limit(1);
+      if (existingAccount) return { accountId: existingAccount.id, created: false };
       if (customerId) {
         const [customer] = await tx.select({ id: merchantCustomersTable.id }).from(merchantCustomersTable)
           .where(and(
@@ -146,12 +156,13 @@ router.post("/merchant/ledger/accounts", requireAuth, adminLimiter, async (req, 
         customerId,
         supplierId,
         description: input.description.trim(),
+        idempotencyKey: input.idempotencyKey,
         totalUsd: roundUsd(input.totalUsd),
         paidUsd: 0,
         dueDate: input.dueDate ? input.dueDate.toISOString().slice(0, 10) : null,
         status: "open",
       }).returning();
-      return { accountId: created.id };
+      return { accountId: created.id, created: true };
     });
     if (!("accountId" in result)) {
       res.status(result.status).json({ error: result.error });
@@ -166,7 +177,7 @@ router.post("/merchant/ledger/accounts", requireAuth, adminLimiter, async (req, 
       res.status(500).json({ error: "No se pudo cargar la cuenta creada." });
       return;
     }
-    res.status(201).json(CreateMerchantLedgerAccountResponse.parse(detail));
+    res.status(result.created ? 201 : 200).json(CreateMerchantLedgerAccountResponse.parse(detail));
   } catch (error) {
     next(error);
   }
@@ -201,8 +212,31 @@ router.post("/merchant/ledger/accounts/:accountId/payments", requireAuth, adminL
     res.status(400).json({ error: "Revisa el monto y la moneda del abono." });
     return;
   }
+  if ((parsed.data.method === "cash_usd" && parsed.data.currency !== "USD") ||
+      (parsed.data.method === "cash_bs" && parsed.data.currency !== "Bs")) {
+    res.status(400).json({ error: "El método de pago no corresponde con la moneda seleccionada." });
+    return;
+  }
   try {
     const result = await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL lock_timeout = '4s'`);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${scope.merchantId}:${parsed.data.idempotencyKey}`}, 0))`);
+      const [previousPayment] = await tx.select({
+        id: merchantLedgerPaymentsTable.id,
+        accountId: merchantLedgerPaymentsTable.accountId,
+      })
+        .from(merchantLedgerPaymentsTable)
+        .where(and(
+          eq(merchantLedgerPaymentsTable.merchantId, scope.merchantId),
+          eq(merchantLedgerPaymentsTable.idempotencyKey, parsed.data.idempotencyKey),
+        ))
+        .limit(1);
+      if (previousPayment) {
+        if (previousPayment.accountId !== params.data.accountId) {
+          return { error: "La clave de idempotencia ya se usó para otro abono.", status: 409 as const };
+        }
+        return { accountId: previousPayment.accountId, created: false };
+      }
       const [linkedSale] = await tx.select().from(merchantPosSalesTable)
         .where(and(
           eq(merchantPosSalesTable.ledgerAccountId, params.data.accountId),
@@ -252,6 +286,7 @@ router.post("/merchant/ledger/accounts/:accountId/payments", requireAuth, adminL
         exchangeRate,
         method: parsed.data.method ?? "other",
         note: parsed.data.note?.trim() ?? "",
+        idempotencyKey: parsed.data.idempotencyKey,
         createdBy: scope.userId,
       }).returning();
       await tx.update(merchantLedgerAccountsTable)
@@ -276,6 +311,7 @@ router.post("/merchant/ledger/accounts/:accountId/payments", requireAuth, adminL
           currency: parsed.data.currency,
           method: parsed.data.method ?? "other",
           note: parsed.data.note?.trim() ?? "",
+          idempotencyKey: parsed.data.idempotencyKey,
           createdBy: scope.userId,
         }).returning();
         posPaymentId = posPayment.id;
@@ -305,7 +341,7 @@ router.post("/merchant/ledger/accounts/:accountId/payments", requireAuth, adminL
         note: parsed.data.note?.trim() ?? `Abono de cuenta ${account.id}`,
         createdBy: scope.userId,
       });
-      return { accountId: account.id };
+      return { accountId: account.id, created: true };
     });
     if (!("accountId" in result)) {
       res.status(result.status).json({ error: result.error });
@@ -320,7 +356,7 @@ router.post("/merchant/ledger/accounts/:accountId/payments", requireAuth, adminL
       res.status(500).json({ error: "No se pudo cargar la cuenta actualizada." });
       return;
     }
-    res.status(201).json(AddMerchantLedgerPaymentResponse.parse(detail));
+    res.status(result.created ? 201 : 200).json(AddMerchantLedgerPaymentResponse.parse(detail));
   } catch (error) {
     next(error);
   }

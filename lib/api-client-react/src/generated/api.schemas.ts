@@ -1263,6 +1263,7 @@ export interface MerchantLedgerAccountInput {
   totalUsd: number;
   /** @nullable */
   dueDate?: string | null;
+  idempotencyKey: string;
 }
 
 export interface MerchantLedgerSummary {
@@ -1308,6 +1309,7 @@ export interface MerchantLedgerPaymentInput {
   method?: MerchantLedgerPaymentInputMethod;
   /** @maxLength 240 */
   note?: string;
+  idempotencyKey: string;
 }
 
 export interface MerchantLedgerPayment {
@@ -1357,6 +1359,41 @@ export interface MerchantPosSalePaymentInput {
   method: MerchantPosSalePaymentInputMethod;
   /** @maxLength 240 */
   note?: string;
+  idempotencyKey: string;
+}
+
+export type MerchantPosInitialPaymentInputCurrency = typeof MerchantPosInitialPaymentInputCurrency[keyof typeof MerchantPosInitialPaymentInputCurrency];
+
+
+export const MerchantPosInitialPaymentInputCurrency = {
+  USD: 'USD',
+  Bs: 'Bs',
+} as const;
+
+export type MerchantPosInitialPaymentInputMethod = typeof MerchantPosInitialPaymentInputMethod[keyof typeof MerchantPosInitialPaymentInputMethod];
+
+
+export const MerchantPosInitialPaymentInputMethod = {
+  cash_usd: 'cash_usd',
+  cash_bs: 'cash_bs',
+  mobile_payment: 'mobile_payment',
+  bank_transfer: 'bank_transfer',
+  zelle: 'zelle',
+  binance_usdt: 'binance_usdt',
+  pos: 'pos',
+  other: 'other',
+} as const;
+
+export interface MerchantPosInitialPaymentInput {
+  /**
+     * @maximum 999999999999.99
+     * @exclusiveMinimum 0
+     */
+  amount: number;
+  currency: MerchantPosInitialPaymentInputCurrency;
+  method: MerchantPosInitialPaymentInputMethod;
+  /** @maxLength 240 */
+  note?: string;
 }
 
 export type CreateMerchantPosSaleInputItemsItem = {
@@ -1381,12 +1418,18 @@ export interface CreateMerchantPosSaleInput {
   /** @maxLength 500 */
   notes?: string;
   /**
+     * @minimum 0
+     * @maximum 100
+     */
+  discountPercent?: number;
+  idempotencyKey: string;
+  /**
      * @minItems 1
      * @maxItems 100
      */
   items: CreateMerchantPosSaleInputItemsItem[];
   /** @maxItems 5 */
-  payments?: MerchantPosSalePaymentInput[];
+  payments?: MerchantPosInitialPaymentInput[];
 }
 
 export interface MerchantPosSaleItem {
@@ -1458,6 +1501,8 @@ export interface MerchantPosSale {
   notes: string;
   totalUsd: number;
   totalBs: number;
+  /** @minimum 0 */
+  discountUsd: number;
   amountPaidUsd: number;
   balanceUsd: number;
   exchangeRate: number;
@@ -1522,6 +1567,7 @@ export interface MerchantCashbookEntryInput {
      * @maxLength 240
      */
   note: string;
+  idempotencyKey: string;
 }
 
 export type MerchantCashbookEntryEntryType = typeof MerchantCashbookEntryEntryType[keyof typeof MerchantCashbookEntryEntryType];
@@ -1593,6 +1639,18 @@ export interface MerchantPosReportDaily {
   netCashUsd: number;
 }
 
+export interface MerchantPosReportProduct {
+  productId: string;
+  productName: string;
+  sku: string;
+  /** @minimum 0 */
+  quantity: number;
+  webSalesUsd: number;
+  counterSalesUsd: number;
+  totalSalesUsd: number;
+  grossProfitUsd: number;
+}
+
 export interface MerchantPosReport {
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   startDate: string;
@@ -1607,6 +1665,7 @@ export interface MerchantPosReport {
   cashOutUsd: number;
   netCashUsd: number;
   daily: MerchantPosReportDaily[];
+  products: MerchantPosReportProduct[];
 }
 
 export interface GlobalFinanceTotals {

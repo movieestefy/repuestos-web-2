@@ -20,6 +20,8 @@ export interface MerchantPosSale {
   notes: string;
   totalUsd: number;
   totalBs: number;
+  /** @minimum 0 */
+  discountUsd: number;
   amountPaidUsd: number;
   balanceUsd: number;
   exchangeRate: number;

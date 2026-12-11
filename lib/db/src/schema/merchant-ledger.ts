@@ -1,4 +1,4 @@
-import { check, date, index, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { check, date, index, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
@@ -14,6 +14,7 @@ export const merchantLedgerAccountsTable = pgTable("merchant_ledger_accounts", {
   customerId: uuid("customer_id").references(() => merchantCustomersTable.id, { onDelete: "restrict" }),
   supplierId: uuid("supplier_id").references(() => merchantSuppliersTable.id, { onDelete: "restrict" }),
   description: text("description").notNull(),
+  idempotencyKey: text("idempotency_key"),
   totalUsd: numeric("total_usd", { precision: 14, scale: 2, mode: "number" }).notNull(),
   paidUsd: numeric("paid_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
   dueDate: date("due_date", { mode: "string" }),
@@ -22,6 +23,9 @@ export const merchantLedgerAccountsTable = pgTable("merchant_ledger_accounts", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => ({
   merchantTypeStatusIdx: index("merchant_ledger_accounts_merchant_type_status_idx").on(table.merchantId, table.accountType, table.status),
+  merchantIdempotencyUnique: uniqueIndex("merchant_ledger_accounts_idempotency_unique")
+    .on(table.merchantId, table.idempotencyKey)
+    .where(sql`${table.idempotencyKey} IS NOT NULL`),
   customerIdx: index("merchant_ledger_accounts_customer_idx").on(table.merchantId, table.customerId),
   supplierIdx: index("merchant_ledger_accounts_supplier_idx").on(table.merchantId, table.supplierId),
   directionCheck: check(
@@ -41,10 +45,14 @@ export const merchantLedgerPaymentsTable = pgTable("merchant_ledger_payments", {
   exchangeRate: numeric("exchange_rate", { precision: 14, scale: 4, mode: "number" }).notNull().default(1),
   method: text("method").notNull().default("other"),
   note: text("note").notNull().default(""),
+  idempotencyKey: text("idempotency_key"),
   createdBy: text("created_by").notNull().references(() => usersTable.id, { onDelete: "restrict" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => ({
   accountCreatedIdx: index("merchant_ledger_payments_account_created_idx").on(table.merchantId, table.accountId, table.createdAt),
+  merchantIdempotencyUnique: uniqueIndex("merchant_ledger_payments_idempotency_unique")
+    .on(table.merchantId, table.idempotencyKey)
+    .where(sql`${table.idempotencyKey} IS NOT NULL`),
   amountPositive: check("merchant_ledger_payments_amount_positive", sql`${table.amountUsd} > 0 AND ${table.amountBs} >= 0 AND ${table.exchangeRate} > 0`),
 }));
 

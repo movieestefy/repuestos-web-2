@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CreateMerchantPosSaleInputItemsItem } from './createMerchantPosSaleInputItemsItem';
-import type { MerchantPosSalePaymentInput } from './merchantPosSalePaymentInput';
+import type { MerchantPosInitialPaymentInput } from './merchantPosInitialPaymentInput';
 
 export interface CreateMerchantPosSaleInput {
   /** @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ */
@@ -18,10 +18,16 @@ export interface CreateMerchantPosSaleInput {
   /** @maxLength 500 */
   notes?: string;
   /**
+     * @minimum 0
+     * @maximum 100
+     */
+  discountPercent?: number;
+  idempotencyKey: string;
+  /**
      * @minItems 1
      * @maxItems 100
      */
   items: CreateMerchantPosSaleInputItemsItem[];
   /** @maxItems 5 */
-  payments?: MerchantPosSalePaymentInput[];
+  payments?: MerchantPosInitialPaymentInput[];
 }

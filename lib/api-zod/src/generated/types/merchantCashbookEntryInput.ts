@@ -23,4 +23,5 @@ export interface MerchantCashbookEntryInput {
      * @maxLength 240
      */
   note: string;
+  idempotencyKey: string;
 }

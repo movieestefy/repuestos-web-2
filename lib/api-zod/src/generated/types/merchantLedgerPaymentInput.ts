@@ -18,4 +18,5 @@ export interface MerchantLedgerPaymentInput {
   method?: MerchantLedgerPaymentInputMethod;
   /** @maxLength 240 */
   note?: string;
+  idempotencyKey: string;
 }

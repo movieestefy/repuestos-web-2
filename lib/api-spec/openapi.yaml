@@ -959,6 +959,11 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MerchantLedgerAccountInput" }
       responses:
+        "200":
+          description: Existing account returned for a repeated idempotency key
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantLedgerAccount" }
         "201":
           description: Created ledger account
           content:
@@ -1008,6 +1013,11 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MerchantLedgerPaymentInput" }
       responses:
+        "200":
+          description: Existing payment returned for a repeated idempotency key
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantLedgerAccountDetail" }
         "201":
           description: Payment recorded and balance recalculated
           content:
@@ -1048,6 +1058,11 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/CreateMerchantPosSaleInput" }
       responses:
+        "200":
+          description: Existing sale returned for a repeated idempotency key
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantPosSale" }
         "201":
           description: Sale created with receipt data
           content:
@@ -1087,6 +1102,11 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MerchantPosSalePaymentInput" }
       responses:
+        "200":
+          description: Existing payment returned for a repeated idempotency key
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantPosSale" }
         "201":
           description: Payment recorded and sale balance recalculated
           content:
@@ -1124,6 +1144,11 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MerchantCashbookEntryInput" }
       responses:
+        "200":
+          description: Existing movement returned for a repeated idempotency key
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantCashbookEntry" }
         "201":
           description: Cashbook entry recorded
           content:
@@ -2246,7 +2271,7 @@ components:
     MerchantLedgerAccountInput:
       type: object
       additionalProperties: false
-      required: [accountType, description, totalUsd]
+      required: [accountType, description, totalUsd, idempotencyKey]
       properties:
         accountType: { type: string, enum: [receivable, payable] }
         customerId: { type: ["string", "null"], pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
@@ -2254,6 +2279,7 @@ components:
         description: { type: string, minLength: 3, maxLength: 240 }
         totalUsd: { type: number, exclusiveMinimum: 0, maximum: 999999999.99 }
         dueDate: { type: ["string", "null"], format: date }
+        idempotencyKey: { type: string, format: uuid }
     MerchantLedgerAccount:
       type: object
       required: [id, merchantId, accountType, customerId, supplierId, partyName, description, totalUsd, paidUsd, balanceUsd, dueDate, status, createdAt, updatedAt]
@@ -2283,12 +2309,13 @@ components:
     MerchantLedgerPaymentInput:
       type: object
       additionalProperties: false
-      required: [amount, currency]
+      required: [amount, currency, idempotencyKey]
       properties:
         amount: { type: number, exclusiveMinimum: 0, maximum: 999999999999.99 }
         currency: { type: string, enum: [USD, Bs] }
         method: { type: string, enum: [cash_usd, cash_bs, mobile_payment, bank_transfer, zelle, binance_usdt, pos, other] }
         note: { type: string, maxLength: 240 }
+        idempotencyKey: { type: string, format: uuid }
     MerchantLedgerPayment:
       type: object
       required: [id, accountId, amountUsd, amountBs, exchangeRate, method, note, createdAt]
@@ -2313,6 +2340,16 @@ components:
     MerchantPosSalePaymentInput:
       type: object
       additionalProperties: false
+      required: [amount, currency, method, idempotencyKey]
+      properties:
+        amount: { type: number, exclusiveMinimum: 0, maximum: 999999999999.99 }
+        currency: { type: string, enum: [USD, Bs] }
+        method: { type: string, enum: [cash_usd, cash_bs, mobile_payment, bank_transfer, zelle, binance_usdt, pos, other] }
+        note: { type: string, maxLength: 240 }
+        idempotencyKey: { type: string, format: uuid }
+    MerchantPosInitialPaymentInput:
+      type: object
+      additionalProperties: false
       required: [amount, currency, method]
       properties:
         amount: { type: number, exclusiveMinimum: 0, maximum: 999999999999.99 }
@@ -2322,12 +2359,14 @@ components:
     CreateMerchantPosSaleInput:
       type: object
       additionalProperties: false
-      required: [items]
+      required: [items, idempotencyKey]
       properties:
         customerId: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
         customerName: { type: string, maxLength: 120 }
         customerPhone: { type: string, maxLength: 30 }
         notes: { type: string, maxLength: 500 }
+        discountPercent: { type: number, minimum: 0, maximum: 100 }
+        idempotencyKey: { type: string, format: uuid }
         items:
           type: array
           minItems: 1
@@ -2343,7 +2382,7 @@ components:
         payments:
           type: array
           maxItems: 5
-          items: { $ref: "#/components/schemas/MerchantPosSalePaymentInput" }
+          items: { $ref: "#/components/schemas/MerchantPosInitialPaymentInput" }
     MerchantPosSaleItem:
       type: object
       required: [id, productId, variantId, productName, sku, quantity, unitPriceUsd, baseUnitPriceUsd, subtotalUsd, costUsd, markupPercent]
@@ -2373,7 +2412,7 @@ components:
         createdAt: { type: string, format: date-time }
     MerchantPosSale:
       type: object
-      required: [id, merchantId, saleNumber, customerId, customerName, customerPhone, notes, totalUsd, totalBs, amountPaidUsd, balanceUsd, exchangeRate, status, ledgerAccountId, items, payments, createdAt]
+      required: [id, merchantId, saleNumber, customerId, customerName, customerPhone, notes, totalUsd, totalBs, discountUsd, amountPaidUsd, balanceUsd, exchangeRate, status, ledgerAccountId, items, payments, createdAt]
       properties:
         id: { type: string }
         merchantId: { type: string }
@@ -2384,6 +2423,7 @@ components:
         notes: { type: string }
         totalUsd: { type: number }
         totalBs: { type: number }
+        discountUsd: { type: number, minimum: 0 }
         amountPaidUsd: { type: number }
         balanceUsd: { type: number }
         exchangeRate: { type: number }
@@ -2410,13 +2450,14 @@ components:
     MerchantCashbookEntryInput:
       type: object
       additionalProperties: false
-      required: [entryType, amount, currency, note]
+      required: [entryType, amount, currency, note, idempotencyKey]
       properties:
         entryType: { type: string, enum: [expense, cash_in, cash_out] }
         amount: { type: number, exclusiveMinimum: 0, maximum: 999999999999.99 }
         currency: { type: string, enum: [USD, Bs] }
         method: { type: string, enum: [cash_usd, cash_bs, mobile_payment, bank_transfer, zelle, binance_usdt, pos, other] }
         note: { type: string, minLength: 3, maxLength: 240 }
+        idempotencyKey: { type: string, format: uuid }
     MerchantCashbookEntry:
       type: object
       required: [id, entryType, direction, amountUsd, amountBs, exchangeRate, currency, method, note, saleId, createdAt]
@@ -2463,9 +2504,21 @@ components:
         counterSalesUsd: { type: number }
         expensesUsd: { type: number }
         netCashUsd: { type: number }
+    MerchantPosReportProduct:
+      type: object
+      required: [productId, productName, sku, quantity, webSalesUsd, counterSalesUsd, totalSalesUsd, grossProfitUsd]
+      properties:
+        productId: { type: string }
+        productName: { type: string }
+        sku: { type: string }
+        quantity: { type: integer, minimum: 0 }
+        webSalesUsd: { type: number }
+        counterSalesUsd: { type: number }
+        totalSalesUsd: { type: number }
+        grossProfitUsd: { type: number }
     MerchantPosReport:
       type: object
-      required: [startDate, endDate, webSalesUsd, counterSalesUsd, totalSalesUsd, grossProfitUsd, expensesUsd, cashInUsd, cashOutUsd, netCashUsd, daily]
+      required: [startDate, endDate, webSalesUsd, counterSalesUsd, totalSalesUsd, grossProfitUsd, expensesUsd, cashInUsd, cashOutUsd, netCashUsd, daily, products]
       properties:
         startDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
         endDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
@@ -2480,6 +2533,9 @@ components:
         daily:
           type: array
           items: { $ref: "#/components/schemas/MerchantPosReportDaily" }
+        products:
+          type: array
+          items: { $ref: "#/components/schemas/MerchantPosReportProduct" }
     GlobalFinanceTotals:
       type: object
       required: [gmvUsd, gmvBs, platformProfitUsd, platformProfitBs, merchantEarningsUsd, merchantEarningsBs, payoutsUsd, payoutsBs, outstandingPayoutUsd, outstandingPayoutBs, counterSalesUsd, counterSalesBs, counterGrossProfitUsd, counterGrossProfitBs, cashInUsd, cashInBs, cashOutUsd, cashOutBs, cashNetUsd, cashNetBs, inventoryCostUsd, inventoryCostBs, inventoryRetailUsd, inventoryRetailBs, inventoryMarginUsd, inventoryMarginBs, webOrdersCount, counterSaleCount, merchantCount]

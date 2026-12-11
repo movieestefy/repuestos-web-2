@@ -23,7 +23,7 @@ const securityHeaders = {
   'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
   'Cross-Origin-Resource-Policy': 'cross-origin',
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.clerk.accounts.dev https://cdn.protect.clerk.com https://challenges.cloudflare.com; connect-src 'self' http://localhost:5000 https://*.onrender.com https://*.clerk.accounts.dev https://cdn.protect.clerk.com https://*.client.protect.clerk.com https://clerk-telemetry.com; img-src 'self' data: blob: https://images.unsplash.com https://drive.google.com https://*.googleusercontent.com https://img.clerk.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; frame-src 'self' https://*.clerk.accounts.dev https://challenges.cloudflare.com; frame-ancestors 'none'; form-action 'self'; base-uri 'self';",
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.clerk.accounts.dev https://cdn.protect.clerk.com https://challenges.cloudflare.com; connect-src 'self' http://localhost:5000 https://*.onrender.com https://*.clerk.accounts.dev https://cdn.protect.clerk.com https://*.client.protect.clerk.com https://clerk-telemetry.com https://storage.googleapis.com; img-src 'self' data: blob: https://images.unsplash.com https://drive.google.com https://*.googleusercontent.com https://img.clerk.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; frame-src 'self' https://*.clerk.accounts.dev https://challenges.cloudflare.com; frame-ancestors 'none'; form-action 'self'; base-uri 'self';",
 };
 
 export default defineConfig({

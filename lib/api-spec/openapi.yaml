@@ -26,6 +26,8 @@ tags:
     description: Master administration settings
   - name: pricing
     description: Super-administrator markup rules
+  - name: Storage
+    description: Object storage upload and serving endpoints.
 paths:
   /part-requests:
     post:
@@ -536,6 +538,98 @@ paths:
                 $ref: "#/components/schemas/ProductImportResult"
         "400":
           description: Invalid file or rows
+  /storage/uploads/request-url:
+    post:
+      tags: [Storage]
+      operationId: requestUploadUrl
+      summary: Request a presigned URL for product image upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadUrlRequest"
+      responses:
+        "200":
+          description: Presigned upload URL generated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlResponse"
+        "400":
+          description: Missing or invalid required fields.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: Failed to generate upload URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /storage/public-objects/{filePath}:
+    get:
+      tags: [Storage]
+      operationId: getPublicObject
+      summary: Serve a public asset from PUBLIC_OBJECT_SEARCH_PATHS
+      parameters:
+        - name: filePath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Object content streamed with correct Content-Type.
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: File not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /storage/objects/{objectPath}:
+    get:
+      tags: [Storage]
+      operationId: getStorageObject
+      summary: Serve an object entity from PRIVATE_OBJECT_DIR
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Object content streamed with correct Content-Type.
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Object not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 components:
   parameters:
     Search:
@@ -589,7 +683,7 @@ components:
       required: true
       schema:
         type: string
-        format: uuid
+        pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
   schemas:
     HealthStatus:
       type: object
@@ -708,6 +802,10 @@ components:
         markupPercent: { type: number, minimum: 0, maximum: 500 }
         stock: { type: integer }
         imageUrl: { type: ["string", "null"] }
+        galleryUrls:
+          type: array
+          maxItems: 6
+          items: { type: string, maxLength: 300 }
         isVisible: { type: boolean }
         condition: { type: string }
       required: [id, merchantId, merchantName, name, sku, category, description, priceUsd, stock, imageUrl, isVisible, condition]
@@ -721,7 +819,11 @@ components:
         description: { type: string, maxLength: 1000 }
         basePriceUsd: { type: number, minimum: 0, maximum: 999999999.99 }
         stock: { type: integer, minimum: 0, maximum: 1000000 }
-        imageUrl: { type: ["string", "null"] }
+        imageUrl: { type: ["string", "null"], maxLength: 300 }
+        galleryUrls:
+          type: array
+          maxItems: 6
+          items: { type: string, maxLength: 300 }
         isVisible: { type: boolean }
         condition: { type: string, enum: [new, used, refurbished] }
       required: [name, sku, category, description, basePriceUsd, stock, isVisible, condition]
@@ -734,7 +836,11 @@ components:
         description: { type: string, maxLength: 1000 }
         basePriceUsd: { type: number, minimum: 0, maximum: 999999999.99 }
         stock: { type: integer, minimum: 0, maximum: 1000000 }
-        imageUrl: { type: ["string", "null"] }
+        imageUrl: { type: ["string", "null"], maxLength: 300 }
+        galleryUrls:
+          type: array
+          maxItems: 6
+          items: { type: string, maxLength: 300 }
         isVisible: { type: boolean }
         condition: { type: string, enum: [new, used, refurbished] }
     ProductPage:
@@ -1060,4 +1166,43 @@ components:
               count: { type: integer }
             required: [category, count]
       required: [todaySalesUsd, pendingPayments, activeProducts, recentOrders, topCategories]
+    UploadUrlRequest:
+      type: object
+      additionalProperties: false
+      required: [name, size, contentType]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 180
+        size:
+          type: integer
+          minimum: 1
+          maximum: 5242880
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp]
+        productId:
+          type: string
+          maxLength: 64
+    UploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath, servingUrl]
+      properties:
+        uploadURL:
+          type: string
+          format: uri
+        objectPath:
+          type: string
+        servingUrl:
+          type: string
+        metadata:
+          $ref: "#/components/schemas/UploadUrlRequest"
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
 

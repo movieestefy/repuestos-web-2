@@ -155,6 +155,11 @@ export interface Product {
   stock: number;
   /** @nullable */
   imageUrl: string | null;
+  /**
+     * @maxItems 6
+     * @items.maxLength 300
+     */
+  galleryUrls?: string[];
   isVisible: boolean;
   condition: string;
 }
@@ -196,8 +201,16 @@ export interface ProductInput {
      * @maximum 1000000
      */
   stock: number;
-  /** @nullable */
+  /**
+     * @maxLength 300
+     * @nullable
+     */
   imageUrl?: string | null;
+  /**
+     * @maxItems 6
+     * @items.maxLength 300
+     */
+  galleryUrls?: string[];
   isVisible: boolean;
   condition: ProductInputCondition;
 }
@@ -234,8 +247,16 @@ export interface ProductUpdate {
      * @maximum 1000000
      */
   stock?: number;
-  /** @nullable */
+  /**
+     * @maxLength 300
+     * @nullable
+     */
   imageUrl?: string | null;
+  /**
+     * @maxItems 6
+     * @items.maxLength 300
+     */
+  galleryUrls?: string[];
   isVisible?: boolean;
   condition?: ProductUpdateCondition;
 }
@@ -661,6 +682,42 @@ export interface DashboardSummary {
   activeMerchants?: number;
   recentOrders: Order[];
   topCategories: DashboardSummaryTopCategoriesItem[];
+}
+
+export type UploadUrlRequestContentType = typeof UploadUrlRequestContentType[keyof typeof UploadUrlRequestContentType];
+
+
+export const UploadUrlRequestContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface UploadUrlRequest {
+  /**
+     * @minLength 1
+     * @maxLength 180
+     */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 5242880
+     */
+  size: number;
+  contentType: UploadUrlRequestContentType;
+  /** @maxLength 64 */
+  productId?: string;
+}
+
+export interface UploadUrlResponse {
+  uploadURL: string;
+  objectPath: string;
+  servingUrl: string;
+  metadata?: UploadUrlRequest;
+}
+
+export interface ErrorEnvelope {
+  error: string;
 }
 
 export type SearchParameter = string;

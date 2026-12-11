@@ -4,6 +4,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   text,
@@ -66,6 +67,7 @@ export const productsTable = pgTable("products", {
   markupPercent: numeric("markup_percent", { precision: 6, scale: 2, mode: "number" }).notNull().default(0),
   stock: integer("stock").notNull().default(0),
   imageUrl: text("image_url"),
+  galleryUrls: jsonb("gallery_urls").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   isVisible: boolean("is_visible").notNull().default(true),
   condition: text("condition").notNull().default("new"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -242,6 +244,20 @@ export const partRequestsTable = pgTable("part_requests", {
   statusCreatedAtIdx: index("part_requests_status_created_at_idx").on(table.status, table.createdAt),
 }));
 
+export const mediaUploadsTable = pgTable("media_uploads", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  objectPath: text("object_path").notNull(),
+  merchantId: uuid("merchant_id").notNull(),
+  uploadedBy: text("uploaded_by").notNull(),
+  contentType: text("content_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  objectPathUnique: uniqueIndex("media_uploads_object_path_unique").on(table.objectPath),
+  merchantIdx: index("media_uploads_merchant_idx").on(table.merchantId, table.createdAt),
+}));
+
 export const insertUserSchema = createInsertSchema(usersTable).omit({ createdAt: true });
 export const insertMerchantSchema = createInsertSchema(merchantsTable).omit({ id: true, createdAt: true });
 export const insertExchangeRateSchema = createInsertSchema(exchangeRatesTable).omit({ id: true, createdAt: true });
@@ -280,6 +296,7 @@ export type OrderRating = typeof orderRatingsTable.$inferSelect;
 export type PartRequest = typeof partRequestsTable.$inferSelect;
 export type PriceMarkupRule = typeof priceMarkupRulesTable.$inferSelect;
 export type PriceMarkupAudit = typeof priceMarkupAuditTable.$inferSelect;
+export type MediaUpload = typeof mediaUploadsTable.$inferSelect;
 export type InsertProduct = z.infer<typeof insertProductSchema>;
 export type InsertMerchantProfile = z.infer<typeof insertMerchantProfileSchema>;
 export type InsertPartRequest = z.infer<typeof insertPartRequestSchema>;

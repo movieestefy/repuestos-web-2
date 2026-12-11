@@ -1,28 +1,43 @@
 /**
  * @file product-visual.tsx
- * Visual representation of an auto part product, displaying its photograph or a quiet technical fallback card.
+ * Visual representation of an auto part product, displaying its photograph with lazy loading
+ * and an automatic fallback card if the photo is missing or fails to load.
  */
 
+import { useEffect, useState } from 'react';
 import { Package } from 'lucide-react';
 import type { Product } from '@workspace/api-client-react';
 
 export interface ProductVisualProps {
   product: Product;
   large?: boolean;
+  imageUrlOverride?: string | null;
 }
 
-export function ProductVisual({ product, large = false }: ProductVisualProps) {
-  return product.imageUrl ? (
+export function ProductVisual({ product, large = false, imageUrlOverride }: ProductVisualProps) {
+  const src = imageUrlOverride !== undefined ? imageUrlOverride : product.imageUrl;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFailedSrc(null);
+  }, [src]);
+
+  const showImage = Boolean(src) && failedSrc !== src;
+
+  return showImage ? (
     <img
-      src={product.imageUrl}
+      src={src!}
       alt={product.name}
-      className={`w-full bg-muted object-cover ${large ? 'h-80' : 'h-44'}`}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailedSrc(src ?? null)}
+      className={`w-full bg-muted object-cover ${large ? 'h-80 sm:h-96' : 'h-44'}`}
       data-testid={`img-product-${product.id}`}
     />
   ) : (
     <div
       className={`relative flex w-full flex-col justify-between overflow-hidden border-b border-border/60 bg-muted/75 p-5 ${
-        large ? 'h-80' : 'h-44'
+        large ? 'h-80 sm:h-96' : 'h-44'
       }`}
       data-testid={`img-product-${product.id}`}
     >

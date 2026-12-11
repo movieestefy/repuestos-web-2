@@ -53,7 +53,7 @@ const markupSchema = z
   .object({
     scope: z.enum(['global', 'category', 'match']),
     matcher: z.string().max(120, 'Usa máximo 120 caracteres.'),
-    markupPercent: z.number({ invalid_type_error: 'Ingresa un porcentaje válido.' })
+    markupPercent: z.number({ error: 'Ingresa un porcentaje válido.' })
       .min(0, 'El mínimo es 0%.')
       .max(500, 'El máximo es 500%.'),
   })

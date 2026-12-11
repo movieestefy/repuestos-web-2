@@ -38,6 +38,7 @@ import {
 import { EmptyState } from '@/components/shared/empty-state';
 import { ErrorState } from '@/components/shared/error-state';
 import { NoticeBar, type Notice } from '@/components/shared/notice-bar';
+import { ProductImageUploader } from '@/components/shared/product-image-uploader';
 import { usd } from '@/lib/formatters';
 
 type ProductFormValues = {
@@ -48,6 +49,7 @@ type ProductFormValues = {
   basePriceUsd: number;
   stock: number;
   imageUrl: string | null;
+  galleryUrls: string[];
   isVisible: boolean;
   condition: 'new' | 'used' | 'refurbished';
 };
@@ -69,6 +71,7 @@ function ProductEditor({ open, product, pending, onClose, onSave }: ProductEdito
     basePriceUsd: 0,
     stock: 0,
     imageUrl: null,
+    galleryUrls: [],
     isVisible: true,
     condition: 'new',
   });
@@ -84,6 +87,13 @@ function ProductEditor({ open, product, pending, onClose, onSave }: ProductEdito
             basePriceUsd: product.basePriceUsd ?? product.priceUsd,
             stock: product.stock,
             imageUrl: product.imageUrl,
+            galleryUrls: Array.from(
+              new Set(
+                [product.imageUrl, ...(product.galleryUrls ?? [])].filter(
+                  (url): url is string => Boolean(url),
+                ),
+              ),
+            ),
             isVisible: product.isVisible,
             condition: product.condition as ProductFormValues['condition'],
           }
@@ -95,6 +105,7 @@ function ProductEditor({ open, product, pending, onClose, onSave }: ProductEdito
             basePriceUsd: 0,
             stock: 0,
             imageUrl: null,
+            galleryUrls: [],
             isVisible: true,
             condition: 'new',
           },
@@ -103,13 +114,13 @@ function ProductEditor({ open, product, pending, onClose, onSave }: ProductEdito
 
   const update = (
     key: keyof ProductFormValues,
-    value: string | number | boolean | null,
+    value: string | number | boolean | null | string[],
   ) => setValues((current) => ({ ...current, [key]: value }));
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
-        className="max-w-xl"
+        className="max-h-[90dvh] max-w-xl overflow-y-auto"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
         }}
@@ -219,6 +230,14 @@ function ProductEditor({ open, product, pending, onClose, onSave }: ProductEdito
               data-testid="textarea-product-description"
             />
           </label>
+          <ProductImageUploader
+            productId={product?.id}
+            imageUrl={values.imageUrl}
+            galleryUrls={values.galleryUrls}
+            onChange={({ imageUrl, galleryUrls }) =>
+              setValues((current) => ({ ...current, imageUrl, galleryUrls }))
+            }
+          />
           <label className="flex items-center gap-3 text-sm sm:col-span-2">
             <input
               type="checkbox"
@@ -482,8 +501,9 @@ export default function InventoryPage() {
 
   const saveProduct = (form: ProductFormValues) => {
     if (editing) {
+      const { sku: _sku, ...updatePayload } = form;
       updateProduct.mutate(
-        { productId: editing.id, data: form },
+        { productId: editing.id, data: updatePayload },
         {
           onSuccess: () => {
             setEditorOpen(false);
@@ -624,14 +644,24 @@ export default function InventoryPage() {
                   >
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted font-mono text-xs font-bold text-accent">
-                          {product.name
-                            .split(' ')
-                            .slice(0, 2)
-                            .map((word) => word[0])
-                            .join('')
-                            .toUpperCase()}
-                        </div>
+                        {product.imageUrl ? (
+                          <img
+                            src={product.imageUrl}
+                            alt={product.name}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-10 w-10 shrink-0 rounded-lg border border-border bg-muted object-cover"
+                          />
+                        ) : (
+                          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted font-mono text-xs font-bold text-accent">
+                            {product.name
+                              .split(' ')
+                              .slice(0, 2)
+                              .map((word) => word[0])
+                              .join('')
+                              .toUpperCase()}
+                          </div>
+                        )}
                         <div>
                           <p className="font-semibold">{product.name}</p>
                           <p className="text-xs text-muted-foreground">

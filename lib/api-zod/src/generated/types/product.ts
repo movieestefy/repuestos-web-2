@@ -27,6 +27,11 @@ export interface Product {
   stock: number;
   /** @nullable */
   imageUrl: string | null;
+  /**
+     * @maxItems 6
+     * @items.maxLength 300
+     */
+  galleryUrls?: string[];
   isVisible: boolean;
   condition: string;
 }

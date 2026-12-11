@@ -35,6 +35,7 @@ export default function ProductPage() {
   const cart = useCart();
   const [, navigate] = useLocation();
   const [quantity, setQuantity] = useState('1');
+  const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
 
   if (query.isLoading) {
     return <PageLoader />;
@@ -49,6 +50,17 @@ export default function ProductPage() {
   }
 
   const product = query.data;
+  const galleryPhotos = Array.from(
+    new Set(
+      [product.imageUrl, ...(product.galleryUrls ?? [])].filter(
+        (url): url is string => Boolean(url),
+      ),
+    ),
+  );
+  const activePhoto =
+    selectedPhoto && galleryPhotos.includes(selectedPhoto)
+      ? selectedPhoto
+      : galleryPhotos[0] ?? null;
   const safeQuantity = Math.max(1, Math.min(product.stock || 1, Number(quantity) || 1));
 
   const handleDecrease = () => {
@@ -78,7 +90,35 @@ export default function ProductPage() {
       <div className="mt-8 grid gap-10 lg:grid-cols-[1.08fr_.92fr]">
         {/* Product Visual Card */}
         <div className="overflow-hidden rounded-3xl border border-card-border bg-card shadow-sm">
-          <ProductVisual product={product} large />
+          <ProductVisual product={product} large imageUrlOverride={activePhoto} />
+          {galleryPhotos.length > 1 && (
+            <div className="flex gap-2 overflow-x-auto border-t border-border bg-muted/20 px-4 py-3">
+              {galleryPhotos.map((photoUrl, index) => {
+                const isSelected = photoUrl === activePhoto;
+                return (
+                  <button
+                    key={photoUrl}
+                    type="button"
+                    onClick={() => setSelectedPhoto(photoUrl)}
+                    className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border transition ${
+                      isSelected
+                        ? 'border-accent ring-2 ring-accent/40'
+                        : 'border-border opacity-75 hover:opacity-100'
+                    }`}
+                    aria-label={`Ver fotografía ${index + 1} de ${product.name}`}
+                  >
+                    <img
+                      src={photoUrl}
+                      alt={`${product.name} — vista ${index + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="flex items-center justify-between border-t border-border px-5 py-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-accent" />

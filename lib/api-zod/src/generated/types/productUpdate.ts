@@ -30,8 +30,16 @@ export interface ProductUpdate {
      * @maximum 1000000
      */
   stock?: number;
-  /** @nullable */
+  /**
+     * @maxLength 300
+     * @nullable
+     */
   imageUrl?: string | null;
+  /**
+     * @maxItems 6
+     * @items.maxLength 300
+     */
+  galleryUrls?: string[];
   isVisible?: boolean;
   condition?: ProductUpdateCondition;
 }

@@ -206,6 +206,10 @@ export const listProductsResponseItemsItemBasePriceUsdMin = 0;
 export const listProductsResponseItemsItemMarkupPercentMin = 0;
 export const listProductsResponseItemsItemMarkupPercentMax = 500;
 
+export const listProductsResponseItemsItemGalleryUrlsItemMax = 300;
+
+export const listProductsResponseItemsItemGalleryUrlsMax = 6;
+
 
 
 export const ListProductsResponse = zod.object({
@@ -224,6 +228,7 @@ export const ListProductsResponse = zod.object({
   "markupPercent": zod.number().min(listProductsResponseItemsItemMarkupPercentMin).max(listProductsResponseItemsItemMarkupPercentMax).optional(),
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string().max(listProductsResponseItemsItemGalleryUrlsItemMax)).max(listProductsResponseItemsItemGalleryUrlsMax).optional(),
   "isVisible": zod.boolean(),
   "condition": zod.string()
 })),
@@ -253,6 +258,12 @@ export const createProductBodyBasePriceUsdMax = 999999999.99;
 export const createProductBodyStockMin = 0;
 export const createProductBodyStockMax = 1000000;
 
+export const createProductBodyImageUrlMax = 300;
+
+export const createProductBodyGalleryUrlsItemMax = 300;
+
+export const createProductBodyGalleryUrlsMax = 6;
+
 
 
 export const CreateProductBody = zod.object({
@@ -262,7 +273,8 @@ export const CreateProductBody = zod.object({
   "description": zod.string().max(createProductBodyDescriptionMax),
   "basePriceUsd": zod.number().min(createProductBodyBasePriceUsdMin).max(createProductBodyBasePriceUsdMax),
   "stock": zod.number().int().min(createProductBodyStockMin).max(createProductBodyStockMax),
-  "imageUrl": zod.string().nullish(),
+  "imageUrl": zod.string().max(createProductBodyImageUrlMax).nullish(),
+  "galleryUrls": zod.array(zod.string().max(createProductBodyGalleryUrlsItemMax)).max(createProductBodyGalleryUrlsMax).optional(),
   "isVisible": zod.boolean(),
   "condition": zod.enum(['new', 'used', 'refurbished'])
 })
@@ -271,6 +283,10 @@ export const createProductResponseBasePriceUsdMin = 0;
 
 export const createProductResponseMarkupPercentMin = 0;
 export const createProductResponseMarkupPercentMax = 500;
+
+export const createProductResponseGalleryUrlsItemMax = 300;
+
+export const createProductResponseGalleryUrlsMax = 6;
 
 
 
@@ -289,6 +305,7 @@ export const CreateProductResponse = zod.object({
   "markupPercent": zod.number().min(createProductResponseMarkupPercentMin).max(createProductResponseMarkupPercentMax).optional(),
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string().max(createProductResponseGalleryUrlsItemMax)).max(createProductResponseGalleryUrlsMax).optional(),
   "isVisible": zod.boolean(),
   "condition": zod.string()
 })
@@ -305,6 +322,10 @@ export const getProductResponseBasePriceUsdMin = 0;
 
 export const getProductResponseMarkupPercentMin = 0;
 export const getProductResponseMarkupPercentMax = 500;
+
+export const getProductResponseGalleryUrlsItemMax = 300;
+
+export const getProductResponseGalleryUrlsMax = 6;
 
 
 
@@ -323,6 +344,7 @@ export const GetProductResponse = zod.object({
   "markupPercent": zod.number().min(getProductResponseMarkupPercentMin).max(getProductResponseMarkupPercentMax).optional(),
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string().max(getProductResponseGalleryUrlsItemMax)).max(getProductResponseGalleryUrlsMax).optional(),
   "isVisible": zod.boolean(),
   "condition": zod.string()
 })
@@ -349,6 +371,12 @@ export const updateProductBodyBasePriceUsdMax = 999999999.99;
 export const updateProductBodyStockMin = 0;
 export const updateProductBodyStockMax = 1000000;
 
+export const updateProductBodyImageUrlMax = 300;
+
+export const updateProductBodyGalleryUrlsItemMax = 300;
+
+export const updateProductBodyGalleryUrlsMax = 6;
+
 
 
 export const UpdateProductBody = zod.object({
@@ -357,7 +385,8 @@ export const UpdateProductBody = zod.object({
   "description": zod.string().max(updateProductBodyDescriptionMax).optional(),
   "basePriceUsd": zod.number().min(updateProductBodyBasePriceUsdMin).max(updateProductBodyBasePriceUsdMax).optional(),
   "stock": zod.number().int().min(updateProductBodyStockMin).max(updateProductBodyStockMax).optional(),
-  "imageUrl": zod.string().nullish(),
+  "imageUrl": zod.string().max(updateProductBodyImageUrlMax).nullish(),
+  "galleryUrls": zod.array(zod.string().max(updateProductBodyGalleryUrlsItemMax)).max(updateProductBodyGalleryUrlsMax).optional(),
   "isVisible": zod.boolean().optional(),
   "condition": zod.enum(['new', 'used', 'refurbished']).optional()
 })
@@ -366,6 +395,10 @@ export const updateProductResponseBasePriceUsdMin = 0;
 
 export const updateProductResponseMarkupPercentMin = 0;
 export const updateProductResponseMarkupPercentMax = 500;
+
+export const updateProductResponseGalleryUrlsItemMax = 300;
+
+export const updateProductResponseGalleryUrlsMax = 6;
 
 
 
@@ -384,6 +417,7 @@ export const UpdateProductResponse = zod.object({
   "markupPercent": zod.number().min(updateProductResponseMarkupPercentMin).max(updateProductResponseMarkupPercentMax).optional(),
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string().max(updateProductResponseGalleryUrlsItemMax)).max(updateProductResponseGalleryUrlsMax).optional(),
   "isVisible": zod.boolean(),
   "condition": zod.string()
 })
@@ -725,8 +759,11 @@ export const UpdateOrderStatusResponse = zod.object({
 /**
  * @summary Update a part request and record an approved quote
  */
+export const updatePartRequestPathRequestIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
 export const UpdatePartRequestParams = zod.object({
-  "requestId": zod.coerce.string().uuid()
+  "requestId": zod.coerce.string().regex(updatePartRequestPathRequestIdRegExp)
 })
 
 export const updatePartRequestBodySaleAmountUsdMin = 0.01;
@@ -752,8 +789,11 @@ export const UpdatePartRequestResponse = zod.object({
 /**
  * @summary Update a part request through the admin route
  */
+export const updateAdminPartRequestPathRequestIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
 export const UpdateAdminPartRequestParams = zod.object({
-  "requestId": zod.coerce.string().uuid()
+  "requestId": zod.coerce.string().regex(updateAdminPartRequestPathRequestIdRegExp)
 })
 
 export const updateAdminPartRequestBodySaleAmountUsdMin = 0.01;
@@ -1132,5 +1172,64 @@ export const ImportProductsResponse = zod.object({
   "error": zod.string()
 }))
 })
+
+
+/**
+ * @summary Request a presigned URL for product image upload
+ */
+export const requestUploadUrlBodyNameMax = 180;
+
+export const requestUploadUrlBodySizeMax = 5242880;
+
+export const requestUploadUrlBodyProductIdMax = 64;
+
+
+
+export const RequestUploadUrlBody = zod.object({
+  "name": zod.string().min(1).max(requestUploadUrlBodyNameMax),
+  "size": zod.number().int().min(1).max(requestUploadUrlBodySizeMax),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp']),
+  "productId": zod.string().max(requestUploadUrlBodyProductIdMax).optional()
+})
+
+export const requestUploadUrlResponseMetadataNameMax = 180;
+
+export const requestUploadUrlResponseMetadataSizeMax = 5242880;
+
+export const requestUploadUrlResponseMetadataProductIdMax = 64;
+
+
+
+export const RequestUploadUrlResponse = zod.object({
+  "uploadURL": zod.string().url(),
+  "objectPath": zod.string(),
+  "servingUrl": zod.string(),
+  "metadata": zod.object({
+  "name": zod.string().min(1).max(requestUploadUrlResponseMetadataNameMax),
+  "size": zod.number().int().min(1).max(requestUploadUrlResponseMetadataSizeMax),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp']),
+  "productId": zod.string().max(requestUploadUrlResponseMetadataProductIdMax).optional()
+}).optional()
+})
+
+
+/**
+ * @summary Serve a public asset from PUBLIC_OBJECT_SEARCH_PATHS
+ */
+export const GetPublicObjectParams = zod.object({
+  "filePath": zod.coerce.string()
+})
+
+export const GetPublicObjectResponse = zod.unknown()
+
+
+/**
+ * @summary Serve an object entity from PRIVATE_OBJECT_DIR
+ */
+export const GetStorageObjectParams = zod.object({
+  "objectPath": zod.coerce.string()
+})
+
+export const GetStorageObjectResponse = zod.unknown()
 
 

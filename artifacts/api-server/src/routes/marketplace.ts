@@ -58,6 +58,10 @@ import {
   resolveMarkupPercent,
   roundUsd,
 } from "../lib/pricing";
+import {
+  ProductImageValidationError,
+  verifyAndNormalizeProductImages,
+} from "../lib/productImages";
 import { uploadReceiptToDrive } from "../services/googleDrive";
 import {
   decodeProductImportData,
@@ -152,6 +156,7 @@ async function decorateProduct(
   const { basePriceUsd, markupPercent, ...publicProduct } = product;
   return {
     ...publicProduct,
+    galleryUrls: Array.isArray(product.galleryUrls) ? product.galleryUrls : [],
     priceUsd: Number(product.priceUsd),
     ...(canSeeBasePrice ? { basePriceUsd: Number(basePriceUsd) } : {}),
     ...(isSuperAdmin(viewer) ? { markupPercent: Number(markupPercent) } : {}),
@@ -707,6 +712,11 @@ router.post("/products", requireAuth, adminLimiter, async (req, res, next) => {
       res.status(403).json({ error: "Solo los comerciantes pueden publicar inventario." });
       return;
     }
+    const normalizedImages = await verifyAndNormalizeProductImages({
+      imageUrl: body.imageUrl,
+      galleryUrls: body.galleryUrls,
+      merchantId: user.merchantId,
+    });
     const product = await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(44291710421)`);
       const rules = await tx
@@ -720,6 +730,8 @@ router.post("/products", requireAuth, adminLimiter, async (req, res, next) => {
         .insert(productsTable)
         .values({
           ...body,
+          imageUrl: normalizedImages.imageUrl,
+          galleryUrls: normalizedImages.galleryUrls,
           merchantId: user.merchantId!,
           basePriceUsd,
           markupPercent,
@@ -734,6 +746,10 @@ router.post("/products", requireAuth, adminLimiter, async (req, res, next) => {
 
     res.status(201).json(await decorateProduct(product, user));
   } catch (error) {
+    if (error instanceof ProductImageValidationError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     next(error);
   }
 });
@@ -763,6 +779,35 @@ router.patch("/products/:productId", requireAuth, adminLimiter, async (req, res,
       return;
     }
 
+    const [existingBeforeTx] = await db
+      .select()
+      .from(productsTable)
+      .where(and(...whereConditions))
+      .limit(1);
+
+    if (!existingBeforeTx) {
+      res.status(404).json({ error: "Repuesto no encontrado o no pertenece a tu tienda." });
+      return;
+    }
+
+    const shouldUpdateImages = body.imageUrl !== undefined || body.galleryUrls !== undefined;
+    const normalizedImages = shouldUpdateImages
+      ? await verifyAndNormalizeProductImages({
+          imageUrl: body.imageUrl !== undefined ? body.imageUrl : existingBeforeTx.imageUrl,
+          galleryUrls:
+            body.galleryUrls !== undefined
+              ? body.galleryUrls
+              : Array.isArray(existingBeforeTx.galleryUrls)
+                ? existingBeforeTx.galleryUrls
+                : [],
+          merchantId: existingBeforeTx.merchantId,
+          existingImageUrl: existingBeforeTx.imageUrl,
+          existingGalleryUrls: Array.isArray(existingBeforeTx.galleryUrls)
+            ? existingBeforeTx.galleryUrls
+            : [],
+        })
+      : null;
+
     const product = await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(44291710421)`);
       const [existing] = await tx
@@ -775,6 +820,12 @@ router.patch("/products/:productId", requireAuth, adminLimiter, async (req, res,
       const nextProduct = {
         ...existing,
         ...body,
+        ...(normalizedImages
+          ? {
+              imageUrl: normalizedImages.imageUrl,
+              galleryUrls: normalizedImages.galleryUrls,
+            }
+          : {}),
         basePriceUsd: roundUsd(body.basePriceUsd ?? Number(existing.basePriceUsd)),
       };
       const rules = await tx
@@ -788,6 +839,12 @@ router.patch("/products/:productId", requireAuth, adminLimiter, async (req, res,
         .update(productsTable)
         .set({
           ...body,
+          ...(normalizedImages
+            ? {
+                imageUrl: normalizedImages.imageUrl,
+                galleryUrls: normalizedImages.galleryUrls,
+              }
+            : {}),
           basePriceUsd,
           markupPercent,
           priceUsd,
@@ -808,6 +865,10 @@ router.patch("/products/:productId", requireAuth, adminLimiter, async (req, res,
 
     res.json(await decorateProduct(product, user));
   } catch (error) {
+    if (error instanceof ProductImageValidationError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     next(error);
   }
 });
@@ -1253,7 +1314,7 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
       }
 
       // Compute order items and totals strictly server-side from verified DB prices
-      const itemsToInsert = body.items.map((item) => {
+      const itemsToInsert = body.items.map((item: { productId: string; quantity: number }) => {
         const product = lockedProducts.get(item.productId)!;
         const unitPriceUsd = Number(product.priceUsd);
         const subtotalUsd = roundUsd(unitPriceUsd * item.quantity);
@@ -1274,7 +1335,9 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
         };
       });
 
-      const totalUsd = roundUsd(itemsToInsert.reduce((sum, item) => sum + item.subtotalUsd, 0));
+      const totalUsd = roundUsd(
+        itemsToInsert.reduce((sum: number, item: { subtotalUsd: number }) => sum + item.subtotalUsd, 0),
+      );
       const totalBs = roundUsd(totalUsd * rateValue);
 
       // Insert new order record within transaction
@@ -1296,7 +1359,7 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
 
       // Insert line items bound to the new order with merchantId for direct indexing
       await tx.insert(orderItemsTable).values(
-        itemsToInsert.map((item) => ({
+        itemsToInsert.map((item: (typeof itemsToInsert)[number]) => ({
           ...item,
           orderId: newOrder.id,
         }))

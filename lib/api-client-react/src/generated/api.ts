@@ -312,9 +312,9 @@ export const getGetCurrentUserUrl = () => {
 /**
  * @summary Get the current signed-in user
  */
-export const getCurrentUser = async ( options?: Parameters<typeof customFetch>[1]): Promise<CurrentUser> => {
+export const getCurrentUser = async ( options?: Parameters<typeof customFetch>[1]): Promise<CurrentUser | null> => {
 
-  return customFetch<CurrentUser>(getGetCurrentUserUrl(),
+  return customFetch<CurrentUser | null>(getGetCurrentUserUrl(),
   {
     ...options,
     method: 'GET'

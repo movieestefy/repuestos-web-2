@@ -7,7 +7,10 @@
  */
 import type { UserRole } from './userRole';
 
-export interface CurrentUser {
+/**
+ * @nullable
+ */
+export type CurrentUser = {
   id: string;
   email: string;
   name: string;
@@ -15,4 +18,4 @@ export interface CurrentUser {
   isMaster: boolean;
   /** @nullable */
   merchantId: string | null;
-}
+} | null;

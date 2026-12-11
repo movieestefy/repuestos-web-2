@@ -13,7 +13,7 @@ import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
-import { getGetCurrentUserQueryKey, setAuthTokenGetter } from '@workspace/api-client-react';
+import { getGetCurrentUserQueryKey } from '@workspace/api-client-react';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { AppFrame } from '@/components/layout/app-frame';
 import { CartProvider } from '@/lib/cart-context';
@@ -221,28 +221,19 @@ function ClerkQueryClientCacheInvalidator() {
 }
 
 function ClerkAuthSync() {
-  const { getToken, isSignedIn } = useAuth();
+  const { isSignedIn } = useAuth();
   const client = useQueryClient();
-  const getTokenRef = useRef(getToken);
-  getTokenRef.current = getToken;
-  const lastSignedInRef = useRef<boolean | null | undefined>(null);
+  const lastSignedInRef = useRef<boolean | null>(null);
 
   useEffect(() => {
+    if (isSignedIn === undefined) return;
     if (lastSignedInRef.current === isSignedIn) return;
     lastSignedInRef.current = isSignedIn;
 
     if (isSignedIn) {
-      setAuthTokenGetter(async () => {
-        try {
-          return await getTokenRef.current();
-        } catch {
-          return null;
-        }
-      });
-      // Invalidate once on sign-in transition
+      // Fetch the server-owned role after sign-in; never infer it from Clerk metadata.
       client.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
     } else {
-      setAuthTokenGetter(null);
       client.setQueryData(getGetCurrentUserQueryKey(), null);
     }
   }, [isSignedIn, client]);

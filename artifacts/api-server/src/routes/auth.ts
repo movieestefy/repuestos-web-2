@@ -1,6 +1,7 @@
 import { Router, type IRouter, type RequestHandler, type Request } from "express";
 import { getAuth, createClerkClient } from "@clerk/express";
 import { db, usersTable } from "@workspace/db";
+import { GetCurrentUserResponse } from "@workspace/api-zod";
 import { eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
 
@@ -157,17 +158,17 @@ const router: IRouter = Router();
 router.get("/auth/me", optionalUser, (req, res) => {
   const user = (req as RequestWithUser).user;
   if (!user) {
-    res.json(null);
+    res.json(GetCurrentUserResponse.parse(null));
     return;
   }
-  res.json({
+  res.json(GetCurrentUserResponse.parse({
     id: user.id,
     email: user.email,
     name: user.name,
     role: user.role,
     isMaster: user.role === SUPER_ADMIN_ROLE,
     merchantId: user.merchantId,
-  });
+  }));
 });
 
 export default router;

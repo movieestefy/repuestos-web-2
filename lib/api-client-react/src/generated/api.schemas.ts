@@ -19,7 +19,10 @@ export const UserRole = {
   SUPER_ADMIN: 'SUPER_ADMIN',
 } as const;
 
-export interface CurrentUser {
+/**
+ * @nullable
+ */
+export type CurrentUser = {
   id: string;
   email: string;
   name: string;
@@ -27,7 +30,7 @@ export interface CurrentUser {
   isMaster: boolean;
   /** @nullable */
   merchantId: string | null;
-}
+} | null;
 
 export type AssignableUserRole = typeof AssignableUserRole[keyof typeof AssignableUserRole];
 

@@ -60,7 +60,7 @@ export const GetCurrentUserResponse = zod.object({
   "role": zod.enum(['customer', 'merchant', 'admin', 'SUPER_ADMIN']),
   "isMaster": zod.boolean(),
   "merchantId": zod.string().nullable()
-})
+}).nullable()
 
 
 /**

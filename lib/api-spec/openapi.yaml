@@ -1453,7 +1453,7 @@ components:
       required:
         - status
     CurrentUser:
-      type: object
+      type: ["object", "null"]
       properties:
         id:
           type: string

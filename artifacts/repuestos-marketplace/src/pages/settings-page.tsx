@@ -2,7 +2,7 @@
  * Settings page for account info, daily exchange rate, payment receivers, delivery locations, and user role management.
  */
 import { useEffect, useState, type FormEvent } from 'react';
-import { useLocation } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { useClerk } from '@clerk/react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -340,6 +340,49 @@ export default function SettingsPage() {
         </div>
       )}
 
+      {isSuperAdmin && (
+        <section
+          className="mt-7 rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-7"
+          data-testid="super-admin-shortcuts"
+        >
+          <div>
+            <p className="text-xs font-medium text-accent">Superadministrador</p>
+            <h2 className="mt-1 font-display text-xl font-medium">
+              Accesos de la plataforma
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Administra inventario, pagos y la tasa oficial desde aquí.
+            </p>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <Link
+              href="/inventory"
+              className="flex min-h-12 items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm font-medium transition-colors hover:border-accent hover:bg-muted"
+              data-testid="link-super-admin-inventory"
+            >
+              <Building2 className="h-4 w-4 text-accent" />
+              Inventario
+            </Link>
+            <Link
+              href="/payments"
+              className="flex min-h-12 items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm font-medium transition-colors hover:border-accent hover:bg-muted"
+              data-testid="link-super-admin-payments"
+            >
+              <CreditCard className="h-4 w-4 text-accent" />
+              Pagos móviles
+            </Link>
+            <a
+              href="#settings-exchange-rate"
+              className="flex min-h-12 items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm font-medium transition-colors hover:border-accent hover:bg-muted"
+              data-testid="link-super-admin-exchange-rate"
+            >
+              <CircleDollarSign className="h-4 w-4 text-accent" />
+              Ajustes y tasa
+            </a>
+          </div>
+        </section>
+      )}
+
       <div className="mt-9 grid gap-7 lg:grid-cols-[1fr_330px]">
         <section className="rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
           <div className="flex items-start gap-4">
@@ -424,7 +467,11 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="h-fit rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-7">
+        <section
+          id="settings-exchange-rate"
+          className="h-fit rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-7"
+          data-testid="settings-exchange-rate"
+        >
           <div className="flex items-start justify-between">
             <div>
               <p className="text-xs font-medium text-accent">

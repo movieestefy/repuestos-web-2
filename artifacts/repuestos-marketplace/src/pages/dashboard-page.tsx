@@ -322,7 +322,7 @@ export default function DashboardPage() {
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-medium text-muted-foreground">
-            {isAdmin ? 'Operaciones de plataforma' : 'Operaciones de tienda'}
+            {isAdmin ? 'Administración de la plataforma' : 'Gestión de la tienda'}
           </p>
           <h1 className="mt-1.5 font-display text-3xl font-medium tracking-[-0.02em] text-foreground sm:text-4xl">
             {isAdmin ? 'Panel ejecutivo' : 'Panel de la tienda'}
@@ -474,7 +474,7 @@ export default function DashboardPage() {
           <section>
             <p className="text-xs font-medium text-muted-foreground">Métricas de rendimiento</p>
             <h2 className="mt-1 font-display text-2xl font-medium tracking-[-0.015em] text-foreground">
-              {isAdmin ? 'Operaciones y logística' : 'Rendimiento de tu tienda'}
+              {isAdmin ? 'Administración y logística' : 'Rendimiento de tu tienda'}
             </h2>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

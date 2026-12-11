@@ -88,7 +88,7 @@ export function AppHeader() {
     { href: '/', label: 'Catálogo', icon: Store },
     { href: '/orders', label: 'Mis pedidos', icon: ClipboardList },
     ...(user?.role === 'admin' || user?.role === 'SUPER_ADMIN' || user?.role === 'merchant'
-      ? [{ href: '/dashboard', label: 'Operaciones', icon: Gauge }]
+      ? [{ href: '/dashboard', label: 'Panel de control', icon: Gauge }]
       : []),
       ...(user?.role === 'merchant'
         ? [

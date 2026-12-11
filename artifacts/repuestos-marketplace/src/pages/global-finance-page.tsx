@@ -115,8 +115,13 @@ const paymentSourceLabels: Record<string, string> = {
   counter_payment: 'Mostrador',
   merchant_payout: 'Liquidaciones',
 };
-const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : 'No se pudo completar la operación. Intenta nuevamente.';
+const errorText = (error: unknown) => {
+  const message = error instanceof Error ? error.message : '';
+  if (message.includes('platform_payouts') && message.includes('merchant_id')) {
+    return 'La base de datos activa no tiene la columna merchant_id en platform_payouts. Actualiza el esquema y vuelve a intentar.';
+  }
+  return message || 'No se pudo completar la operación. Intenta nuevamente.';
+};
 const inputClass =
   'h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20';
 const fieldLabel = 'mb-1.5 block text-xs font-medium text-muted-foreground';
@@ -914,7 +919,10 @@ export default function GlobalFinancePage() {
               {movementTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </div>
-          {movementsQuery.isError && <div className="flex items-center gap-3 border-b border-destructive/25 bg-destructive/10 px-5 py-3 text-sm text-destructive" role="alert" data-testid="error-finance-movements"><AlertCircle className="h-4 w-4" />No se pudieron cargar los movimientos.<button onClick={() => movementsQuery.refetch()} className="ml-auto font-medium underline" data-testid="button-retry-finance-movements">Reintentar</button></div>}
+          {movementsQuery.isError && <div className="flex flex-col gap-2 border-b border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive sm:flex-row sm:items-center sm:gap-3 sm:px-5" role="alert" data-testid="error-finance-movements">
+            <div className="flex items-start gap-3"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><div><p>No se pudieron cargar los movimientos.</p><p className="mt-1 text-xs">{errorText(movementsQuery.error)}</p></div></div>
+            <button onClick={() => movementsQuery.refetch()} className="self-start font-medium underline sm:ml-auto" data-testid="button-retry-finance-movements">Reintentar</button>
+          </div>}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] border-collapse text-left">
               <thead><tr className="bg-muted/50 text-xs font-medium text-muted-foreground">
@@ -922,6 +930,12 @@ export default function GlobalFinancePage() {
               </tr></thead>
               <tbody className="divide-y divide-[#eeece3]">
                 {movementsLoading ? Array.from({ length: 6 }, (_, index) => <tr key={index}><td colSpan={7} className="px-4 py-2.5"><SkeletonBlock className="h-8 w-full" /></td></tr>) :
+                  movementsQuery.isError ? <tr><td colSpan={7} className="px-4 py-14">
+                    <div className="max-w-[calc(100vw-3rem)] text-left sm:mx-auto sm:max-w-none sm:text-center">
+                      <p className="text-sm font-semibold text-foreground">No se puede confirmar si hay movimientos.</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Revisa el mensaje de error y vuelve a intentar.</p>
+                    </div>
+                  </td></tr> :
                   movementItems.length ? movementItems.map((movement) => <tr key={movement.id} className="transition hover:bg-[#faf9f4]" data-testid={`row-finance-movement-${movement.id}`}>
                     <td className="whitespace-nowrap px-4 py-3.5 text-[11px] text-muted-foreground sm:px-5">{formatDateTime(movement.dateTime)}</td>
                     <td className="whitespace-nowrap px-4 py-3.5"><span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[9px] font-medium ${movement.direction === 'in' ? 'bg-emerald-700/10 text-emerald-800 dark:text-emerald-300' : movement.direction === 'out' ? 'bg-destructive/10 text-destructive' : 'bg-[#eeeae0] text-[#69695b]'}`}>

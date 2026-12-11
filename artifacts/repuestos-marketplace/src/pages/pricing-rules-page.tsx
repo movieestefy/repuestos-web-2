@@ -311,7 +311,7 @@ export default function PricingRulesPage() {
           <div>
             <div className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#638078]">
               <span className="h-2 w-2 rounded-full bg-[#256b55]" />
-              Operaciones · Administración
+              Administración de precios
             </div>
             <h1 className="font-display text-3xl font-bold tracking-[-0.04em] sm:text-[2.6rem]" data-testid="text-page-title">Reglas de precios</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[#65736e] sm:text-[15px]">

@@ -201,6 +201,112 @@ paths:
       responses:
         "204":
           description: Product archived
+  /products/{productId}/variants:
+    get:
+      operationId: listProductVariants
+      tags: [catalog]
+      summary: List visible product variations
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "200":
+          description: Product variations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ProductVariant" }
+    post:
+      operationId: createProductVariant
+      tags: [catalog]
+      summary: Add a variation to a merchant product
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductVariantInput" }
+      responses:
+        "201":
+          description: Variation created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductVariant" }
+  /products/{productId}/variants/{variantId}:
+    patch:
+      operationId: updateProductVariant
+      tags: [catalog]
+      summary: Update a merchant product variation
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+        - $ref: "#/components/parameters/VariantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductVariantUpdate" }
+      responses:
+        "200":
+          description: Variation updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductVariant" }
+    delete:
+      operationId: deleteProductVariant
+      tags: [catalog]
+      summary: Hide a product variation
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+        - $ref: "#/components/parameters/VariantId"
+      responses:
+        "204":
+          description: Variation hidden
+  /admin/pricing-rules/preview:
+    post:
+      operationId: previewPricingRule
+      tags: [pricing]
+      summary: Preview a price rule without applying it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PricingRuleInput" }
+      responses:
+        "200":
+          description: Before and after prices
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PricingPreview" }
+  /admin/pricing-rules/apply:
+    post:
+      operationId: applyPricingRule
+      tags: [pricing]
+      summary: Apply a price rule and record its audit snapshots
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PricingRuleInput" }
+      responses:
+        "201":
+          description: Rule applied atomically
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PricingRuleHistory" }
+  /admin/pricing-rules/history:
+    get:
+      operationId: listPricingRuleHistory
+      tags: [pricing]
+      summary: List applied price rules and audit snapshots
+      responses:
+        "200":
+          description: Recent price rule history
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PricingRuleHistory" }
   /orders:
     get:
       operationId: listOrders
@@ -1288,6 +1394,12 @@ components:
       required: true
       schema:
         type: string
+    VariantId:
+      name: variantId
+      in: path
+      required: true
+      schema:
+        type: string
     OrderId:
       name: orderId
       in: path
@@ -1421,8 +1533,8 @@ components:
         category: { type: string }
         description: { type: string }
         priceUsd: { type: number, format: double }
-        basePriceUsd: { type: number, minimum: 0 }
-        markupPercent: { type: number, minimum: 0, maximum: 500 }
+        basePriceUsd: { type: ["number", "null"] }
+        markupPercent: { type: ["number", "null"] }
         stock: { type: integer }
         imageUrl: { type: ["string", "null"] }
         galleryUrls:
@@ -1431,7 +1543,7 @@ components:
           items: { type: string, maxLength: 300 }
         isVisible: { type: boolean }
         condition: { type: string }
-      required: [id, merchantId, merchantName, name, sku, category, description, priceUsd, stock, imageUrl, isVisible, condition]
+      required: [id, merchantId, merchantName, name, sku, category, description, priceUsd, basePriceUsd, markupPercent, stock, imageUrl, isVisible, condition]
     ProductInput:
       type: object
       additionalProperties: false
@@ -1440,7 +1552,7 @@ components:
         sku: { type: string, minLength: 1, maxLength: 60 }
         category: { type: string, minLength: 2, maxLength: 60 }
         description: { type: string, maxLength: 1000 }
-        basePriceUsd: { type: number, minimum: 0, maximum: 999999999.99 }
+        basePriceUsd: { type: number, minimum: 0, maximum: 99999999.99 }
         stock: { type: integer, minimum: 0, maximum: 1000000 }
         imageUrl: { type: ["string", "null"], maxLength: 300 }
         galleryUrls:
@@ -1457,7 +1569,7 @@ components:
         name: { type: string, minLength: 2, maxLength: 140 }
         category: { type: string, minLength: 2, maxLength: 60 }
         description: { type: string, maxLength: 1000 }
-        basePriceUsd: { type: number, minimum: 0, maximum: 999999999.99 }
+        basePriceUsd: { type: number, minimum: 0, maximum: 99999999.99 }
         stock: { type: integer, minimum: 0, maximum: 1000000 }
         imageUrl: { type: ["string", "null"], maxLength: 300 }
         galleryUrls:
@@ -1466,6 +1578,35 @@ components:
           items: { type: string, maxLength: 300 }
         isVisible: { type: boolean }
         condition: { type: string, enum: [new, used, refurbished] }
+    ProductVariant:
+      type: object
+      properties:
+        id: { type: string }
+        productId: { type: string }
+        name: { type: string }
+        sku: { type: string }
+        priceUsd: { type: number }
+        basePriceUsd: { type: ["number", "null"] }
+        markupPercent: { type: ["number", "null"] }
+        stock: { type: integer }
+        isVisible: { type: boolean }
+      required: [id, productId, name, sku, priceUsd, basePriceUsd, markupPercent, stock, isVisible]
+    ProductVariantInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        sku: { type: string, minLength: 1, maxLength: 60 }
+        priceUsd: { type: number, minimum: 0, maximum: 99999999.99, description: Merchant-reported base price. }
+        stock: { type: integer, minimum: 0, maximum: 1000000 }
+      required: [name, sku, priceUsd, stock]
+    ProductVariantUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        priceUsd: { type: number, minimum: 0, maximum: 99999999.99, description: Merchant-reported base price. }
+        stock: { type: integer, minimum: 0, maximum: 1000000 }
     ProductPage:
       type: object
       properties:
@@ -1508,6 +1649,7 @@ components:
       properties:
         productId: { type: string }
         quantity: { type: integer, minimum: 1, maximum: 20 }
+        variantId: { type: ["string", "null"] }
       required: [productId, quantity]
     OrderItem:
       type: object
@@ -1518,7 +1660,15 @@ components:
         quantity: { type: integer }
         unitPriceUsd: { type: number }
         subtotalUsd: { type: number }
-      required: [id, productId, productName, quantity, unitPriceUsd, subtotalUsd]
+        baseUnitPriceUsd: { type: ["number", "null"] }
+        markupPercent: { type: ["number", "null"] }
+        merchantSubtotalUsd: { type: ["number", "null"] }
+        platformProfitUsd: { type: ["number", "null"] }
+        basePriceUsd: { type: ["number", "null"] }
+        surchargeUsd: { type: ["number", "null"] }
+        route44ProfitUsd: { type: ["number", "null"] }
+        merchantAmountUsd: { type: ["number", "null"] }
+      required: [id, productId, productName, quantity, unitPriceUsd, subtotalUsd, baseUnitPriceUsd, markupPercent, merchantSubtotalUsd, platformProfitUsd, basePriceUsd, surchargeUsd, route44ProfitUsd, merchantAmountUsd]
     PriceMarkupScope:
       type: string
       enum: [global, category, match]
@@ -1528,7 +1678,7 @@ components:
         id: { type: string, format: uuid }
         scope: { $ref: "#/components/schemas/PriceMarkupScope" }
         matcher: { type: string, maxLength: 120 }
-        markupPercent: { type: number, minimum: 0, maximum: 500 }
+        markupPercent: { type: number, minimum: 0, maximum: 100 }
         isActive: { type: boolean }
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
@@ -1539,7 +1689,7 @@ components:
       properties:
         scope: { $ref: "#/components/schemas/PriceMarkupScope" }
         matcher: { type: string, maxLength: 120 }
-        markupPercent: { type: number, minimum: 0, maximum: 500 }
+        markupPercent: { type: number, minimum: 0, maximum: 100 }
       required: [scope, markupPercent]
     PriceMarkupApplyInput:
       type: object
@@ -1547,7 +1697,7 @@ components:
       properties:
         scope: { $ref: "#/components/schemas/PriceMarkupScope" }
         matcher: { type: string, maxLength: 120 }
-        markupPercent: { type: number, minimum: 0, maximum: 500 }
+        markupPercent: { type: number, minimum: 0, maximum: 100 }
         expectedProductCount: { type: integer, minimum: 0, maximum: 1000 }
         previewToken: { type: string, minLength: 64, maxLength: 64 }
       required: [scope, markupPercent, expectedProductCount, previewToken]
@@ -1602,6 +1752,75 @@ components:
               error: { type: string }
             required: [row, error]
       required: [success, importedCount, errorsCount, errors]
+    PricingRuleInput:
+      type: object
+      additionalProperties: false
+      properties:
+        scope: { type: string, enum: [global, category, match, product] }
+        category: { type: string, minLength: 2, maxLength: 60 }
+        matchText: { type: string, minLength: 2, maxLength: 100 }
+        productId: { type: string, format: uuid }
+        percentage: { type: number, minimum: 0, maximum: 100 }
+      required: [scope, percentage]
+    PricingPreview:
+      type: object
+      properties:
+        matchedCount: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              productId: { type: string }
+              entityType: { type: string, enum: [product, variant] }
+              variantId: { type: ["string", "null"] }
+              name: { type: string }
+              sku: { type: string }
+              basePriceUsd: { type: number }
+              currentMarkupPercent: { type: number }
+              currentPriceUsd: { type: number }
+              nextMarkupPercent: { type: number }
+              nextPriceUsd: { type: number }
+              winningScope: { type: string }
+            required: [productId, entityType, variantId, name, sku, basePriceUsd, currentMarkupPercent, currentPriceUsd, nextMarkupPercent, nextPriceUsd, winningScope]
+      required: [matchedCount, items]
+    PricingRuleHistory:
+      type: object
+      properties:
+        id: { type: string }
+        ruleId: { type: string }
+        actorId: { type: string }
+        scope: { type: string }
+        category: { type: ["string", "null"] }
+        matchText: { type: ["string", "null"] }
+        productId: { type: ["string", "null"] }
+        percentage: { type: number }
+        matchedCount: { type: integer }
+        snapshots:
+          type: array
+          items:
+            type: object
+            properties:
+              productId: { type: string }
+              entityType: { type: string, enum: [product, variant] }
+              variantId: { type: ["string", "null"] }
+              before:
+                type: object
+                properties:
+                  basePriceUsd: { type: number }
+                  markupPercent: { type: number }
+                  priceUsd: { type: number }
+                required: [basePriceUsd, markupPercent, priceUsd]
+              after:
+                type: object
+                properties:
+                  basePriceUsd: { type: number }
+                  markupPercent: { type: number }
+                  priceUsd: { type: number }
+                required: [basePriceUsd, markupPercent, priceUsd]
+            required: [productId, entityType, variantId, before, after]
+        createdAt: { type: string, format: date-time }
+      required: [id, ruleId, actorId, scope, category, matchText, productId, percentage, matchedCount, snapshots, createdAt]
     OrderInput:
       type: object
       additionalProperties: false

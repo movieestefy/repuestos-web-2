@@ -946,6 +946,16 @@ export default function OrderDetailPage() {
                   <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
                     {item.quantity} × {usd(item.unitPriceUsd)}
                   </p>
+                  {item.basePriceUsd !== null && item.basePriceUsd !== undefined && (
+                    <p className="mt-1 text-xs text-muted-foreground" data-testid={`text-order-item-payout-${item.id}`}>
+                      Base {usd(item.basePriceUsd)} · comerciante {usd(item.merchantAmountUsd ?? item.basePriceUsd * item.quantity)}
+                    </p>
+                  )}
+                  {currentUser?.role === 'SUPER_ADMIN' && item.route44ProfitUsd !== null && item.route44ProfitUsd !== undefined && (
+                    <p className="mt-1 text-xs font-medium text-accent" data-testid={`text-order-item-route44-profit-${item.id}`}>
+                      Ganancia RUTA 44: {usd(item.route44ProfitUsd)}
+                    </p>
+                  )}
                 </div>
                 <p className="font-mono text-sm font-medium tabular-nums text-foreground">{usd(item.subtotalUsd)}</p>
               </div>

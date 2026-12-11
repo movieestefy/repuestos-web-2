@@ -14,7 +14,7 @@ export interface PriceMarkupRule {
   matcher: string;
   /**
      * @minimum 0
-     * @maximum 500
+     * @maximum 100
      */
   markupPercent: number;
   isActive: boolean;

@@ -393,6 +393,7 @@ export default function CheckoutPage() {
           items: cart.items.map((item) => ({
             productId: item.product.id,
             quantity: item.quantity,
+            variantId: item.variant?.id ?? null,
           })),
         },
       },

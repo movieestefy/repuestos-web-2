@@ -12,6 +12,12 @@ import {
   useListProducts,
   useUpdateProduct,
   type Product,
+  getListProductVariantsQueryKey,
+  useDeleteProductVariant,
+  useCreateProductVariant,
+  useListProductVariants,
+  useUpdateProductVariant,
+  type ProductVariant,
 } from '@workspace/api-client-react';
 import {
   Boxes,
@@ -40,6 +46,11 @@ import { ErrorState } from '@/components/shared/error-state';
 import { NoticeBar, type Notice } from '@/components/shared/notice-bar';
 import { ProductImageUploader } from '@/components/shared/product-image-uploader';
 import { usd } from '@/lib/formatters';
+
+
+/**
+ * Inventory management page allowing merchants and admins to create, edit, and archive products.
+ */
 
 type ProductFormValues = {
   name: string;
@@ -177,12 +188,12 @@ function ProductEditor({ open, product, pending, onClose, onSave }: ProductEdito
             />
           </label>
           <label className="grid gap-1.5 text-sm font-medium">
-            Precio base USD
+            Precio base USD · tu monto
             <input
               required
               type="number"
               min="0"
-              max="999999999.99"
+              max="99999999.99"
               step="0.01"
               value={values.basePriceUsd}
               onChange={(event) => update('basePriceUsd', Number(event.target.value))}
@@ -193,6 +204,19 @@ function ProductEditor({ open, product, pending, onClose, onSave }: ProductEdito
               El precio público se calcula con el recargo vigente
             </span>
           </label>
+          {product && (
+            <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm sm:col-span-2">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Precio público</span>
+                <strong className="font-mono">{usd(product.priceUsd)}</strong>
+              </div>
+              {product.markupPercent !== null && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Recargo administrativo aplicado: {Number(product.markupPercent).toFixed(2)}%. No editable por el comerciante.
+                </p>
+              )}
+            </div>
+          )}
           <label className="grid gap-1.5 text-sm font-medium">
             Stock
             <input
@@ -304,7 +328,7 @@ function BulkImportDialog({ open, onClose, onSuccess }: BulkImportDialogProps) {
     const csvContent =
       'data:text/csv;charset=utf-8,' +
       encodeURIComponent(
-        'SKU,Nombre,Categoría,Marca,Aplicación,Condición,Precio USD,Stock,Descripción\n' +
+            'SKU,Nombre,Categoría,Marca,Aplicación,Condición,Precio base USD,Stock,Descripción\n' +
           'BER-001,Pistón Estándar 150cc,Motor,Bera,BR 150 / SBR,new,18.50,15,Pistón con aros y pasador original\n' +
           'EMP-002,Juego de Empacaduras Completo,Motor,EmpaqueTech,Bera 150 / Empire 150,new,9.00,25,Juego completo de juntas\n' +
           'PAS-003,Pastillas de Freno Delanteras,Frenos,Brembo,Universal Moto 150-200,new,6.50,40,Pastillas cerámicas de alta fricción\n'
@@ -371,7 +395,7 @@ function BulkImportDialog({ open, onClose, onSuccess }: BulkImportDialogProps) {
             <span>Importación Masiva de Inventario</span>
           </DialogTitle>
           <DialogDescription>
-            Sube un archivo Excel (.xlsx) o CSV con tus repuestos para actualizar precios y existencias en lote.
+            Sube un archivo Excel (.xlsx) o CSV. El precio importado se guarda como tu precio base; Ruta 44 calcula el precio público.
           </DialogDescription>
         </DialogHeader>
 
@@ -468,6 +492,168 @@ function BulkImportDialog({ open, onClose, onSuccess }: BulkImportDialogProps) {
   );
 }
 
+function ProductVariantsDialog({ product, onClose }: { product: Product; onClose: () => void }) {
+  const client = useQueryClient();
+  const listKey = getListProductVariantsQueryKey(product.id);
+  const query = useListProductVariants(product.id, {
+    query: { queryKey: listKey, staleTime: 0 },
+  });
+  const createVariant = useCreateProductVariant();
+  const updateVariant = useUpdateProductVariant();
+  const deleteVariant = useDeleteProductVariant();
+  const [name, setName] = useState('');
+  const [sku, setSku] = useState('');
+  const [basePrice, setBasePrice] = useState('');
+  const [stock, setStock] = useState('');
+  const [editing, setEditing] = useState<ProductVariant | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const pending = createVariant.isPending || updateVariant.isPending;
+
+  const reset = () => {
+    setEditing(null);
+    setName('');
+    setSku('');
+    setBasePrice('');
+    setStock('');
+    setError(null);
+  };
+  const refresh = () => {
+    client.invalidateQueries({ queryKey: listKey });
+    client.invalidateQueries({ queryKey: getListProductsQueryKey() });
+  };
+  const edit = (variant: ProductVariant) => {
+    setEditing(variant);
+    setName(variant.name);
+    setSku(variant.sku);
+    setBasePrice(String(variant.basePriceUsd ?? variant.priceUsd));
+    setStock(String(variant.stock));
+    setError(null);
+  };
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
+    const data = {
+      name: name.trim(),
+      sku: sku.trim(),
+      priceUsd: Number(basePrice),
+      stock: Number(stock),
+    };
+    if (editing) {
+      updateVariant.mutate(
+        {
+          productId: product.id,
+          variantId: editing.id,
+          data: { name: data.name, priceUsd: data.priceUsd, stock: data.stock },
+        },
+        {
+          onSuccess: () => {
+            refresh();
+            reset();
+          },
+          onError: (err: any) => setError(err?.message || 'No se pudo actualizar la variación.'),
+        },
+      );
+    } else {
+      createVariant.mutate(
+        { productId: product.id, data },
+        {
+          onSuccess: () => {
+            refresh();
+            reset();
+          },
+          onError: (err: any) => setError(err?.message || 'No se pudo crear la variación.'),
+        },
+      );
+    }
+  };
+  const archive = (variant: ProductVariant) => {
+    if (!window.confirm(`¿Ocultar la variación ${variant.name}?`)) return;
+    deleteVariant.mutate(
+      { productId: product.id, variantId: variant.id },
+      {
+        onSuccess: refresh,
+        onError: (err: any) => setError(err?.message || 'No se pudo ocultar la variación.'),
+      },
+    );
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Variaciones de {product.name}</DialogTitle>
+          <DialogDescription>
+            Cada variación mantiene su precio base y recibe el recargo público automáticamente.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          {query.isLoading ? (
+            <p className="text-sm text-muted-foreground">Cargando variaciones…</p>
+          ) : query.isError ? (
+            <ErrorState retry={() => query.refetch()} />
+          ) : !query.data?.length ? (
+            <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
+              Este repuesto todavía no tiene variaciones.
+            </p>
+          ) : (
+            <div className="divide-y rounded-lg border border-border">
+              {query.data.map((variant) => (
+                <div key={variant.id} className="flex flex-wrap items-center justify-between gap-3 p-3" data-testid={`row-variant-${variant.id}`}>
+                  <div>
+                    <p className="font-medium">{variant.name} <span className="font-mono text-xs text-muted-foreground">{variant.sku}</span></p>
+                    <p className="text-xs text-muted-foreground">
+                      Base {usd(variant.basePriceUsd ?? variant.priceUsd)} · Público {usd(variant.priceUsd)} · {variant.stock} unid.
+                    </p>
+                  </div>
+                  <div className="flex gap-1">
+                    <Button type="button" size="sm" variant="outline" onClick={() => edit(variant)} data-testid={`button-edit-variant-${variant.id}`}>
+                      <Pencil className="h-3.5 w-3.5" />
+                      Editar
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => archive(variant)} disabled={deleteVariant.isPending} data-testid={`button-hide-variant-${variant.id}`}>
+                      <EyeOff className="h-3.5 w-3.5" />
+                      Ocultar
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <form onSubmit={save} className="grid gap-3 rounded-xl border border-border bg-muted/30 p-4 sm:grid-cols-2">
+          <p className="font-semibold sm:col-span-2">{editing ? 'Editar variación' : 'Agregar variación'}</p>
+          <label className="grid gap-1 text-xs font-medium">
+            Nombre
+            <input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} className="h-9 rounded-md border border-input bg-background px-3" data-testid="input-variant-name" />
+          </label>
+          <label className="grid gap-1 text-xs font-medium">
+            SKU
+            <input required maxLength={60} disabled={Boolean(editing)} value={sku} onChange={(event) => setSku(event.target.value)} className="h-9 rounded-md border border-input bg-background px-3 disabled:opacity-60" data-testid="input-variant-sku" />
+          </label>
+          <label className="grid gap-1 text-xs font-medium">
+            Precio base USD
+            <input required type="number" min="0" max="99999999.99" step="0.01" value={basePrice} onChange={(event) => setBasePrice(event.target.value)} className="h-9 rounded-md border border-input bg-background px-3 font-mono" data-testid="input-variant-base-price" />
+          </label>
+          <label className="grid gap-1 text-xs font-medium">
+            Stock
+            <input required type="number" min="0" max="1000000" step="1" value={stock} onChange={(event) => setStock(event.target.value)} className="h-9 rounded-md border border-input bg-background px-3 font-mono" data-testid="input-variant-stock" />
+          </label>
+          {error && <p className="text-sm text-destructive sm:col-span-2" role="alert" data-testid="text-variant-error">{error}</p>}
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            {editing && <Button type="button" variant="outline" onClick={reset}>Cancelar edición</Button>}
+            <Button type="submit" disabled={pending} data-testid="button-save-variant">
+              {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              {editing ? 'Guardar' : 'Agregar'}
+            </Button>
+          </div>
+        </form>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>Cerrar</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function InventoryPage() {
   const { data: user } = useGetCurrentUser({
     query: { queryKey: getGetCurrentUserQueryKey(), retry: false },
@@ -485,6 +671,7 @@ export default function InventoryPage() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
+  const [variantsProduct, setVariantsProduct] = useState<Product | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const products = query.data?.items ?? [];
@@ -624,8 +811,8 @@ export default function InventoryPage() {
           </div>
         ) : (
           <div key="inventory-table" className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="border-b border-border bg-muted/60 text-xs font-medium text-muted-foreground">
+            <table className="w-full min-w-[860px] text-left text-sm">
+              <thead className="border-b border-border bg-muted/60 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
                 <tr>
                   <th className="px-5 py-4">Repuesto</th>
                   <th className="px-5 py-4">SKU</th>
@@ -674,12 +861,17 @@ export default function InventoryPage() {
                       {product.sku}
                     </td>
                     <td className="px-5 py-4">
-                      <div className="font-mono text-xs tabular-nums text-muted-foreground">
+                      <p className="font-mono text-xs text-muted-foreground">
                         Base {usd(product.basePriceUsd ?? product.priceUsd)}
-                      </div>
-                      <div className="mt-1 font-mono font-semibold tabular-nums text-foreground">
+                      </p>
+                      <p className="font-mono font-bold text-primary">
                         Público {usd(product.priceUsd)}
-                      </div>
+                      </p>
+                      {product.markupPercent !== null && (
+                        <p className="font-mono text-[10px] text-muted-foreground">
+                          Recargo {Number(product.markupPercent).toFixed(2)}%
+                        </p>
+                      )}
                     </td>
                     <td className="px-5 py-4">
                       <span
@@ -704,6 +896,15 @@ export default function InventoryPage() {
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex justify-end gap-1">
+                        <button
+                          type="button"
+                          className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                          onClick={() => setVariantsProduct(product)}
+                          aria-label={`Administrar variaciones de ${product.name}`}
+                          data-testid={`button-variants-${product.id}`}
+                        >
+                          <Boxes className="h-4 w-4" />
+                        </button>
                         <button
                           type="button"
                           className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -739,6 +940,9 @@ export default function InventoryPage() {
         onClose={() => setEditorOpen(false)}
         onSave={saveProduct}
       />
+      {variantsProduct && (
+        <ProductVariantsDialog product={variantsProduct} onClose={() => setVariantsProduct(null)} />
+      )}
 
       <BulkImportDialog
         open={importOpen}

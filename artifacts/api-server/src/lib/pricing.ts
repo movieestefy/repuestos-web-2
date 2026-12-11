@@ -1,4 +1,4 @@
-export const MAX_MARKUP_PERCENT = 500;
+export const MAX_MARKUP_PERCENT = 100;
 export const MAX_BASE_PRICE_USD = 999_999_999.99;
 export const MAX_MARKUP_TARGET_PRODUCTS = 1000;
 

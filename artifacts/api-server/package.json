@@ -8,6 +8,7 @@
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:pricing": "node --test tests/pricing.test.mjs",
     "tsc": "tsc",
     "db:push": "node ../../lib/db/migrate_ratings.mjs && node ../../lib/db/migrate_part_requests.mjs"
   },

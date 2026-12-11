@@ -14,7 +14,13 @@ import {
   ShoppingCart,
   Star,
 } from 'lucide-react';
-import { getGetProductQueryKey, useGetProduct } from '@workspace/api-client-react';
+import {
+  getGetProductQueryKey,
+  getListProductVariantsQueryKey,
+  useGetProduct,
+  useListProductVariants,
+  type ProductVariant,
+} from '@workspace/api-client-react';
 import { usd } from '@/lib/formatters';
 import { useCart } from '@/lib/cart-context';
 import { Button } from '@/components/ui/button';
@@ -27,10 +33,17 @@ export default function ProductPage() {
   const query = useGetProduct(id, {
     query: { enabled: Boolean(id), queryKey: getGetProductQueryKey(id) },
   });
+  const variantsQuery = useListProductVariants(id, {
+    query: {
+      enabled: Boolean(id),
+      queryKey: getListProductVariantsQueryKey(id),
+    },
+  });
   const cart = useCart();
   const [, navigate] = useLocation();
   const [quantity, setQuantity] = useState('1');
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
+  const [selectedVariantId, setSelectedVariantId] = useState('');
 
   if (query.isLoading) {
     return <PageLoader />;
@@ -56,18 +69,22 @@ export default function ProductPage() {
     selectedPhoto && galleryPhotos.includes(selectedPhoto)
       ? selectedPhoto
       : galleryPhotos[0] ?? null;
-  const safeQuantity = Math.max(1, Math.min(product.stock || 1, Number(quantity) || 1));
+  const variants = variantsQuery.data ?? [];
+  const selectedVariant = variants.find((variant) => variant.id === selectedVariantId) ?? null;
+  const availableStock = selectedVariant?.stock ?? product.stock;
+  const publicPriceUsd = selectedVariant?.priceUsd ?? product.priceUsd;
+  const safeQuantity = Math.max(1, Math.min(availableStock || 1, Number(quantity) || 1));
 
   const handleDecrease = () => {
     setQuantity((value) => String(Math.max(1, (Number(value) || 1) - 1)));
   };
 
   const handleIncrease = () => {
-    setQuantity((value) => String(Math.min(product.stock || 1, (Number(value) || 1) + 1)));
+    setQuantity((value) => String(Math.min(availableStock || 1, (Number(value) || 1) + 1)));
   };
 
   const handleAddToCart = () => {
-    cart.add(product, safeQuantity);
+    cart.add(product, safeQuantity, selectedVariant ?? undefined);
     navigate('/cart');
   };
 
@@ -162,34 +179,31 @@ export default function ProductPage() {
               'Pieza seleccionada por comerciantes locales. Confirma compatibilidad antes de pagar.'}
           </p>
 
-          <div className="mt-8 grid max-w-md grid-cols-2 gap-px overflow-hidden rounded-xl border border-card-border bg-border">
-            <div className="bg-card p-5">
-              <p className="text-xs text-muted-foreground">Precio USD</p>
-              <p
-                className="mt-1.5 font-mono text-3xl font-medium tabular-nums text-foreground"
-                data-testid="text-product-price"
-              >
-                {usd(product.priceUsd)}
+          <div className="mt-8 grid max-w-md grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border">
+            <div className="bg-card p-4">
+              <p className="font-mono text-[10px] uppercase tracking-[.15em] text-muted-foreground">Precio USD</p>
+              <p className="mt-1 font-display text-3xl font-bold text-primary" data-testid="text-product-price">
+                {usd(publicPriceUsd)}
               </p>
             </div>
-            <div className="bg-card p-5">
-              <p className="text-xs text-muted-foreground">Disponibilidad</p>
-              <div className="mt-2.5">
-                {product.stock > 5 ? (
+            <div className="bg-card p-4">
+              <p className="font-mono text-[10px] uppercase tracking-[.15em] text-muted-foreground">Disponibilidad</p>
+              <div className="mt-1">
+                {availableStock > 5 ? (
                   <span
                     className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 dark:text-emerald-300"
                     data-testid="badge-product-detail-stock"
                   >
-                    <span className="h-2 w-2 rounded-full bg-emerald-600" />
-                    <span className="tabular-nums">Disponible ({product.stock})</span>
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                    Disponible ({availableStock})
                   </span>
-                ) : product.stock >= 1 ? (
+                ) : availableStock >= 1 ? (
                   <span
                     className="inline-flex items-center gap-1.5 text-sm font-medium text-accent"
                     data-testid="badge-product-detail-stock"
                   >
-                    <span className="h-2 w-2 rounded-full bg-secondary" />
-                    <span className="tabular-nums">Solo quedan {product.stock}</span>
+                    <span className="h-2 w-2 rounded-full bg-amber-500" />
+                    ¡Solo quedan {availableStock}!
                   </span>
                 ) : (
                   <span
@@ -203,6 +217,28 @@ export default function ProductPage() {
               </div>
             </div>
           </div>
+
+          {variants.length > 0 && (
+            <label className="mt-5 grid max-w-md gap-1.5 text-sm font-medium">
+              Presentación
+              <select
+                value={selectedVariantId}
+                onChange={(event) => {
+                  setSelectedVariantId(event.target.value);
+                  setQuantity('1');
+                }}
+                className="h-11 rounded-lg border border-input bg-card px-3 text-sm"
+                data-testid="select-product-variant"
+              >
+                <option value="">Producto estándar · {usd(product.priceUsd)}</option>
+                {variants.map((variant: ProductVariant) => (
+                  <option key={variant.id} value={variant.id} disabled={variant.stock < 1}>
+                    {variant.name} · {usd(variant.priceUsd)} · stock {variant.stock}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           {/* Quantity Controls & Add to Cart */}
           <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -219,7 +255,7 @@ export default function ProductPage() {
               <input
                 type="number"
                 min="1"
-                max={product.stock}
+                max={availableStock}
                 inputMode="numeric"
                 value={quantity}
                 onChange={(event) => setQuantity(event.target.value.replace(/[^0-9]/g, ''))}
@@ -242,8 +278,8 @@ export default function ProductPage() {
             <Button
               type="button"
               size="lg"
-              className="h-11 flex-1 gap-2 rounded-lg px-6 text-sm font-medium active:scale-[0.98] sm:flex-none"
-              disabled={product.stock < 1}
+              className="flex-1 sm:flex-none"
+              disabled={availableStock < 1}
               onClick={handleAddToCart}
               data-testid="button-add-to-cart"
             >

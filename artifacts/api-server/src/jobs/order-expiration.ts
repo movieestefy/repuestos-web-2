@@ -14,6 +14,7 @@ import {
   orderItemsTable,
   ordersTable,
   paymentsTable,
+  productVariantsTable,
   productsTable,
 } from "@workspace/db";
 import { logger } from "../lib/logger";
@@ -85,36 +86,43 @@ export async function expireStaleOrders(): Promise<number> {
           .set({ status: "cancelled" })
           .where(eq(ordersTable.id, order.id));
 
-        // Sort items by productId to maintain consistent lock hierarchy during stock increment
-        const sortedItems = [...items].sort((a, b) => a.productId.localeCompare(b.productId));
+        // Sort by product then variation to maintain a stable lock hierarchy.
+        const sortedItems = [...items].sort((a, b) =>
+          a.productId.localeCompare(b.productId) || (a.variantId ?? "").localeCompare(b.variantId ?? ""),
+        );
 
         // Atomically refund stock for each item
         for (const item of sortedItems) {
-          const [product] = await tx
-            .select()
-            .from(productsTable)
-            .where(eq(productsTable.id, item.productId))
-            .for("update")
-            .limit(1);
-          if (!product) continue;
-          const stockAfter = product.stock + item.quantity;
-          await tx
-            .update(productsTable)
-            .set({
-              stock: stockAfter,
-              updatedAt: new Date(),
-            })
-            .where(and(eq(productsTable.id, item.productId), eq(productsTable.merchantId, product.merchantId)));
-          await tx.insert(merchantInventoryMovementsTable).values({
-            merchantId: product.merchantId,
-            productId: product.id,
-            movementType: "sale_reversal",
-            quantityDelta: item.quantity,
-            stockBefore: product.stock,
-            stockAfter,
-            reason: `Liberación de reserva del pedido ${order.id}`,
-            referenceId: order.id,
-          });
+          if (item.variantId) {
+            await tx.update(productVariantsTable)
+              .set({
+                stock: sql`${productVariantsTable.stock} + ${item.quantity}`,
+                updatedAt: new Date(),
+              })
+              .where(eq(productVariantsTable.id, item.variantId));
+          } else {
+            const [product] = await tx
+              .select()
+              .from(productsTable)
+              .where(eq(productsTable.id, item.productId))
+              .for("update")
+              .limit(1);
+            if (!product) continue;
+            const stockAfter = product.stock + item.quantity;
+            await tx.update(productsTable)
+              .set({ stock: stockAfter, updatedAt: new Date() })
+              .where(and(eq(productsTable.id, item.productId), eq(productsTable.merchantId, product.merchantId)));
+            await tx.insert(merchantInventoryMovementsTable).values({
+              merchantId: product.merchantId,
+              productId: product.id,
+              movementType: "sale_reversal",
+              quantityDelta: item.quantity,
+              stockBefore: product.stock,
+              stockAfter,
+              reason: `Liberación de reserva del pedido ${order.id}`,
+              referenceId: order.id,
+            });
+          }
         }
 
         cancelledCount++;

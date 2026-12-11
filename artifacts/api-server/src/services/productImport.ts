@@ -201,6 +201,8 @@ export async function parseProductFile(
       raw["Precio"] ??
       raw["precio"] ??
       raw["priceUsd"] ??
+      raw["Precio base USD"] ??
+      raw["precio base usd"] ??
       raw["USD"] ??
       raw["Precio ($)"];
     const rawPriceString = String(rawPrice).trim().replace(/[$\s]/g, "");

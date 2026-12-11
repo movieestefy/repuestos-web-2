@@ -96,6 +96,53 @@ export const productsTable = pgTable("products", {
   ),
 }));
 
+export const productVariantsTable = pgTable("product_variants", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  productId: uuid("product_id").notNull(),
+  name: text("name").notNull(),
+  sku: text("sku").notNull(),
+  basePriceUsd: numeric("base_price_usd", { precision: 14, scale: 2, mode: "number" }).notNull(),
+  markupPercent: numeric("markup_percent", { precision: 5, scale: 2, mode: "number" }).notNull().default(0),
+  priceUsd: numeric("price_usd", { precision: 14, scale: 2, mode: "number" }).notNull(),
+  stock: integer("stock").notNull().default(0),
+  isVisible: boolean("is_visible").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  productSkuUnique: uniqueIndex("product_variants_product_sku_unique").on(table.productId, table.sku),
+  productIdIdx: index("product_variants_product_id_idx").on(table.productId),
+}));
+
+export const pricingRulesTable = pgTable("pricing_rules", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  scope: text("scope").notNull(),
+  category: text("category"),
+  matchText: text("match_text"),
+  productId: uuid("product_id"),
+  percentage: numeric("percentage", { precision: 5, scale: 2, mode: "number" }).notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const pricingRuleEventsTable = pgTable("pricing_rule_events", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  ruleId: uuid("rule_id").notNull(),
+  actorId: text("actor_id").notNull(),
+  matchedCount: integer("matched_count").notNull(),
+  snapshots: jsonb("snapshots").$type<Array<{
+    productId: string;
+    entityType: "product" | "variant";
+    variantId: string | null;
+    before: { basePriceUsd: number; markupPercent: number; priceUsd: number };
+    after: { basePriceUsd: number; markupPercent: number; priceUsd: number };
+  }>>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  ruleIdIdx: index("pricing_rule_events_rule_id_idx").on(table.ruleId),
+  createdAtIdx: index("pricing_rule_events_created_at_idx").on(table.createdAt),
+}));
+
 export const ordersTable = pgTable("orders", {
   id: uuid("id").defaultRandom().primaryKey(),
   customerId: text("customer_id"),
@@ -120,6 +167,7 @@ export const orderItemsTable = pgTable("order_items", {
   id: uuid("id").defaultRandom().primaryKey(),
   orderId: uuid("order_id").notNull(),
   productId: uuid("product_id").notNull(),
+  variantId: uuid("variant_id"),
   merchantId: uuid("merchant_id"),
   productName: text("product_name").notNull(),
   quantity: integer("quantity").notNull(),
@@ -128,6 +176,10 @@ export const orderItemsTable = pgTable("order_items", {
   baseUnitPriceUsd: numeric("base_unit_price_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
   markupPercent: numeric("markup_percent", { precision: 6, scale: 2, mode: "number" }).notNull().default(0),
   merchantSubtotalUsd: numeric("merchant_subtotal_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
+  basePriceUsd: numeric("base_price_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
+  surchargeUsd: numeric("surcharge_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
+  route44ProfitUsd: numeric("route44_profit_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
+  merchantAmountUsd: numeric("merchant_amount_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
   platformProfitUsd: numeric("platform_profit_usd", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
 }, (table) => ({
   orderItemsMerchantIdIdx: index("order_items_merchant_id_idx").on(table.merchantId),
@@ -272,6 +324,7 @@ export const insertUserSchema = createInsertSchema(usersTable).omit({ createdAt:
 export const insertMerchantSchema = createInsertSchema(merchantsTable).omit({ id: true, createdAt: true });
 export const insertExchangeRateSchema = createInsertSchema(exchangeRatesTable).omit({ id: true, createdAt: true });
 export const insertProductSchema = createInsertSchema(productsTable).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertProductVariantSchema = createInsertSchema(productVariantsTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertOrderSchema = createInsertSchema(ordersTable).omit({ id: true, createdAt: true });
 export const insertOrderItemSchema = createInsertSchema(orderItemsTable).omit({ id: true });
 export const insertPaymentSchema = createInsertSchema(paymentsTable).omit({ id: true, createdAt: true });
@@ -297,6 +350,8 @@ export type User = typeof usersTable.$inferSelect;
 export type Merchant = typeof merchantsTable.$inferSelect;
 export type ExchangeRate = typeof exchangeRatesTable.$inferSelect;
 export type Product = typeof productsTable.$inferSelect;
+export type ProductVariant = typeof productVariantsTable.$inferSelect;
+export type PricingRule = typeof pricingRulesTable.$inferSelect;
 export type Order = typeof ordersTable.$inferSelect;
 export type OrderItem = typeof orderItemsTable.$inferSelect;
 export type Payment = typeof paymentsTable.$inferSelect;

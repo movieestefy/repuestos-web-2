@@ -1,1 +1,1 @@
-- [Marketplace architecture](marketplace-decisions.md) — keep auth/ownership checks server-side and preserve historical payment and exchange-rate invariants.
+- [Marketplace pricing and safety](marketplace-decisions.md) — keep auth/ownership server-side and preserve historical pricing, payout, and exchange-rate snapshots.

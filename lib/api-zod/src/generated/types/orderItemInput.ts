@@ -13,4 +13,6 @@ export interface OrderItemInput {
      * @maximum 20
      */
   quantity: number;
+  /** @nullable */
+  variantId?: string | null;
 }

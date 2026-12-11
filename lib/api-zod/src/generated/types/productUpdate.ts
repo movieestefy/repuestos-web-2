@@ -22,7 +22,7 @@ export interface ProductUpdate {
   description?: string;
   /**
      * @minimum 0
-     * @maximum 999999999.99
+     * @maximum 99999999.99
      */
   basePriceUsd?: number;
   /**

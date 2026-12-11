@@ -1,6 +1,6 @@
 import "dotenv/config";
 import app from "./app";
-import { pool } from "@workspace/db";
+import { ensurePricingSchema, pool } from "@workspace/db";
 import { logger } from "./lib/logger";
 import { ensureMarketplaceSeed } from "./lib/seed";
 import { startOrderExpirationJob } from "./jobs/order-expiration";
@@ -17,7 +17,8 @@ process.on("unhandledRejection", (reason) => {
   logger.error({ reason }, "Unhandled promise rejection detected in server process");
 });
 
-ensureMarketplaceSeed()
+ensurePricingSchema()
+  .then(() => ensureMarketplaceSeed())
   .then(() => {
     const server = app.listen(port, (err) => {
       if (err) {

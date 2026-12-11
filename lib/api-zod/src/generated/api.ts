@@ -89,7 +89,15 @@ export const GetDashboardSummaryResponse = zod.object({
   "productName": zod.string(),
   "quantity": zod.number().int(),
   "unitPriceUsd": zod.number(),
-  "subtotalUsd": zod.number()
+  "subtotalUsd": zod.number(),
+  "baseUnitPriceUsd": zod.number().nullable(),
+  "markupPercent": zod.number().nullable(),
+  "merchantSubtotalUsd": zod.number().nullable(),
+  "platformProfitUsd": zod.number().nullable(),
+  "basePriceUsd": zod.number().nullable(),
+  "surchargeUsd": zod.number().nullable(),
+  "route44ProfitUsd": zod.number().nullable(),
+  "merchantAmountUsd": zod.number().nullable()
 })),
   "payment": zod.union([zod.null(),zod.object({
   "id": zod.string(),
@@ -201,11 +209,6 @@ export const ListProductsQueryParams = zod.object({
   "merchantId": zod.coerce.string().optional()
 })
 
-export const listProductsResponseItemsItemBasePriceUsdMin = 0;
-
-export const listProductsResponseItemsItemMarkupPercentMin = 0;
-export const listProductsResponseItemsItemMarkupPercentMax = 500;
-
 export const listProductsResponseItemsItemGalleryUrlsItemMax = 300;
 
 export const listProductsResponseItemsItemGalleryUrlsMax = 6;
@@ -224,8 +227,8 @@ export const ListProductsResponse = zod.object({
   "category": zod.string(),
   "description": zod.string(),
   "priceUsd": zod.number(),
-  "basePriceUsd": zod.number().min(listProductsResponseItemsItemBasePriceUsdMin).optional(),
-  "markupPercent": zod.number().min(listProductsResponseItemsItemMarkupPercentMin).max(listProductsResponseItemsItemMarkupPercentMax).optional(),
+  "basePriceUsd": zod.number().nullable(),
+  "markupPercent": zod.number().nullable(),
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
   "galleryUrls": zod.array(zod.string().max(listProductsResponseItemsItemGalleryUrlsItemMax)).max(listProductsResponseItemsItemGalleryUrlsMax).optional(),
@@ -253,7 +256,7 @@ export const createProductBodyCategoryMax = 60;
 export const createProductBodyDescriptionMax = 1000;
 
 export const createProductBodyBasePriceUsdMin = 0;
-export const createProductBodyBasePriceUsdMax = 999999999.99;
+export const createProductBodyBasePriceUsdMax = 99999999.99;
 
 export const createProductBodyStockMin = 0;
 export const createProductBodyStockMax = 1000000;
@@ -279,11 +282,6 @@ export const CreateProductBody = zod.object({
   "condition": zod.enum(['new', 'used', 'refurbished'])
 })
 
-export const createProductResponseBasePriceUsdMin = 0;
-
-export const createProductResponseMarkupPercentMin = 0;
-export const createProductResponseMarkupPercentMax = 500;
-
 export const createProductResponseGalleryUrlsItemMax = 300;
 
 export const createProductResponseGalleryUrlsMax = 6;
@@ -301,8 +299,8 @@ export const CreateProductResponse = zod.object({
   "category": zod.string(),
   "description": zod.string(),
   "priceUsd": zod.number(),
-  "basePriceUsd": zod.number().min(createProductResponseBasePriceUsdMin).optional(),
-  "markupPercent": zod.number().min(createProductResponseMarkupPercentMin).max(createProductResponseMarkupPercentMax).optional(),
+  "basePriceUsd": zod.number().nullable(),
+  "markupPercent": zod.number().nullable(),
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
   "galleryUrls": zod.array(zod.string().max(createProductResponseGalleryUrlsItemMax)).max(createProductResponseGalleryUrlsMax).optional(),
@@ -317,11 +315,6 @@ export const CreateProductResponse = zod.object({
 export const GetProductParams = zod.object({
   "productId": zod.coerce.string()
 })
-
-export const getProductResponseBasePriceUsdMin = 0;
-
-export const getProductResponseMarkupPercentMin = 0;
-export const getProductResponseMarkupPercentMax = 500;
 
 export const getProductResponseGalleryUrlsItemMax = 300;
 
@@ -340,8 +333,8 @@ export const GetProductResponse = zod.object({
   "category": zod.string(),
   "description": zod.string(),
   "priceUsd": zod.number(),
-  "basePriceUsd": zod.number().min(getProductResponseBasePriceUsdMin).optional(),
-  "markupPercent": zod.number().min(getProductResponseMarkupPercentMin).max(getProductResponseMarkupPercentMax).optional(),
+  "basePriceUsd": zod.number().nullable(),
+  "markupPercent": zod.number().nullable(),
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
   "galleryUrls": zod.array(zod.string().max(getProductResponseGalleryUrlsItemMax)).max(getProductResponseGalleryUrlsMax).optional(),
@@ -366,7 +359,7 @@ export const updateProductBodyCategoryMax = 60;
 export const updateProductBodyDescriptionMax = 1000;
 
 export const updateProductBodyBasePriceUsdMin = 0;
-export const updateProductBodyBasePriceUsdMax = 999999999.99;
+export const updateProductBodyBasePriceUsdMax = 99999999.99;
 
 export const updateProductBodyStockMin = 0;
 export const updateProductBodyStockMax = 1000000;
@@ -391,11 +384,6 @@ export const UpdateProductBody = zod.object({
   "condition": zod.enum(['new', 'used', 'refurbished']).optional()
 })
 
-export const updateProductResponseBasePriceUsdMin = 0;
-
-export const updateProductResponseMarkupPercentMin = 0;
-export const updateProductResponseMarkupPercentMax = 500;
-
 export const updateProductResponseGalleryUrlsItemMax = 300;
 
 export const updateProductResponseGalleryUrlsMax = 6;
@@ -413,8 +401,8 @@ export const UpdateProductResponse = zod.object({
   "category": zod.string(),
   "description": zod.string(),
   "priceUsd": zod.number(),
-  "basePriceUsd": zod.number().min(updateProductResponseBasePriceUsdMin).optional(),
-  "markupPercent": zod.number().min(updateProductResponseMarkupPercentMin).max(updateProductResponseMarkupPercentMax).optional(),
+  "basePriceUsd": zod.number().nullable(),
+  "markupPercent": zod.number().nullable(),
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
   "galleryUrls": zod.array(zod.string().max(updateProductResponseGalleryUrlsItemMax)).max(updateProductResponseGalleryUrlsMax).optional(),
@@ -431,6 +419,238 @@ export const DeleteProductParams = zod.object({
 })
 
 export const DeleteProductResponse = zod.void()
+
+
+/**
+ * @summary List visible product variations
+ */
+export const ListProductVariantsParams = zod.object({
+  "productId": zod.coerce.string()
+})
+
+export const ListProductVariantsResponseItem = zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "name": zod.string(),
+  "sku": zod.string(),
+  "priceUsd": zod.number(),
+  "basePriceUsd": zod.number().nullable(),
+  "markupPercent": zod.number().nullable(),
+  "stock": zod.number().int(),
+  "isVisible": zod.boolean()
+})
+export const ListProductVariantsResponse = zod.array(ListProductVariantsResponseItem)
+
+
+/**
+ * @summary Add a variation to a merchant product
+ */
+export const CreateProductVariantParams = zod.object({
+  "productId": zod.coerce.string()
+})
+
+export const createProductVariantBodyNameMax = 100;
+
+export const createProductVariantBodySkuMax = 60;
+
+export const createProductVariantBodyPriceUsdMin = 0;
+export const createProductVariantBodyPriceUsdMax = 99999999.99;
+
+export const createProductVariantBodyStockMin = 0;
+export const createProductVariantBodyStockMax = 1000000;
+
+
+
+export const CreateProductVariantBody = zod.object({
+  "name": zod.string().min(1).max(createProductVariantBodyNameMax),
+  "sku": zod.string().min(1).max(createProductVariantBodySkuMax),
+  "priceUsd": zod.number().min(createProductVariantBodyPriceUsdMin).max(createProductVariantBodyPriceUsdMax).describe('Merchant-reported base price.'),
+  "stock": zod.number().int().min(createProductVariantBodyStockMin).max(createProductVariantBodyStockMax)
+})
+
+export const CreateProductVariantResponse = zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "name": zod.string(),
+  "sku": zod.string(),
+  "priceUsd": zod.number(),
+  "basePriceUsd": zod.number().nullable(),
+  "markupPercent": zod.number().nullable(),
+  "stock": zod.number().int(),
+  "isVisible": zod.boolean()
+})
+
+
+/**
+ * @summary Update a merchant product variation
+ */
+export const UpdateProductVariantParams = zod.object({
+  "productId": zod.coerce.string(),
+  "variantId": zod.coerce.string()
+})
+
+export const updateProductVariantBodyNameMax = 100;
+
+export const updateProductVariantBodyPriceUsdMin = 0;
+export const updateProductVariantBodyPriceUsdMax = 99999999.99;
+
+export const updateProductVariantBodyStockMin = 0;
+export const updateProductVariantBodyStockMax = 1000000;
+
+
+
+export const UpdateProductVariantBody = zod.object({
+  "name": zod.string().min(1).max(updateProductVariantBodyNameMax).optional(),
+  "priceUsd": zod.number().min(updateProductVariantBodyPriceUsdMin).max(updateProductVariantBodyPriceUsdMax).optional().describe('Merchant-reported base price.'),
+  "stock": zod.number().int().min(updateProductVariantBodyStockMin).max(updateProductVariantBodyStockMax).optional()
+})
+
+export const UpdateProductVariantResponse = zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "name": zod.string(),
+  "sku": zod.string(),
+  "priceUsd": zod.number(),
+  "basePriceUsd": zod.number().nullable(),
+  "markupPercent": zod.number().nullable(),
+  "stock": zod.number().int(),
+  "isVisible": zod.boolean()
+})
+
+
+/**
+ * @summary Hide a product variation
+ */
+export const DeleteProductVariantParams = zod.object({
+  "productId": zod.coerce.string(),
+  "variantId": zod.coerce.string()
+})
+
+export const DeleteProductVariantResponse = zod.void()
+
+
+/**
+ * @summary Preview a price rule without applying it
+ */
+export const previewPricingRuleBodyCategoryMin = 2;
+export const previewPricingRuleBodyCategoryMax = 60;
+
+export const previewPricingRuleBodyMatchTextMin = 2;
+export const previewPricingRuleBodyMatchTextMax = 100;
+
+export const previewPricingRuleBodyPercentageMin = 0;
+export const previewPricingRuleBodyPercentageMax = 100;
+
+
+
+export const PreviewPricingRuleBody = zod.object({
+  "scope": zod.enum(['global', 'category', 'match', 'product']),
+  "category": zod.string().min(previewPricingRuleBodyCategoryMin).max(previewPricingRuleBodyCategoryMax).optional(),
+  "matchText": zod.string().min(previewPricingRuleBodyMatchTextMin).max(previewPricingRuleBodyMatchTextMax).optional(),
+  "productId": zod.string().uuid().optional(),
+  "percentage": zod.number().min(previewPricingRuleBodyPercentageMin).max(previewPricingRuleBodyPercentageMax)
+})
+
+export const PreviewPricingRuleResponse = zod.object({
+  "matchedCount": zod.number().int(),
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "entityType": zod.enum(['product', 'variant']),
+  "variantId": zod.string().nullable(),
+  "name": zod.string(),
+  "sku": zod.string(),
+  "basePriceUsd": zod.number(),
+  "currentMarkupPercent": zod.number(),
+  "currentPriceUsd": zod.number(),
+  "nextMarkupPercent": zod.number(),
+  "nextPriceUsd": zod.number(),
+  "winningScope": zod.string()
+}))
+})
+
+
+/**
+ * @summary Apply a price rule and record its audit snapshots
+ */
+export const applyPricingRuleBodyCategoryMin = 2;
+export const applyPricingRuleBodyCategoryMax = 60;
+
+export const applyPricingRuleBodyMatchTextMin = 2;
+export const applyPricingRuleBodyMatchTextMax = 100;
+
+export const applyPricingRuleBodyPercentageMin = 0;
+export const applyPricingRuleBodyPercentageMax = 100;
+
+
+
+export const ApplyPricingRuleBody = zod.object({
+  "scope": zod.enum(['global', 'category', 'match', 'product']),
+  "category": zod.string().min(applyPricingRuleBodyCategoryMin).max(applyPricingRuleBodyCategoryMax).optional(),
+  "matchText": zod.string().min(applyPricingRuleBodyMatchTextMin).max(applyPricingRuleBodyMatchTextMax).optional(),
+  "productId": zod.string().uuid().optional(),
+  "percentage": zod.number().min(applyPricingRuleBodyPercentageMin).max(applyPricingRuleBodyPercentageMax)
+})
+
+export const ApplyPricingRuleResponse = zod.object({
+  "id": zod.string(),
+  "ruleId": zod.string(),
+  "actorId": zod.string(),
+  "scope": zod.string(),
+  "category": zod.string().nullable(),
+  "matchText": zod.string().nullable(),
+  "productId": zod.string().nullable(),
+  "percentage": zod.number(),
+  "matchedCount": zod.number().int(),
+  "snapshots": zod.array(zod.object({
+  "productId": zod.string(),
+  "entityType": zod.enum(['product', 'variant']),
+  "variantId": zod.string().nullable(),
+  "before": zod.object({
+  "basePriceUsd": zod.number(),
+  "markupPercent": zod.number(),
+  "priceUsd": zod.number()
+}),
+  "after": zod.object({
+  "basePriceUsd": zod.number(),
+  "markupPercent": zod.number(),
+  "priceUsd": zod.number()
+})
+})),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List applied price rules and audit snapshots
+ */
+export const ListPricingRuleHistoryResponseItem = zod.object({
+  "id": zod.string(),
+  "ruleId": zod.string(),
+  "actorId": zod.string(),
+  "scope": zod.string(),
+  "category": zod.string().nullable(),
+  "matchText": zod.string().nullable(),
+  "productId": zod.string().nullable(),
+  "percentage": zod.number(),
+  "matchedCount": zod.number().int(),
+  "snapshots": zod.array(zod.object({
+  "productId": zod.string(),
+  "entityType": zod.enum(['product', 'variant']),
+  "variantId": zod.string().nullable(),
+  "before": zod.object({
+  "basePriceUsd": zod.number(),
+  "markupPercent": zod.number(),
+  "priceUsd": zod.number()
+}),
+  "after": zod.object({
+  "basePriceUsd": zod.number(),
+  "markupPercent": zod.number(),
+  "priceUsd": zod.number()
+})
+})),
+  "createdAt": zod.coerce.date()
+})
+export const ListPricingRuleHistoryResponse = zod.array(ListPricingRuleHistoryResponseItem)
 
 
 /**
@@ -468,7 +688,15 @@ export const ListOrdersResponse = zod.object({
   "productName": zod.string(),
   "quantity": zod.number().int(),
   "unitPriceUsd": zod.number(),
-  "subtotalUsd": zod.number()
+  "subtotalUsd": zod.number(),
+  "baseUnitPriceUsd": zod.number().nullable(),
+  "markupPercent": zod.number().nullable(),
+  "merchantSubtotalUsd": zod.number().nullable(),
+  "platformProfitUsd": zod.number().nullable(),
+  "basePriceUsd": zod.number().nullable(),
+  "surchargeUsd": zod.number().nullable(),
+  "route44ProfitUsd": zod.number().nullable(),
+  "merchantAmountUsd": zod.number().nullable()
 })),
   "payment": zod.union([zod.null(),zod.object({
   "id": zod.string(),
@@ -543,7 +771,8 @@ export const createOrderBodyIdempotencyKeyMax = 128;
 export const CreateOrderBody = zod.object({
   "items": zod.array(zod.object({
   "productId": zod.string(),
-  "quantity": zod.number().int().min(1).max(createOrderBodyItemsItemQuantityMax)
+  "quantity": zod.number().int().min(1).max(createOrderBodyItemsItemQuantityMax),
+  "variantId": zod.string().nullish()
 })).min(1).max(createOrderBodyItemsMax),
   "customerName": zod.string().min(createOrderBodyCustomerNameMin).max(createOrderBodyCustomerNameMax),
   "customerPhone": zod.string().min(createOrderBodyCustomerPhoneMin).max(createOrderBodyCustomerPhoneMax),
@@ -570,7 +799,15 @@ export const CreateOrderResponse = zod.object({
   "productName": zod.string(),
   "quantity": zod.number().int(),
   "unitPriceUsd": zod.number(),
-  "subtotalUsd": zod.number()
+  "subtotalUsd": zod.number(),
+  "baseUnitPriceUsd": zod.number().nullable(),
+  "markupPercent": zod.number().nullable(),
+  "merchantSubtotalUsd": zod.number().nullable(),
+  "platformProfitUsd": zod.number().nullable(),
+  "basePriceUsd": zod.number().nullable(),
+  "surchargeUsd": zod.number().nullable(),
+  "route44ProfitUsd": zod.number().nullable(),
+  "merchantAmountUsd": zod.number().nullable()
 })),
   "payment": zod.union([zod.null(),zod.object({
   "id": zod.string(),
@@ -639,7 +876,15 @@ export const GetOrderResponse = zod.object({
   "productName": zod.string(),
   "quantity": zod.number().int(),
   "unitPriceUsd": zod.number(),
-  "subtotalUsd": zod.number()
+  "subtotalUsd": zod.number(),
+  "baseUnitPriceUsd": zod.number().nullable(),
+  "markupPercent": zod.number().nullable(),
+  "merchantSubtotalUsd": zod.number().nullable(),
+  "platformProfitUsd": zod.number().nullable(),
+  "basePriceUsd": zod.number().nullable(),
+  "surchargeUsd": zod.number().nullable(),
+  "route44ProfitUsd": zod.number().nullable(),
+  "merchantAmountUsd": zod.number().nullable()
 })),
   "payment": zod.union([zod.null(),zod.object({
   "id": zod.string(),
@@ -712,7 +957,15 @@ export const UpdateOrderStatusResponse = zod.object({
   "productName": zod.string(),
   "quantity": zod.number().int(),
   "unitPriceUsd": zod.number(),
-  "subtotalUsd": zod.number()
+  "subtotalUsd": zod.number(),
+  "baseUnitPriceUsd": zod.number().nullable(),
+  "markupPercent": zod.number().nullable(),
+  "merchantSubtotalUsd": zod.number().nullable(),
+  "platformProfitUsd": zod.number().nullable(),
+  "basePriceUsd": zod.number().nullable(),
+  "surchargeUsd": zod.number().nullable(),
+  "route44ProfitUsd": zod.number().nullable(),
+  "merchantAmountUsd": zod.number().nullable()
 })),
   "payment": zod.union([zod.null(),zod.object({
   "id": zod.string(),
@@ -1049,7 +1302,7 @@ export const UpdateUserRoleResponse = zod.object({
 export const listPriceMarkupRulesResponseMatcherMax = 120;
 
 export const listPriceMarkupRulesResponseMarkupPercentMin = 0;
-export const listPriceMarkupRulesResponseMarkupPercentMax = 500;
+export const listPriceMarkupRulesResponseMarkupPercentMax = 100;
 
 
 
@@ -1071,7 +1324,7 @@ export const ListPriceMarkupRulesResponse = zod.array(ListPriceMarkupRulesRespon
 export const previewPriceMarkupBodyMatcherMax = 120;
 
 export const previewPriceMarkupBodyMarkupPercentMin = 0;
-export const previewPriceMarkupBodyMarkupPercentMax = 500;
+export const previewPriceMarkupBodyMarkupPercentMax = 100;
 
 
 
@@ -1109,7 +1362,7 @@ export const PreviewPriceMarkupResponse = zod.object({
 export const applyPriceMarkupBodyMatcherMax = 120;
 
 export const applyPriceMarkupBodyMarkupPercentMin = 0;
-export const applyPriceMarkupBodyMarkupPercentMax = 500;
+export const applyPriceMarkupBodyMarkupPercentMax = 100;
 
 export const applyPriceMarkupBodyExpectedProductCountMin = 0;
 export const applyPriceMarkupBodyExpectedProductCountMax = 1000;
@@ -1130,7 +1383,7 @@ export const ApplyPriceMarkupBody = zod.object({
 export const applyPriceMarkupResponseRuleMatcherMax = 120;
 
 export const applyPriceMarkupResponseRuleMarkupPercentMin = 0;
-export const applyPriceMarkupResponseRuleMarkupPercentMax = 500;
+export const applyPriceMarkupResponseRuleMarkupPercentMax = 100;
 
 
 
@@ -1261,11 +1514,6 @@ export const ListMerchantProductsQueryParams = zod.object({
   "pageSize": zod.coerce.number().int().min(1).max(listMerchantProductsQueryPageSizeMax).default(listMerchantProductsQueryPageSizeDefault)
 })
 
-export const listMerchantProductsResponseItemsItemBasePriceUsdMin = 0;
-
-export const listMerchantProductsResponseItemsItemMarkupPercentMin = 0;
-export const listMerchantProductsResponseItemsItemMarkupPercentMax = 500;
-
 export const listMerchantProductsResponseItemsItemGalleryUrlsItemMax = 300;
 
 export const listMerchantProductsResponseItemsItemGalleryUrlsMax = 6;
@@ -1284,8 +1532,8 @@ export const ListMerchantProductsResponse = zod.object({
   "category": zod.string(),
   "description": zod.string(),
   "priceUsd": zod.number(),
-  "basePriceUsd": zod.number().min(listMerchantProductsResponseItemsItemBasePriceUsdMin).optional(),
-  "markupPercent": zod.number().min(listMerchantProductsResponseItemsItemMarkupPercentMin).max(listMerchantProductsResponseItemsItemMarkupPercentMax).optional(),
+  "basePriceUsd": zod.number().nullable(),
+  "markupPercent": zod.number().nullable(),
   "stock": zod.number().int(),
   "imageUrl": zod.string().nullable(),
   "galleryUrls": zod.array(zod.string().max(listMerchantProductsResponseItemsItemGalleryUrlsItemMax)).max(listMerchantProductsResponseItemsItemGalleryUrlsMax).optional(),

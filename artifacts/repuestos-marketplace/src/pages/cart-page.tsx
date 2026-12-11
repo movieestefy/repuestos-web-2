@@ -16,7 +16,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { getGetTodayRateQueryKey, useGetTodayRate, type Product } from '@workspace/api-client-react';
+import { getGetTodayRateQueryKey, useGetTodayRate, type Product, type ProductVariant } from '@workspace/api-client-react';
 import { bs, usd } from '@/lib/formatters';
 import { useCart } from '@/lib/cart-context';
 import { EmptyState } from '@/components/shared/empty-state';
@@ -24,23 +24,31 @@ import { ProductVisual } from '@/components/shared/product-visual';
 
 interface CartRowProps {
   product: Product;
+  variant?: ProductVariant;
   quantity: number;
 }
 
-function CartItemRow({ product, quantity }: CartRowProps) {
+/**
+ * Individual cart item row supporting keyboard and button quantity modifications.
+ */
+function CartItemRow({ product, variant, quantity }: CartRowProps) {
   const cart = useCart();
   const [localQty, setLocalQty] = useState(String(quantity));
+  const lineId = `${product.id}${variant ? `-${variant.id}` : ''}`;
+  const maxStock = variant?.stock ?? product.stock;
+  const unitPriceUsd = variant?.priceUsd ?? product.priceUsd;
+  const itemName = variant ? `${product.name} · ${variant.name}` : product.name;
 
   useEffect(() => {
     setLocalQty(String(quantity));
   }, [quantity]);
 
   const handleDecrease = () => {
-    cart.update(product.id, quantity - 1);
+    cart.update(product.id, quantity - 1, variant?.id);
   };
 
   const handleIncrease = () => {
-    cart.update(product.id, quantity + 1);
+    cart.update(product.id, quantity + 1, variant?.id);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -48,20 +56,20 @@ function CartItemRow({ product, quantity }: CartRowProps) {
     setLocalQty(val);
     const num = Number(val);
     if (num >= 1) {
-      cart.update(product.id, Math.min(product.stock, num));
+      cart.update(product.id, Math.min(maxStock, num), variant?.id);
     }
   };
 
   const handleBlur = () => {
-    const num = Math.min(product.stock, Math.max(1, Number(localQty) || 1));
+    const num = Math.min(maxStock, Math.max(1, Number(localQty) || 1));
     setLocalQty(String(num));
-    cart.update(product.id, num);
+    cart.update(product.id, num, variant?.id);
   };
 
   return (
     <div
-      className="flex gap-4 rounded-xl border border-card-border bg-card p-4 shadow-2xs sm:p-5"
-      data-testid={`row-cart-${product.id}`}
+      className="flex gap-4 rounded-2xl border border-card-border bg-card p-4 shadow-xs sm:p-5"
+      data-testid={`row-cart-${lineId}`}
     >
       <div className="w-24 shrink-0 overflow-hidden rounded-lg sm:w-32">
         <ProductVisual product={product} />
@@ -77,9 +85,11 @@ function CartItemRow({ product, quantity }: CartRowProps) {
               className="mt-1 block font-display text-base font-medium leading-snug text-foreground transition-colors duration-150 hover:text-accent sm:text-lg"
               data-testid={`link-cart-product-${product.id}`}
             >
-              {product.name}
+              {itemName}
             </Link>
             <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+              {variant && <span className="font-medium text-accent">{variant.sku} · {variant.name}</span>}
+              {variant && <span>·</span>}
               <span>Comercio verificado</span>
               <span>·</span>
               <Star className="h-3.5 w-3.5 fill-secondary text-secondary" strokeWidth={1.5} />
@@ -91,9 +101,9 @@ function CartItemRow({ product, quantity }: CartRowProps) {
           <button
             type="button"
             className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive"
-            onClick={() => cart.remove(product.id)}
-            aria-label={`Eliminar ${product.name}`}
-            data-testid={`button-remove-cart-${product.id}`}
+            onClick={() => cart.remove(product.id, variant?.id)}
+            aria-label={`Eliminar ${itemName}`}
+            data-testid={`button-remove-cart-${lineId}`}
           >
             <Trash2 className="h-4 w-4" strokeWidth={1.5} />
           </button>
@@ -106,39 +116,37 @@ function CartItemRow({ product, quantity }: CartRowProps) {
               className="grid h-9 w-9 place-items-center text-muted-foreground transition-colors duration-150 hover:text-foreground"
               onClick={handleDecrease}
               aria-label="Disminuir cantidad"
-              data-testid={`button-decrease-cart-${product.id}`}
+              data-testid={`button-decrease-cart-${lineId}`}
             >
               <Minus className="h-4 w-4" strokeWidth={1.5} />
             </button>
             <input
               type="number"
               min="1"
-              max={product.stock}
+              max={maxStock}
               inputMode="numeric"
               value={localQty}
               onChange={handleChange}
               onBlur={handleBlur}
               className="h-9 w-12 bg-transparent text-center font-mono text-sm tabular-nums text-foreground outline-none"
               aria-label={`Cantidad de ${product.name}`}
-              data-testid={`input-cart-quantity-${product.id}`}
+              data-testid={`input-cart-quantity-${lineId}`}
             />
             <button
               type="button"
               className="grid h-9 w-9 place-items-center text-muted-foreground transition-colors duration-150 hover:text-foreground"
               onClick={handleIncrease}
               aria-label="Aumentar cantidad"
-              data-testid={`button-increase-cart-${product.id}`}
+              data-testid={`button-increase-cart-${lineId}`}
             >
               <Plus className="h-4 w-4" strokeWidth={1.5} />
             </button>
           </div>
 
           <div className="text-right">
-            <p className="font-mono text-base font-medium tabular-nums text-foreground">
-              {usd(product.priceUsd * quantity)}
-            </p>
-            <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
-              {quantity} × {usd(product.priceUsd)}
+            <p className="font-mono font-bold">{usd(unitPriceUsd * quantity)}</p>
+            <p className="text-xs text-muted-foreground">
+              {quantity} × {usd(unitPriceUsd)}
             </p>
           </div>
         </div>
@@ -197,8 +205,8 @@ export default function CartPage() {
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-3">
-          {cart.items.map(({ product, quantity }) => (
-            <CartItemRow key={product.id} product={product} quantity={quantity} />
+          {cart.items.map(({ product, variant, quantity }) => (
+            <CartItemRow key={`${product.id}:${variant?.id ?? 'base'}`} product={product} variant={variant} quantity={quantity} />
           ))}
         </div>
 

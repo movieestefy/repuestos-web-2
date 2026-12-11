@@ -145,13 +145,10 @@ export interface Product {
   category: string;
   description: string;
   priceUsd: number;
-  /** @minimum 0 */
-  basePriceUsd?: number;
-  /**
-     * @minimum 0
-     * @maximum 500
-     */
-  markupPercent?: number;
+  /** @nullable */
+  basePriceUsd: number | null;
+  /** @nullable */
+  markupPercent: number | null;
   stock: number;
   /** @nullable */
   imageUrl: string | null;
@@ -193,7 +190,7 @@ export interface ProductInput {
   description: string;
   /**
      * @minimum 0
-     * @maximum 999999999.99
+     * @maximum 99999999.99
      */
   basePriceUsd: number;
   /**
@@ -239,7 +236,7 @@ export interface ProductUpdate {
   description?: string;
   /**
      * @minimum 0
-     * @maximum 999999999.99
+     * @maximum 99999999.99
      */
   basePriceUsd?: number;
   /**
@@ -259,6 +256,63 @@ export interface ProductUpdate {
   galleryUrls?: string[];
   isVisible?: boolean;
   condition?: ProductUpdateCondition;
+}
+
+export interface ProductVariant {
+  id: string;
+  productId: string;
+  name: string;
+  sku: string;
+  priceUsd: number;
+  /** @nullable */
+  basePriceUsd: number | null;
+  /** @nullable */
+  markupPercent: number | null;
+  stock: number;
+  isVisible: boolean;
+}
+
+export interface ProductVariantInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  sku: string;
+  /**
+     * Merchant-reported base price.
+     * @minimum 0
+     * @maximum 99999999.99
+     */
+  priceUsd: number;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  stock: number;
+}
+
+export interface ProductVariantUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name?: string;
+  /**
+     * Merchant-reported base price.
+     * @minimum 0
+     * @maximum 99999999.99
+     */
+  priceUsd?: number;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  stock?: number;
 }
 
 export interface ProductPage {
@@ -316,6 +370,8 @@ export interface OrderItemInput {
      * @maximum 20
      */
   quantity: number;
+  /** @nullable */
+  variantId?: string | null;
 }
 
 export interface OrderItem {
@@ -325,6 +381,22 @@ export interface OrderItem {
   quantity: number;
   unitPriceUsd: number;
   subtotalUsd: number;
+  /** @nullable */
+  baseUnitPriceUsd: number | null;
+  /** @nullable */
+  markupPercent: number | null;
+  /** @nullable */
+  merchantSubtotalUsd: number | null;
+  /** @nullable */
+  platformProfitUsd: number | null;
+  /** @nullable */
+  basePriceUsd: number | null;
+  /** @nullable */
+  surchargeUsd: number | null;
+  /** @nullable */
+  route44ProfitUsd: number | null;
+  /** @nullable */
+  merchantAmountUsd: number | null;
 }
 
 export type PriceMarkupScope = typeof PriceMarkupScope[keyof typeof PriceMarkupScope];
@@ -343,7 +415,7 @@ export interface PriceMarkupRule {
   matcher: string;
   /**
      * @minimum 0
-     * @maximum 500
+     * @maximum 100
      */
   markupPercent: number;
   isActive: boolean;
@@ -357,7 +429,7 @@ export interface PriceMarkupPreviewInput {
   matcher?: string;
   /**
      * @minimum 0
-     * @maximum 500
+     * @maximum 100
      */
   markupPercent: number;
 }
@@ -368,7 +440,7 @@ export interface PriceMarkupApplyInput {
   matcher?: string;
   /**
      * @minimum 0
-     * @maximum 500
+     * @maximum 100
      */
   markupPercent: number;
   /**
@@ -434,6 +506,110 @@ export interface ProductImportResult {
   importedCount: number;
   errorsCount: number;
   errors: ProductImportResultErrorsItem[];
+}
+
+export type PricingRuleInputScope = typeof PricingRuleInputScope[keyof typeof PricingRuleInputScope];
+
+
+export const PricingRuleInputScope = {
+  global: 'global',
+  category: 'category',
+  match: 'match',
+  product: 'product',
+} as const;
+
+export interface PricingRuleInput {
+  scope: PricingRuleInputScope;
+  /**
+     * @minLength 2
+     * @maxLength 60
+     */
+  category?: string;
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
+  matchText?: string;
+  productId?: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  percentage: number;
+}
+
+export type PricingPreviewItemsItemEntityType = typeof PricingPreviewItemsItemEntityType[keyof typeof PricingPreviewItemsItemEntityType];
+
+
+export const PricingPreviewItemsItemEntityType = {
+  product: 'product',
+  variant: 'variant',
+} as const;
+
+export type PricingPreviewItemsItem = {
+  productId: string;
+  entityType: PricingPreviewItemsItemEntityType;
+  /** @nullable */
+  variantId: string | null;
+  name: string;
+  sku: string;
+  basePriceUsd: number;
+  currentMarkupPercent: number;
+  currentPriceUsd: number;
+  nextMarkupPercent: number;
+  nextPriceUsd: number;
+  winningScope: string;
+};
+
+export interface PricingPreview {
+  matchedCount: number;
+  items: PricingPreviewItemsItem[];
+}
+
+export type PricingRuleHistorySnapshotsItemEntityType = typeof PricingRuleHistorySnapshotsItemEntityType[keyof typeof PricingRuleHistorySnapshotsItemEntityType];
+
+
+export const PricingRuleHistorySnapshotsItemEntityType = {
+  product: 'product',
+  variant: 'variant',
+} as const;
+
+export type PricingRuleHistorySnapshotsItemBefore = {
+  basePriceUsd: number;
+  markupPercent: number;
+  priceUsd: number;
+};
+
+export type PricingRuleHistorySnapshotsItemAfter = {
+  basePriceUsd: number;
+  markupPercent: number;
+  priceUsd: number;
+};
+
+export type PricingRuleHistorySnapshotsItem = {
+  productId: string;
+  entityType: PricingRuleHistorySnapshotsItemEntityType;
+  /** @nullable */
+  variantId: string | null;
+  before: PricingRuleHistorySnapshotsItemBefore;
+  after: PricingRuleHistorySnapshotsItemAfter;
+};
+
+export interface PricingRuleHistory {
+  id: string;
+  ruleId: string;
+  actorId: string;
+  scope: string;
+  /** @nullable */
+  category: string | null;
+  /** @nullable */
+  matchText: string | null;
+  /** @nullable */
+  productId: string | null;
+  percentage: number;
+  matchedCount: number;
+  snapshots: PricingRuleHistorySnapshotsItem[];
+  createdAt: string;
 }
 
 export interface OrderInput {

@@ -179,10 +179,17 @@ app.use((_req: Request, res: Response) => {
 // Centralized error handler avoiding fallback to Express native HTML finalhandler
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   logger.error({ err }, "Unhandled server error caught in Express pipeline");
-  const statusCode = typeof err?.status === "number" ? err.status : 500;
+  const isValidationError = err?.name === "ZodError" || Array.isArray(err?.issues);
+  const statusCode = isValidationError
+    ? 400
+    : typeof err?.status === "number"
+      ? err.status
+      : typeof err?.statusCode === "number"
+        ? err.statusCode
+        : 500;
   res.status(statusCode).json({
-    error: err?.name || "InternalServerError",
-    message: err?.message || "Error interno del servidor",
+    error: isValidationError ? "ValidationError" : err?.name || "InternalServerError",
+    message: isValidationError ? "Los datos enviados no son válidos." : err?.message || "Error interno del servidor",
   });
 });
 

@@ -14,3 +14,9 @@ Clerk remains the source of authentication credentials; the database stores only
 **Why:** Public metadata and client payloads can be changed outside the trusted server. Re-keying a user by email can also detach historical records that reference the original ID.
 
 **How to apply:** Keep public registration mapped to `customer`; allow role changes, payment receiver settings, and delivery-location administration only to the verified `SUPER_ADMIN`. Revoke former elevated roles in place instead of deleting or re-keying user rows.
+
+Treat the merchant-entered amount as the payout base; administrative markup is added above it. A completed sale keeps its original base, markup, public amount, merchant payout, RUTA 44 gain, and exchange rate. Pricing-rule precedence is exact product, text match, category, then global.
+
+**Why:** Historical orders and settlements must remain stable after catalog prices or administrative rules change.
+
+**How to apply:** Calculate public prices and financial snapshots on the server from persisted data. Never derive old order amounts from current product or rule values.

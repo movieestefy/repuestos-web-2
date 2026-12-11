@@ -4,10 +4,11 @@
  */
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Product } from '@workspace/api-client-react';
+import type { Product, ProductVariant } from '@workspace/api-client-react';
 
 export type CartItem = {
   product: Product;
+  variant?: ProductVariant;
   quantity: number;
 };
 
@@ -15,9 +16,9 @@ export type CartContextValue = {
   items: CartItem[];
   totalItems: number;
   totalUsd: number;
-  add: (product: Product, quantity?: number) => void;
-  update: (productId: string, quantity: number) => void;
-  remove: (productId: string) => void;
+  add: (product: Product, quantity?: number, variant?: ProductVariant) => void;
+  update: (productId: string, quantity: number, variantId?: string) => void;
+  remove: (productId: string, variantId?: string) => void;
   clear: () => void;
 };
 
@@ -40,31 +41,35 @@ export function CartProvider({ children }: { children: ReactNode }) {
     () => ({
       items,
       totalItems: items.reduce((sum, item) => sum + item.quantity, 0),
-      totalUsd: items.reduce((sum, item) => sum + item.product.priceUsd * item.quantity, 0),
-      add: (product, quantity = 1) =>
+      totalUsd: items.reduce((sum, item) => sum + (item.variant?.priceUsd ?? item.product.priceUsd) * item.quantity, 0),
+      add: (product, quantity = 1, variant) =>
         setItems((current) => {
-          const existing = current.find((item) => item.product.id === product.id);
+          const existing = current.find((item) =>
+            item.product.id === product.id && item.variant?.id === variant?.id,
+          );
           if (existing) {
             return current.map((item) =>
-              item.product.id === product.id
-                ? { ...item, quantity: Math.min(item.quantity + quantity, product.stock) }
+              item.product.id === product.id && item.variant?.id === variant?.id
+                ? { ...item, quantity: Math.min(item.quantity + quantity, variant?.stock ?? product.stock) }
                 : item,
             );
           }
-          return [...current, { product, quantity: Math.min(quantity, product.stock) }];
+          return [...current, { product, variant, quantity: Math.min(quantity, variant?.stock ?? product.stock) }];
         }),
-      update: (productId, quantity) =>
+      update: (productId, quantity, variantId) =>
         setItems((current) =>
           quantity <= 0
-            ? current.filter((item) => item.product.id !== productId)
+            ? current.filter((item) => item.product.id !== productId || item.variant?.id !== variantId)
             : current.map((item) =>
-                item.product.id === productId
-                  ? { ...item, quantity: Math.min(quantity, item.product.stock) }
+                item.product.id === productId && item.variant?.id === variantId
+                  ? { ...item, quantity: Math.min(quantity, item.variant?.stock ?? item.product.stock) }
                   : item,
               ),
         ),
-      remove: (productId) =>
-        setItems((current) => current.filter((item) => item.product.id !== productId)),
+      remove: (productId, variantId) =>
+        setItems((current) => current.filter((item) =>
+          item.product.id !== productId || item.variant?.id !== variantId,
+        )),
       clear: () => setItems([]),
     }),
     [items],

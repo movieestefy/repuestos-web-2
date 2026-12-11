@@ -4,25 +4,20 @@ import multer from "multer";
 import { and, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import {
   CreateExchangeRateBody,
-  CreateProductBody,
-  CreateOrderBody,
-  CreatePartRequestBody,
-  ImportProductsBody,
+  CreateProductVariantParams,
+  DeleteProductVariantParams,
+  ListProductVariantsParams,
+  UpdateProductVariantParams,
   GetProductParams,
   GetOrderParams,
   ListProductsQueryParams,
   ListOrdersQueryParams,
   ListPaymentsQueryParams,
-  ListMerchantProductsQueryParams,
-  ListMerchantProductsResponse,
   SubmitPaymentBody,
-  UpdateProductBody,
   UpdateProductParams,
   UpdateOrderStatusBody,
   UpdateOrderStatusParams,
   UpdatePaymentReceiverBody,
-  UpdatePartRequestBody,
-  UpdatePartRequestParams,
   CreateDeliveryLocationBody,
   UpdateDeliveryLocationBody,
   UpdateDeliveryLocationParams,
@@ -44,6 +39,9 @@ import {
   priceMarkupRulesTable,
   productsTable,
   usersTable,
+  productVariantsTable,
+  pricingRulesTable,
+  pricingRuleEventsTable,
 } from "@workspace/db";
 import {
   requireAuth,
@@ -52,25 +50,19 @@ import {
   syncClerkPublicMetadata,
   type RequestWithUser,
 } from "./auth";
-import { checkoutAndPaymentLimiter, adminLimiter, fileImportLimiter } from "../middlewares/rateLimiters";
+import { checkoutAndPaymentLimiter, adminLimiter } from "../middlewares/rateLimiters";
 import { hasPlatformAdminRole, hasSuperAdminRole } from "../lib/authorization";
 import {
-  calculatePublicPrice,
-  MAX_BASE_PRICE_USD,
-  MAX_MARKUP_TARGET_PRODUCTS,
-  resolveMarkupPercent,
-  roundUsd,
-} from "../lib/pricing";
-import {
-  ProductImageValidationError,
-  verifyAndNormalizeProductImages,
-} from "../lib/productImages";
+  strictCreateOrderInput,
+  strictCreateProductInput,
+  strictPricingRuleInput,
+  strictProductVariantInput,
+  strictProductVariantUpdate,
+  strictUpdateProductInput,
+} from "@workspace/api-zod";
 import { uploadReceiptToDrive } from "../services/googleDrive";
-import {
-  decodeProductImportData,
-  parseProductFile,
-  ProductImportFileError,
-} from "../services/productImport";
+import { parseProductFile } from "../services/productImport";
+import { aggregateCheckoutSelections, effectiveMarkup, matchesRuleTarget, matchesVariantRule, publicPrice, saleFinancialSnapshot } from "../services/pricing";
 import {
   getTodayRateCache,
   setTodayRateCache,
@@ -99,6 +91,10 @@ type MarketplaceUser = typeof usersTable.$inferSelect;
 
 function isSuperAdmin(user: MarketplaceUser | null | undefined): user is MarketplaceUser & { role: "SUPER_ADMIN" } {
   return hasSuperAdminRole(user);
+}
+
+function canViewMerchantPricing(user: MarketplaceUser | null | undefined, merchantId: string): boolean {
+  return isSuperAdmin(user) || (user?.role === "merchant" && user.merchantId === merchantId);
 }
 
 function isPlatformAdmin(
@@ -135,6 +131,7 @@ async function decorateProduct(
   product: typeof productsTable.$inferSelect,
   viewer?: MarketplaceUser | null,
 ) {
+  const canViewBasePrice = canViewMerchantPricing(viewer, product.merchantId);
   const [[merchant], [ratingStats]] = await Promise.all([
     db
       .select({
@@ -153,16 +150,11 @@ async function decorateProduct(
       .where(eq(orderRatingsTable.toMerchantId, product.merchantId)),
   ]);
 
-  const canSeeBasePrice =
-    isSuperAdmin(viewer) ||
-    (viewer?.role === "merchant" && viewer.merchantId === product.merchantId);
-  const { basePriceUsd, markupPercent, ...publicProduct } = product;
   return {
-    ...publicProduct,
-    galleryUrls: Array.isArray(product.galleryUrls) ? product.galleryUrls : [],
+    ...product,
     priceUsd: Number(product.priceUsd),
-    ...(canSeeBasePrice ? { basePriceUsd: Number(basePriceUsd) } : {}),
-    ...(isSuperAdmin(viewer) ? { markupPercent: Number(markupPercent) } : {}),
+    basePriceUsd: canViewBasePrice ? Number(product.basePriceUsd) : null,
+    markupPercent: canViewBasePrice ? Number(product.markupPercent) : null,
     // PRIVACY: Hide private company name from catalog before payment confirmation
     merchantName: "Comercio Verificado",
     merchantRating: ratingStats?.avgScore ? Number(ratingStats.avgScore) : 5.0,
@@ -177,18 +169,9 @@ async function decorateProduct(
  * latest payment report, order ratings, and merchant seller contact details.
  * Merchant contact details are ONLY populated once payment is confirmed!
  */
-async function decorateOrder(order: typeof ordersTable.$inferSelect) {
+async function decorateOrder(order: typeof ordersTable.$inferSelect, viewer?: MarketplaceUser | null) {
   const items = await db
-    .select({
-      id: orderItemsTable.id,
-      orderId: orderItemsTable.orderId,
-      productId: orderItemsTable.productId,
-      merchantId: orderItemsTable.merchantId,
-      productName: orderItemsTable.productName,
-      quantity: orderItemsTable.quantity,
-      unitPriceUsd: orderItemsTable.unitPriceUsd,
-      subtotalUsd: orderItemsTable.subtotalUsd,
-    })
+    .select()
     .from(orderItemsTable)
     .where(eq(orderItemsTable.orderId, order.id));
 
@@ -268,11 +251,19 @@ async function decorateOrder(order: typeof ordersTable.$inferSelect) {
     totalBs: Number(order.totalBs),
     exchangeRate: Number(order.exchangeRate),
     deliveryCity: order.deliveryCity,
-    items: items.map((item) => ({
-      ...item,
-      unitPriceUsd: Number(item.unitPriceUsd),
-      subtotalUsd: Number(item.subtotalUsd),
-    })),
+    items: items.map((item) => {
+      const canViewMerchantSnapshot = Boolean(item.merchantId && canViewMerchantPricing(viewer, item.merchantId));
+      return {
+        ...item,
+        unitPriceUsd: Number(item.unitPriceUsd),
+        subtotalUsd: Number(item.subtotalUsd),
+        basePriceUsd: canViewMerchantSnapshot ? Number(item.basePriceUsd) : null,
+        markupPercent: canViewMerchantSnapshot ? Number(item.markupPercent) : null,
+        surchargeUsd: canViewMerchantSnapshot ? Number(item.surchargeUsd) : null,
+        route44ProfitUsd: isSuperAdmin(viewer) ? Number(item.route44ProfitUsd) : null,
+        merchantAmountUsd: canViewMerchantSnapshot ? Number(item.merchantAmountUsd) : null,
+      };
+    }),
     payment: payment ? { ...payment, amountBs: Number(payment.amountBs) } : null,
     merchant: isPaidOrBeyond ? merchant : null,
     merchantRating,
@@ -281,9 +272,9 @@ async function decorateOrder(order: typeof ordersTable.$inferSelect) {
   };
 }
 
-// ==========================================
+// ------------------------------------------
 // Dashboard & Metrics (Multitenancy Isolated)
-// ==========================================
+// ------------------------------------------
 
 router.get("/dashboard/summary", requireAuth, async (req, res, next) => {
   try {
@@ -335,7 +326,7 @@ router.get("/dashboard/summary", requireAuth, async (req, res, next) => {
           .orderBy(desc(ordersTable.createdAt))
           .limit(5);
 
-        recentOrders = await Promise.all(orders.map(decorateOrder));
+        recentOrders = await Promise.all(orders.map((order) => decorateOrder(order, user)));
 
         const pendingPayments = await db
           .select({ value: count() })
@@ -363,7 +354,7 @@ router.get("/dashboard/summary", requireAuth, async (req, res, next) => {
       db.select({ value: count() }).from(paymentsTable).where(eq(paymentsTable.status, "pending")),
       db.select().from(ordersTable).orderBy(desc(ordersTable.createdAt)).limit(5),
     ]);
-    const recentOrders = await Promise.all(orders.map(decorateOrder));
+    const recentOrders = await Promise.all(orders.map((order) => decorateOrder(order, user)));
     res.json({
       todaySalesUsd: recentOrders
         .filter((order) => order.status !== "cancelled")
@@ -379,9 +370,9 @@ router.get("/dashboard/summary", requireAuth, async (req, res, next) => {
   }
 });
 
-// ==========================================
+// ------------------------------------------
 // Exchange Rate Management (Strict RBAC - Master Only)
-// ==========================================
+// ------------------------------------------
 
 router.get("/rates/today", async (_req, res, next) => {
   try {
@@ -422,7 +413,7 @@ const setExchangeRateHandler = async (req: any, res: any, next: any) => {
       return;
     }
 
-    const body = CreateExchangeRateBody.strict().parse(req.body);
+    const body = CreateExchangeRateBody.parse(req.body);
     const [rate] = await db
       .insert(exchangeRatesTable)
       .values({
@@ -446,9 +437,9 @@ const setExchangeRateHandler = async (req: any, res: any, next: any) => {
   }
 };
 
-router.post("/rates/today", requireAuth, adminLimiter, setExchangeRateHandler);
-router.post("/exchange-rates", requireAuth, adminLimiter, setExchangeRateHandler);
-router.put("/exchange-rates", requireAuth, adminLimiter, setExchangeRateHandler);
+router.post("/rates/today", requireAuth, setExchangeRateHandler);
+router.post("/exchange-rates", requireAuth, setExchangeRateHandler);
+router.put("/exchange-rates", requireAuth, setExchangeRateHandler);
 router.get("/exchange-rates", async (req, res, next) => {
   try {
     const rates = await db
@@ -463,9 +454,9 @@ router.get("/exchange-rates", async (req, res, next) => {
 });
 
 
-// ==========================================
+// ------------------------------------------
 // Payment Receiver Settings (Admin Master)
-// ==========================================
+// ------------------------------------------
 
 router.get("/payment-receiver", async (_req, res, next) => {
   try {
@@ -492,7 +483,7 @@ router.put("/payment-receiver", requireAuth, adminLimiter, async (req, res, next
       res.status(403).json({ error: "Solo el Superadministrador puede editar los datos receptores." });
       return;
     }
-    const body = UpdatePaymentReceiverBody.strict().parse(req.body);
+    const body = UpdatePaymentReceiverBody.parse(req.body);
 
     let verifiedQrSha256 = (body as any).qrSha256 || null;
     const qrImageData = (body as any).qrImageData;
@@ -555,9 +546,9 @@ router.put("/payment-receiver", requireAuth, adminLimiter, async (req, res, next
   }
 });
 
-// ==========================================
+// ------------------------------------------
 // Delivery Locations
-// ==========================================
+// ------------------------------------------
 
 router.get("/delivery-locations", async (_req, res, next) => {
   try {
@@ -573,14 +564,14 @@ router.get("/delivery-locations", async (_req, res, next) => {
   }
 });
 
-router.post("/delivery-locations", requireAuth, adminLimiter, async (req, res, next) => {
+router.post("/delivery-locations", requireAuth, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
     if (!isSuperAdmin(user)) {
       res.status(403).json({ error: "Solo el Superadministrador puede habilitar ciudades." });
       return;
     }
-    const body = CreateDeliveryLocationBody.strict().parse(req.body);
+    const body = CreateDeliveryLocationBody.parse(req.body);
     const [location] = await db.insert(deliveryLocationsTable).values(body).returning();
     res.status(201).json(location);
   } catch (error: any) {
@@ -592,7 +583,7 @@ router.post("/delivery-locations", requireAuth, adminLimiter, async (req, res, n
   }
 });
 
-router.patch("/delivery-locations/:locationId", requireAuth, adminLimiter, async (req, res, next) => {
+router.patch("/delivery-locations/:locationId", requireAuth, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
     if (!isSuperAdmin(user)) {
@@ -600,7 +591,7 @@ router.patch("/delivery-locations/:locationId", requireAuth, adminLimiter, async
       return;
     }
     const { locationId } = UpdateDeliveryLocationParams.parse(req.params);
-    const body = UpdateDeliveryLocationBody.strict().parse(req.body);
+    const body = UpdateDeliveryLocationBody.parse(req.body);
     const [location] = await db
       .update(deliveryLocationsTable)
       .set(body)
@@ -617,62 +608,318 @@ router.patch("/delivery-locations/:locationId", requireAuth, adminLimiter, async
   }
 });
 
-// ==========================================
+// ------------------------------------------
 // Catalog / Products
-// ==========================================
+// ------------------------------------------
 
-router.get("/merchant/products", requireAuth, async (req, res, next): Promise<void> => {
+function sameRuleTarget(
+  left: Pick<typeof pricingRulesTable.$inferSelect, "scope" | "category" | "matchText" | "productId">,
+  right: Pick<typeof pricingRulesTable.$inferSelect, "scope" | "category" | "matchText" | "productId">,
+) {
+  return left.scope === right.scope &&
+    left.category?.trim().toLocaleLowerCase() === right.category?.trim().toLocaleLowerCase() &&
+    left.matchText?.trim().toLocaleLowerCase() === right.matchText?.trim().toLocaleLowerCase() &&
+    left.productId === right.productId;
+}
+
+async function activePricingRules(executor: any) {
+  const [rules, markupRules] = await Promise.all([
+    executor.select().from(pricingRulesTable).where(eq(pricingRulesTable.isActive, true)),
+    executor.select().from(priceMarkupRulesTable).where(eq(priceMarkupRulesTable.isActive, true)),
+  ]);
+  return [
+    ...rules,
+    ...markupRules.map((rule: typeof markupRules[number]) => ({
+      id: rule.id,
+      scope: rule.scope,
+      category: rule.scope === "category" ? rule.matcher : null,
+      matchText: rule.scope === "match" ? rule.matcher : null,
+      productId: null,
+      percentage: Number(rule.markupPercent),
+      isActive: rule.isActive,
+      createdAt: rule.createdAt,
+    })),
+  ];
+}
+
+router.post("/admin/pricing-rules/preview", requireAuth, adminLimiter, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (user?.role !== "merchant" || !user.merchantId) {
-      res.status(403).json({ error: "Esta lista solo está disponible para comerciantes con tienda asignada." });
+    if (!isSuperAdmin(user)) {
+      res.status(403).json({ error: "Solo el Superadministrador puede administrar recargos." });
       return;
     }
-    const parsed = ListMerchantProductsQueryParams.safeParse(req.query);
-    if (!parsed.success) {
-      res.status(400).json({ error: "Los filtros del inventario no son válidos." });
+    const body = strictPricingRuleInput.parse(req.body);
+    const preview = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(440044)`);
+      if (body.scope === "product") {
+        const [target] = await tx.select({ id: productsTable.id }).from(productsTable)
+          .where(eq(productsTable.id, body.productId!)).limit(1);
+        if (!target) {
+          const error = new Error("El producto indicado no existe.");
+          (error as any).statusCode = 404;
+          throw error;
+        }
+      }
+      const [products, variants, activeRules] = await Promise.all([
+        tx.select().from(productsTable).orderBy(productsTable.createdAt),
+        tx.select().from(productVariantsTable).where(eq(productVariantsTable.isVisible, true)),
+        activePricingRules(tx),
+      ]);
+      const candidate = {
+        id: "preview",
+        ...body,
+        category: body.category ?? null,
+        matchText: body.matchText ?? null,
+        productId: body.productId ?? null,
+        isActive: true,
+        createdBy: user.id,
+        createdAt: new Date(),
+      };
+      const eligible = products.filter((product) => matchesRuleTarget(candidate, product));
+      const productById = new Map(products.map((product) => [product.id, product]));
+      const eligibleVariants = variants.filter((variant) => {
+        const product = productById.get(variant.productId);
+        return Boolean(product && matchesVariantRule(candidate, product, variant));
+      });
+      const productItems = eligible.map((product) => {
+        const before = effectiveMarkup(product, activeRules);
+        const after = effectiveMarkup(product, [...activeRules, candidate]);
+        return {
+          productId: product.id,
+          entityType: "product" as const,
+          variantId: null,
+          name: product.name,
+          sku: product.sku,
+          basePriceUsd: Number(product.basePriceUsd),
+          currentMarkupPercent: before.percentage,
+          currentPriceUsd: Number(product.priceUsd),
+          nextMarkupPercent: after.percentage,
+          nextPriceUsd: publicPrice(Number(product.basePriceUsd), after.percentage),
+          winningScope: after.scope,
+        };
+      });
+      const variantItems = eligibleVariants.map((variant) => {
+        const product = productById.get(variant.productId)!;
+        const before = effectiveMarkup(product, activeRules, variant);
+        const after = effectiveMarkup(product, [...activeRules, candidate], variant);
+        return {
+          productId: product.id,
+          entityType: "variant" as const,
+          variantId: variant.id,
+          name: `${product.name} — ${variant.name}`,
+          sku: variant.sku,
+          basePriceUsd: Number(variant.basePriceUsd),
+          currentMarkupPercent: before.percentage,
+          currentPriceUsd: Number(variant.priceUsd),
+          nextMarkupPercent: after.percentage,
+          nextPriceUsd: publicPrice(Number(variant.basePriceUsd), after.percentage),
+          winningScope: after.scope,
+        };
+      });
+      const allItems = [...productItems, ...variantItems];
+      return { matchedCount: allItems.length, items: allItems.slice(0, 500) };
+    });
+    res.json(preview);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/admin/pricing-rules/apply", requireAuth, adminLimiter, async (req, res, next) => {
+  try {
+    const user = (req as RequestWithUser).user;
+    if (!isSuperAdmin(user)) {
+      res.status(403).json({ error: "Solo el Superadministrador puede administrar recargos." });
       return;
     }
-    const page = parsed.data.page ?? 1;
-    const pageSize = parsed.data.pageSize ?? 12;
-    const filters = [eq(productsTable.merchantId, user.merchantId)];
-    const search = parsed.data.search?.trim();
-    if (search) {
-      filters.push(or(
-        ilike(productsTable.name, `%${search}%`),
-        ilike(productsTable.sku, `%${search}%`),
-        ilike(productsTable.description, `%${search}%`),
-      )!);
+    const body = strictPricingRuleInput.parse(req.body);
+    if (body.scope === "product") {
+      const [target] = await db.select({ id: productsTable.id }).from(productsTable)
+        .where(eq(productsTable.id, body.productId!)).limit(1);
+      if (!target) {
+        res.status(404).json({ error: "El producto indicado no existe." });
+        return;
+      }
     }
-    const [rows, totals] = await Promise.all([
-      db.select().from(productsTable)
-        .where(and(...filters))
-        .orderBy(desc(productsTable.updatedAt))
-        .limit(pageSize)
-        .offset((page - 1) * pageSize),
-      db.select({ value: count() }).from(productsTable).where(and(...filters)),
-    ]);
-    const total = Number(totals[0]?.value ?? 0);
-    res.json(ListMerchantProductsResponse.parse({
-      items: rows.map((product) => ({
-        id: product.id,
-        merchantId: product.merchantId,
-        merchantName: "Tu comercio",
-        name: product.name,
-        sku: product.sku,
-        category: product.category,
-        description: product.description,
-        priceUsd: Number(product.priceUsd),
-        basePriceUsd: Number(product.basePriceUsd),
-        markupPercent: Number(product.markupPercent),
-        stock: product.stock,
-        imageUrl: product.imageUrl,
-        galleryUrls: Array.isArray(product.galleryUrls) ? product.galleryUrls : [],
-        isVisible: product.isVisible,
-        condition: product.condition,
-      })),
-      ...pageInfo(page, pageSize, total),
-    }));
+    const audit = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(440044)`);
+      const activeRules = await activePricingRules(tx);
+      const previousRuleIds = activeRules
+        .filter((rule) => sameRuleTarget(rule, {
+          scope: body.scope,
+          category: body.category ?? null,
+          matchText: body.matchText ?? null,
+          productId: body.productId ?? null,
+        }))
+        .map((rule) => rule.id);
+      if (previousRuleIds.length) {
+        await tx.update(pricingRulesTable)
+          .set({ isActive: false })
+          .where(inArray(pricingRulesTable.id, previousRuleIds));
+      }
+
+      const [rule] = await tx.insert(pricingRulesTable).values({
+        scope: body.scope,
+        category: body.category ?? null,
+        matchText: body.matchText ?? null,
+        productId: body.productId ?? null,
+        percentage: body.percentage,
+        createdBy: user.id,
+        isActive: true,
+      }).returning();
+
+      const products = await tx.select().from(productsTable).orderBy(productsTable.id).for("update");
+      // The legacy rule table cannot represent a specific product safely; keep
+      // product-scoped rules exclusively in the task's exact-target table.
+      if (body.scope !== "product") {
+        const canonicalScope = body.scope;
+        const canonicalMatcher =
+          body.scope === "category" ? body.category!.trim().toLocaleLowerCase() :
+          body.scope === "match" ? body.matchText!.trim().toLocaleLowerCase() : "";
+        await tx.update(priceMarkupRulesTable)
+          .set({ isActive: false })
+          .where(and(
+            eq(priceMarkupRulesTable.scope, canonicalScope),
+            eq(priceMarkupRulesTable.matcher, canonicalMatcher),
+            eq(priceMarkupRulesTable.isActive, true),
+          ));
+        await tx.insert(priceMarkupRulesTable).values({
+          scope: canonicalScope,
+          matcher: canonicalMatcher,
+          markupPercent: body.percentage,
+          isActive: true,
+          createdBy: user.id,
+        });
+      }
+      const activeAfter = await activePricingRules(tx);
+      const snapshots: Array<{
+        productId: string;
+        entityType: "product" | "variant";
+        variantId: string | null;
+        before: { basePriceUsd: number; markupPercent: number; priceUsd: number };
+        after: { basePriceUsd: number; markupPercent: number; priceUsd: number };
+      }> = [];
+
+      for (const product of products) {
+        const basePriceUsd = Number(product.basePriceUsd);
+        const effective = effectiveMarkup(product, activeAfter);
+        const nextPriceUsd = publicPrice(basePriceUsd, effective.percentage);
+        if (Number(product.markupPercent) !== effective.percentage || Number(product.priceUsd) !== nextPriceUsd) {
+          snapshots.push({
+            productId: product.id,
+            entityType: "product",
+            variantId: null,
+            before: {
+              basePriceUsd,
+              markupPercent: Number(product.markupPercent),
+              priceUsd: Number(product.priceUsd),
+            },
+            after: {
+              basePriceUsd,
+              markupPercent: effective.percentage,
+              priceUsd: nextPriceUsd,
+            },
+          });
+          await tx.update(productsTable).set({
+            markupPercent: effective.percentage,
+            priceUsd: nextPriceUsd,
+            updatedAt: new Date(),
+          }).where(eq(productsTable.id, product.id));
+        }
+      }
+
+      const variants = products.length
+        ? await tx.select().from(productVariantsTable)
+          .where(inArray(productVariantsTable.productId, products.map((product) => product.id)))
+          .orderBy(productVariantsTable.id)
+          .for("update")
+        : [];
+      const productById = new Map(products.map((product) => [product.id, product]));
+      for (const variant of variants) {
+        const parent = productById.get(variant.productId);
+        if (!parent) continue;
+        const basePriceUsd = Number(variant.basePriceUsd);
+        const effective = effectiveMarkup(parent, activeAfter, variant);
+        const nextPriceUsd = publicPrice(basePriceUsd, effective.percentage);
+        if (Number(variant.markupPercent) !== effective.percentage || Number(variant.priceUsd) !== nextPriceUsd) {
+          snapshots.push({
+            productId: parent.id,
+            entityType: "variant",
+            variantId: variant.id,
+            before: {
+              basePriceUsd,
+              markupPercent: Number(variant.markupPercent),
+              priceUsd: Number(variant.priceUsd),
+            },
+            after: {
+              basePriceUsd,
+              markupPercent: effective.percentage,
+              priceUsd: nextPriceUsd,
+            },
+          });
+          await tx.update(productVariantsTable).set({
+            markupPercent: effective.percentage,
+            priceUsd: nextPriceUsd,
+            updatedAt: new Date(),
+          }).where(eq(productVariantsTable.id, variant.id));
+        }
+      }
+
+      const [event] = await tx.insert(pricingRuleEventsTable).values({
+        ruleId: rule.id,
+        actorId: user.id,
+        matchedCount: snapshots.length,
+        snapshots,
+      }).returning();
+      return { rule, event };
+    });
+    invalidateProductsCache();
+    res.status(201).json({
+      id: audit.event.id,
+      ruleId: audit.rule.id,
+      actorId: audit.event.actorId,
+      scope: audit.rule.scope,
+      category: audit.rule.category,
+      matchText: audit.rule.matchText,
+      productId: audit.rule.productId,
+      percentage: Number(audit.rule.percentage),
+      matchedCount: audit.event.matchedCount,
+      snapshots: audit.event.snapshots,
+      createdAt: audit.event.createdAt,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/admin/pricing-rules/history", requireAuth, async (req, res, next) => {
+  try {
+    const user = (req as RequestWithUser).user;
+    if (!isSuperAdmin(user)) {
+      res.status(403).json({ error: "Solo el Superadministrador puede consultar el historial de recargos." });
+      return;
+    }
+    const events = await db.select({
+      id: pricingRuleEventsTable.id,
+      ruleId: pricingRuleEventsTable.ruleId,
+      actorId: pricingRuleEventsTable.actorId,
+      matchedCount: pricingRuleEventsTable.matchedCount,
+      snapshots: pricingRuleEventsTable.snapshots,
+      createdAt: pricingRuleEventsTable.createdAt,
+      scope: pricingRulesTable.scope,
+      category: pricingRulesTable.category,
+      matchText: pricingRulesTable.matchText,
+      productId: pricingRulesTable.productId,
+      percentage: pricingRulesTable.percentage,
+    }).from(pricingRuleEventsTable)
+      .innerJoin(pricingRulesTable, eq(pricingRuleEventsTable.ruleId, pricingRulesTable.id))
+      .orderBy(desc(pricingRuleEventsTable.createdAt))
+      .limit(50);
+    res.json(events.map((event) => ({
+      ...event,
+      percentage: Number(event.percentage),
+    })));
   } catch (error) {
     next(error);
   }
@@ -680,8 +927,8 @@ router.get("/merchant/products", requireAuth, async (req, res, next): Promise<vo
 
 router.get("/products", optionalUser, async (req, res, next) => {
   try {
-    const viewer = (req as RequestWithUser).user;
     const query = ListProductsQueryParams.parse(req.query);
+    const viewer = (req as RequestWithUser).user;
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 12;
 
@@ -727,9 +974,9 @@ router.get("/products", optionalUser, async (req, res, next) => {
     ]);
 
     const responsePayload = {
-      items: await Promise.all(
-        rows.map((product) => decorateProduct(product, isDefaultCatalogQuery ? null : viewer)),
-      ),
+      items: await Promise.all(rows.map((product) =>
+        decorateProduct(product, isDefaultCatalogQuery ? null : viewer),
+      )),
       ...pageInfo(page, pageSize, Number(totals[0]?.value ?? 0)),
     };
 
@@ -756,60 +1003,42 @@ router.get("/products/:productId", optionalUser, async (req, res, next) => {
       res.status(404).json({ error: "Repuesto no encontrado." });
       return;
     }
-    // Product detail is shared and cacheable; keep private base pricing in the
-    // merchant inventory query only, not in a public product-detail response.
-    res.json(await decorateProduct(product, null));
+    res.json(await decorateProduct(product, (req as RequestWithUser).user));
   } catch (error) {
     next(error);
   }
 });
 
-router.post("/products", requireAuth, adminLimiter, async (req, res, next) => {
+router.post("/products", requireAuth, async (req, res, next) => {
   try {
-    const body = CreateProductBody.strict().parse(req.body);
+    const body = strictCreateProductInput.parse(req.body);
     const user = (req as RequestWithUser).user;
     if (!user?.merchantId) {
       res.status(403).json({ error: "Solo los comerciantes pueden publicar inventario." });
       return;
     }
-    const normalizedImages = await verifyAndNormalizeProductImages({
-      imageUrl: body.imageUrl,
-      galleryUrls: body.galleryUrls,
-      merchantId: user.merchantId,
-    });
     const product = await db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(44291710421)`);
-      const rules = await tx
-        .select()
-        .from(priceMarkupRulesTable)
-        .where(eq(priceMarkupRulesTable.isActive, true));
-      const basePriceUsd = roundUsd(body.basePriceUsd);
-      const markupPercent = resolveMarkupPercent(body, rules);
-      const priceUsd = calculatePublicPrice(basePriceUsd, markupPercent);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(440044)`);
+      const rules = await activePricingRules(tx);
+      const inputProduct = {
+        id: "new-product",
+        merchantId: user.merchantId!,
+        name: body.name,
+        sku: body.sku,
+        category: body.category,
+      } as typeof productsTable.$inferSelect;
+      const markupPercent = effectiveMarkup(inputProduct, rules).percentage;
+      const basePriceUsd = body.basePriceUsd;
       const [created] = await tx
         .insert(productsTable)
         .values({
           ...body,
-          imageUrl: normalizedImages.imageUrl,
-          galleryUrls: normalizedImages.galleryUrls,
-          merchantId: user.merchantId!,
+          priceUsd: publicPrice(basePriceUsd, markupPercent),
           basePriceUsd,
           markupPercent,
-          priceUsd,
+          merchantId: user.merchantId!,
         })
         .returning();
-      if (created.stock > 0) {
-        await tx.insert(merchantInventoryMovementsTable).values({
-          merchantId: created.merchantId,
-          productId: created.id,
-          movementType: "opening",
-          quantityDelta: created.stock,
-          stockBefore: 0,
-          stockAfter: created.stock,
-          reason: "Inventario inicial del producto",
-          createdBy: user.id,
-        });
-      }
       return created;
     });
 
@@ -818,18 +1047,14 @@ router.post("/products", requireAuth, adminLimiter, async (req, res, next) => {
 
     res.status(201).json(await decorateProduct(product, user));
   } catch (error) {
-    if (error instanceof ProductImageValidationError) {
-      res.status(error.statusCode).json({ error: error.message });
-      return;
-    }
     next(error);
   }
 });
 
-router.patch("/products/:productId", requireAuth, adminLimiter, async (req, res, next) => {
+router.patch("/products/:productId", requireAuth, async (req, res, next) => {
   try {
     const params = UpdateProductParams.parse(req.params);
-    const body = UpdateProductBody.strict().parse(req.body);
+    const body = strictUpdateProductInput.parse(req.body);
     const user = (req as RequestWithUser).user;
 
     if (!user) {
@@ -851,91 +1076,43 @@ router.patch("/products/:productId", requireAuth, adminLimiter, async (req, res,
       return;
     }
 
-    const [existingBeforeTx] = await db
-      .select()
-      .from(productsTable)
-      .where(and(...whereConditions))
-      .limit(1);
-
-    if (!existingBeforeTx) {
-      res.status(404).json({ error: "Repuesto no encontrado o no pertenece a tu tienda." });
-      return;
-    }
-
-    const shouldUpdateImages = body.imageUrl !== undefined || body.galleryUrls !== undefined;
-    const normalizedImages = shouldUpdateImages
-      ? await verifyAndNormalizeProductImages({
-          imageUrl: body.imageUrl !== undefined ? body.imageUrl : existingBeforeTx.imageUrl,
-          galleryUrls:
-            body.galleryUrls !== undefined
-              ? body.galleryUrls
-              : Array.isArray(existingBeforeTx.galleryUrls)
-                ? existingBeforeTx.galleryUrls
-                : [],
-          merchantId: existingBeforeTx.merchantId,
-          existingImageUrl: existingBeforeTx.imageUrl,
-          existingGalleryUrls: Array.isArray(existingBeforeTx.galleryUrls)
-            ? existingBeforeTx.galleryUrls
-            : [],
-        })
-      : null;
-
     const product = await db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(44291710421)`);
-      const [existing] = await tx
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(440044)`);
+      const [current] = await tx
         .select()
         .from(productsTable)
         .where(and(...whereConditions))
         .for("update");
-      if (!existing) return null;
-
-      const nextProduct = {
-        ...existing,
-        ...body,
-        ...(normalizedImages
-          ? {
-              imageUrl: normalizedImages.imageUrl,
-              galleryUrls: normalizedImages.galleryUrls,
-            }
-          : {}),
-        basePriceUsd: roundUsd(body.basePriceUsd ?? Number(existing.basePriceUsd)),
-      };
-      const rules = await tx
-        .select()
-        .from(priceMarkupRulesTable)
-        .where(eq(priceMarkupRulesTable.isActive, true));
-      const markupPercent = resolveMarkupPercent(nextProduct, rules);
-      const basePriceUsd = roundUsd(Number(nextProduct.basePriceUsd));
-      const priceUsd = calculatePublicPrice(basePriceUsd, markupPercent);
+      if (!current) return null;
+      const rules = await activePricingRules(tx);
+      const nextProduct = { ...current, ...body } as typeof productsTable.$inferSelect;
+      const markupPercent = effectiveMarkup(nextProduct, rules).percentage;
+      const basePriceUsd = body.basePriceUsd ?? Number(current.basePriceUsd);
       const [updated] = await tx
         .update(productsTable)
         .set({
           ...body,
-          ...(normalizedImages
-            ? {
-                imageUrl: normalizedImages.imageUrl,
-                galleryUrls: normalizedImages.galleryUrls,
-              }
-            : {}),
+          priceUsd: publicPrice(basePriceUsd, markupPercent),
           basePriceUsd,
           markupPercent,
-          priceUsd,
           updatedAt: new Date(),
         })
         .where(and(...whereConditions))
         .returning();
-      const stockDelta = (updated?.stock ?? existing.stock) - existing.stock;
-      if (updated && stockDelta !== 0) {
-        await tx.insert(merchantInventoryMovementsTable).values({
-          merchantId: updated.merchantId,
-          productId: updated.id,
-          movementType: "adjustment",
-          quantityDelta: stockDelta,
-          stockBefore: existing.stock,
-          stockAfter: updated.stock,
-          reason: "Ajuste manual desde el inventario",
-          createdBy: user.id,
-        });
+      if (updated) {
+        const variants = await tx.select().from(productVariantsTable)
+          .where(eq(productVariantsTable.productId, updated.id))
+          .orderBy(productVariantsTable.id)
+          .for("update");
+        for (const variant of variants) {
+          const variantMarkup = effectiveMarkup(updated, rules, variant).percentage;
+          const variantBasePrice = Number(variant.basePriceUsd);
+          await tx.update(productVariantsTable).set({
+            markupPercent: variantMarkup,
+            priceUsd: publicPrice(variantBasePrice, variantMarkup),
+            updatedAt: new Date(),
+          }).where(eq(productVariantsTable.id, variant.id));
+        }
       }
       return updated ?? null;
     });
@@ -950,15 +1127,11 @@ router.patch("/products/:productId", requireAuth, adminLimiter, async (req, res,
 
     res.json(await decorateProduct(product, user));
   } catch (error) {
-    if (error instanceof ProductImageValidationError) {
-      res.status(error.statusCode).json({ error: error.message });
-      return;
-    }
     next(error);
   }
 });
 
-router.delete("/products/:productId", requireAuth, adminLimiter, async (req, res, next) => {
+router.delete("/products/:productId", requireAuth, async (req, res, next) => {
   try {
     const { productId } = UpdateProductParams.parse(req.params);
     const user = (req as RequestWithUser).user;
@@ -1002,11 +1175,188 @@ router.delete("/products/:productId", requireAuth, adminLimiter, async (req, res
   }
 });
 
+function variantResponse(
+  variant: typeof productVariantsTable.$inferSelect,
+  canViewBasePrice: boolean,
+) {
+  return {
+    ...variant,
+    priceUsd: Number(variant.priceUsd),
+    basePriceUsd: canViewBasePrice ? Number(variant.basePriceUsd) : null,
+    markupPercent: canViewBasePrice ? Number(variant.markupPercent) : null,
+  };
+}
+
+async function canManageProduct(productId: string, user: MarketplaceUser) {
+  const [product] = await db
+    .select({ merchantId: productsTable.merchantId })
+    .from(productsTable)
+    .where(eq(productsTable.id, productId))
+    .limit(1);
+  if (!product) return { product: null, allowed: false };
+  return {
+    product,
+    allowed:
+      (user.role === "merchant" && Boolean(user.merchantId) && user.merchantId === product.merchantId) ||
+      isPlatformAdmin(user),
+  };
+}
+
+router.get("/products/:productId/variants", optionalUser, async (req, res, next) => {
+  try {
+    const { productId } = ListProductVariantsParams.parse(req.params);
+    const user = (req as RequestWithUser).user;
+    const manageable = user ? await canManageProduct(productId, user) : null;
+    if (manageable && !manageable.product) {
+      res.status(404).json({ error: "Repuesto no encontrado." });
+      return;
+    }
+    const variants = await db
+      .select()
+      .from(productVariantsTable)
+      .where(and(eq(productVariantsTable.productId, productId), eq(productVariantsTable.isVisible, true)))
+      .orderBy(productVariantsTable.createdAt);
+    res.json(variants.map((variant) => variantResponse(
+      variant,
+      Boolean(manageable?.product && canViewMerchantPricing(user, manageable.product.merchantId)),
+    )));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/products/:productId/variants", requireAuth, async (req, res, next) => {
+  try {
+    const { productId } = CreateProductVariantParams.parse(req.params);
+    const input = strictProductVariantInput.parse(req.body);
+    const user = (req as RequestWithUser).user;
+    if (!user) {
+      res.status(401).json({ error: "No autorizado." });
+      return;
+    }
+    const ownership = await canManageProduct(productId, user);
+    if (!ownership.product) {
+      res.status(404).json({ error: "Repuesto no encontrado." });
+      return;
+    }
+    if (!ownership.allowed) {
+      res.status(403).json({ error: "No puedes administrar variaciones de otro comercio." });
+      return;
+    }
+
+    const created = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(440044)`);
+      const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, productId)).for("update");
+      if (!product) return null;
+      const rules = await activePricingRules(tx);
+      const markupPercent = effectiveMarkup(product, rules, input).percentage;
+      const [variant] = await tx.insert(productVariantsTable).values({
+        ...input,
+        productId,
+        basePriceUsd: input.priceUsd,
+        priceUsd: publicPrice(input.priceUsd, markupPercent),
+        markupPercent,
+      }).returning();
+      return variant;
+    });
+    if (!created) {
+      res.status(404).json({ error: "Repuesto no encontrado." });
+      return;
+    }
+    invalidateProductsCache();
+    res.status(201).json(variantResponse(created, canViewMerchantPricing(user, ownership.product.merchantId)));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch("/products/:productId/variants/:variantId", requireAuth, async (req, res, next) => {
+  try {
+    const { productId, variantId } = UpdateProductVariantParams.parse(req.params);
+    const input = strictProductVariantUpdate.parse(req.body);
+    const user = (req as RequestWithUser).user;
+    if (!user) {
+      res.status(401).json({ error: "No autorizado." });
+      return;
+    }
+    const ownership = await canManageProduct(productId, user);
+    if (!ownership.product) {
+      res.status(404).json({ error: "Repuesto no encontrado." });
+      return;
+    }
+    if (!ownership.allowed) {
+      res.status(403).json({ error: "No puedes administrar variaciones de otro comercio." });
+      return;
+    }
+
+    const updated = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(440044)`);
+      const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, productId)).for("update");
+      const [variant] = await tx.select().from(productVariantsTable)
+        .where(and(eq(productVariantsTable.id, variantId), eq(productVariantsTable.productId, productId)))
+        .for("update");
+      if (!product || !variant) return null;
+      const rules = await activePricingRules(tx);
+      const merged = { ...variant, ...input };
+      const markupPercent = effectiveMarkup(product, rules, merged).percentage;
+      const basePriceUsd = input.priceUsd ?? Number(variant.basePriceUsd);
+      const [saved] = await tx.update(productVariantsTable).set({
+        ...input,
+        basePriceUsd,
+        markupPercent,
+        priceUsd: publicPrice(basePriceUsd, markupPercent),
+        updatedAt: new Date(),
+      }).where(and(eq(productVariantsTable.id, variantId), eq(productVariantsTable.productId, productId))).returning();
+      return saved ?? null;
+    });
+    if (!updated) {
+      res.status(404).json({ error: "Variación no encontrada." });
+      return;
+    }
+    invalidateProductsCache();
+    res.json(variantResponse(updated, canViewMerchantPricing(user, ownership.product.merchantId)));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete("/products/:productId/variants/:variantId", requireAuth, async (req, res, next) => {
+  try {
+    const { productId, variantId } = DeleteProductVariantParams.parse(req.params);
+    const user = (req as RequestWithUser).user;
+    if (!user) {
+      res.status(401).json({ error: "No autorizado." });
+      return;
+    }
+    const ownership = await canManageProduct(productId, user);
+    if (!ownership.product) {
+      res.status(404).json({ error: "Repuesto no encontrado." });
+      return;
+    }
+    if (!ownership.allowed) {
+      res.status(403).json({ error: "No puedes administrar variaciones de otro comercio." });
+      return;
+    }
+    const [variant] = await db.update(productVariantsTable)
+      .set({ isVisible: false, updatedAt: new Date() })
+      .where(and(eq(productVariantsTable.id, variantId), eq(productVariantsTable.productId, productId)))
+      .returning({ id: productVariantsTable.id });
+    if (!variant) {
+      res.status(404).json({ error: "Variación no encontrada." });
+      return;
+    }
+    invalidateProductsCache();
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+});
+
 /**
  * POST /products/import
- * Bulk imports inventory from XLSX or CSV with automatic merchantId assignment.
+ * Bulk imports inventory from Excel (.xlsx/.xls) or CSV with automatic merchantId assignment.
  */
-router.post("/products/import", requireAuth, fileImportLimiter, async (req, res, next) => {
+router.post("/products/import", requireAuth, upload.single("file"), async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
     if (!hasMarketplaceOperationsAccess(user)) {
@@ -1025,178 +1375,112 @@ router.post("/products/import", requireAuth, fileImportLimiter, async (req, res,
       return;
     }
 
-    const parsedBody = ImportProductsBody.strict().safeParse(req.body);
-    if (!parsedBody.success) {
-      res.status(400).json({ error: "La solicitud de importación no tiene el formato esperado." });
+    let fileBuffer: Buffer | null = null;
+    if (req.file) {
+      fileBuffer = req.file.buffer;
+    } else if (req.body.fileData) {
+      const raw = String(req.body.fileData);
+      const base64Part = raw.includes(";base64,") ? raw.split(";base64,")[1] : raw;
+      fileBuffer = Buffer.from(base64Part, "base64");
+    }
+
+    if (!fileBuffer) {
+      res.status(400).json({ error: "No se proporcionó ningún archivo Excel o CSV para importar." });
       return;
     }
 
-    let parsedFile: Awaited<ReturnType<typeof parseProductFile>>;
-    try {
-      const fileBuffer = decodeProductImportData(parsedBody.data.fileData, parsedBody.data.fileName);
-      parsedFile = await parseProductFile(fileBuffer, parsedBody.data.fileName);
-    } catch (error) {
-      res.status(400).json({
-        error:
-          error instanceof ProductImportFileError
-            ? error.message
-            : "No se pudo leer el archivo. Verifica el formato CSV o Excel.",
-      });
-      return;
-    }
-
-    if (parsedFile.rows.length > MAX_MARKUP_TARGET_PRODUCTS) {
-      res.status(400).json({
-        error: `La importación está limitada a ${MAX_MARKUP_TARGET_PRODUCTS} productos por archivo.`,
-      });
-      return;
-    }
-
-    const validationErrors: Array<{ row: number; error: string }> = parsedFile.errors.map((message, index) => {
-      const rowNumber = Number(/^Fila (\d+)/.exec(message)?.[1] ?? index + 2);
-      return { row: rowNumber, error: message.slice(0, 240) };
-    });
-    const validRows: Array<{
-      product: ReturnType<typeof CreateProductBody.parse>;
-      brand: string | null;
-      compatibleModels: string | null;
-      location: string | null;
-    }> = [];
-
-    for (const [index, row] of parsedFile.rows.entries()) {
-      const normalized = CreateProductBody.strict().safeParse({
-        name: row.name,
-        sku: row.sku,
-        category: row.category,
-        description: row.description,
-        basePriceUsd: row.priceUsd,
-        stock: row.stock,
-        imageUrl: null,
-        isVisible: row.isVisible,
-        condition: row.condition,
-      });
-      const optionalFieldsValid =
-        (row.brand?.length ?? 0) <= 80 &&
-        (row.compatibleModels?.length ?? 0) <= 500 &&
-        (row.location?.length ?? 0) <= 200;
-      if (!normalized.success || !optionalFieldsValid) {
-        validationErrors.push({
-          row: index + 2,
-          error: "La fila contiene campos inválidos o fuera de los límites permitidos.",
-        });
-        continue;
-      }
-      validRows.push({
-        product: normalized.data,
-        brand: row.brand?.trim() || null,
-        compatibleModels: row.compatibleModels?.trim() || null,
-        location: row.location?.trim() || null,
-      });
-    }
-
-    if (validRows.length === 0) {
+    const fileName = req.file?.originalname ?? String(req.body.fileName ?? "");
+    const { rows, errors } = await parseProductFile(fileBuffer, fileName);
+    if (rows.length === 0) {
       res.status(400).json({
         error: "No se encontraron productos válidos para importar en el archivo.",
-        success: false,
-        importedCount: 0,
-        errorsCount: validationErrors.length,
-        errors: validationErrors.slice(0, 50),
+        details: errors,
       });
       return;
     }
 
-    await db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(44291710421)`);
-      const rules = await tx
-        .select()
-        .from(priceMarkupRulesTable)
-        .where(eq(priceMarkupRulesTable.isActive, true));
-      for (const { product: row, brand, compatibleModels, location } of validRows) {
-        const markupPercent = resolveMarkupPercent(row, rules);
-        const priceUsd = calculatePublicPrice(row.basePriceUsd, markupPercent);
-        const [existing] = await tx.select({
-          id: productsTable.id,
-          stock: productsTable.stock,
-        }).from(productsTable)
-          .where(and(
-            eq(productsTable.merchantId, merchantId),
-            eq(productsTable.sku, row.sku),
-          ))
-          .for("update")
-          .limit(1);
-        const [upserted] = await tx
-          .insert(productsTable)
-          .values({
-            merchantId,
-            sku: row.sku,
-            name: row.name,
-            category: row.category,
-            brand,
-            compatibleModels,
-            location,
-            description: row.description,
-            basePriceUsd: row.basePriceUsd,
+    const importedCount = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(440044)`);
+      const rules = await activePricingRules(tx);
+      for (const r of rows) {
+        const productShape = {
+          id: "imported-product",
+          merchantId,
+          name: r.name,
+          sku: r.sku,
+          category: r.category,
+        } as typeof productsTable.$inferSelect;
+        const markupPercent = effectiveMarkup(productShape, rules).percentage;
+        const [savedProduct] = await tx.insert(productsTable).values({
+          merchantId,
+          sku: r.sku,
+          name: r.name,
+          category: r.category,
+          brand: r.brand || null,
+          compatibleModels: r.compatibleModels || null,
+          location: r.location || null,
+          description: r.description,
+          basePriceUsd: r.priceUsd,
+          markupPercent,
+          priceUsd: publicPrice(r.priceUsd, markupPercent),
+          stock: r.stock,
+          condition: r.condition,
+          isVisible: r.isVisible,
+        }).onConflictDoUpdate({
+          target: [productsTable.merchantId, productsTable.sku],
+          set: {
+            name: r.name,
+            category: r.category,
+            brand: r.brand || null,
+            compatibleModels: r.compatibleModels || null,
+            location: r.location || null,
+            description: r.description,
+            basePriceUsd: r.priceUsd,
             markupPercent,
-            priceUsd,
-            stock: row.stock,
-            condition: row.condition,
-            isVisible: row.isVisible,
-          })
-          .onConflictDoUpdate({
-            target: [productsTable.merchantId, productsTable.sku],
-            set: {
-              name: row.name,
-              category: row.category,
-              brand,
-              compatibleModels,
-              location,
-              description: row.description,
-              basePriceUsd: row.basePriceUsd,
-              markupPercent,
-              priceUsd,
-              stock: row.stock,
-              condition: row.condition,
-              isVisible: row.isVisible,
+            priceUsd: publicPrice(r.priceUsd, markupPercent),
+            stock: r.stock,
+            condition: r.condition,
+            isVisible: r.isVisible,
+            updatedAt: new Date(),
+          },
+        }).returning();
+        if (savedProduct) {
+          const variants = await tx.select().from(productVariantsTable)
+            .where(eq(productVariantsTable.productId, savedProduct.id))
+            .orderBy(productVariantsTable.id)
+            .for("update");
+          for (const variant of variants) {
+            const variantMarkup = effectiveMarkup(savedProduct, rules, variant).percentage;
+            const variantBasePrice = Number(variant.basePriceUsd);
+            await tx.update(productVariantsTable).set({
+              markupPercent: variantMarkup,
+              priceUsd: publicPrice(variantBasePrice, variantMarkup),
               updatedAt: new Date(),
-            },
-          })
-          .returning({ id: productsTable.id, stock: productsTable.stock });
-        const stockBefore = existing?.stock ?? 0;
-        const quantityDelta = row.stock - stockBefore;
-        if (upserted && quantityDelta !== 0) {
-          await tx.insert(merchantInventoryMovementsTable).values({
-            merchantId,
-            productId: upserted.id,
-            movementType: existing ? "adjustment" : "opening",
-            quantityDelta,
-            stockBefore,
-            stockAfter: upserted.stock,
-            reason: existing ? "Ajuste por importación de inventario" : "Inventario inicial por importación",
-            createdBy: user.id,
-          });
+            }).where(eq(productVariantsTable.id, variant.id));
+          }
         }
       }
+      return rows.length;
     });
 
-    if (validRows.length > 0) {
+    if (importedCount > 0) {
       // Invalidate cached catalog so imported items/quantities are visible immediately
       invalidateProductsCache();
     }
 
     res.json({
       success: true,
-      importedCount: validRows.length,
-      errorsCount: validationErrors.length,
-      errors: validationErrors.slice(0, 50),
+      importedCount,
+      errors: errors.length > 0 ? errors : undefined,
     });
-  } catch (error) {
-    next(error);
+  } catch (error: any) {
+    res.status(400).json({ error: error.message || "Error al procesar la importación del archivo." });
   }
 });
 
-// ==========================================
+// ------------------------------------------
 // Orders Management (Multitenancy Isolated)
-// ==========================================
+// ------------------------------------------
 
 router.get("/orders", requireAuth, async (req, res, next) => {
   try {
@@ -1238,7 +1522,7 @@ router.get("/orders", requireAuth, async (req, res, next) => {
       ]);
 
       res.json({
-        items: await Promise.all(rows.map(decorateOrder)),
+        items: await Promise.all(rows.map((order) => decorateOrder(order, user))),
         ...pageInfo(page, pageSize, Number(totals[0]?.value ?? 0)),
       });
       return;
@@ -1260,7 +1544,7 @@ router.get("/orders", requireAuth, async (req, res, next) => {
     ]);
 
     res.json({
-      items: await Promise.all(rows.map(decorateOrder)),
+      items: await Promise.all(rows.map((order) => decorateOrder(order, user))),
       ...pageInfo(page, pageSize, Number(totals[0]?.value ?? 0)),
     });
   } catch (error) {
@@ -1294,18 +1578,13 @@ router.get("/orders", requireAuth, async (req, res, next) => {
  */
 router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res, next) => {
   try {
-    const body = CreateOrderBody.strict().parse(req.body);
+    const body = strictCreateOrderInput.parse(req.body);
     const user = (req as RequestWithUser).user;
 
     // Idempotency Protection: Prevent duplicate orders from network retries or double clicks
     const idempotencyKey =
       (req.headers["x-idempotency-key"] as string) ||
-      body.idempotencyKey ||
       null;
-    if (idempotencyKey && !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
-      res.status(400).json({ error: "La clave de idempotencia no tiene un formato válido." });
-      return;
-    }
 
     if (idempotencyKey) {
       const [existingOrder] = await db
@@ -1315,7 +1594,7 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
         .limit(1);
 
       if (existingOrder) {
-        res.status(200).json(await decorateOrder(existingOrder));
+        res.status(200).json(await decorateOrder(existingOrder, user));
         return;
       }
     }
@@ -1361,21 +1640,18 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
     }
     const rateValue = Number(rate.value);
 
-    // Aggregate requested quantities per product to handle duplicate cart lines cleanly
-    const requestedQuantities = new Map<string, number>();
-    for (const item of body.items) {
-      requestedQuantities.set(
-        item.productId,
-        (requestedQuantities.get(item.productId) ?? 0) + item.quantity
-      );
-    }
-    if (Array.from(requestedQuantities.values()).some((quantity) => quantity > 20)) {
-      res.status(400).json({ error: "La cantidad total por repuesto no puede superar 20 unidades." });
+    // Aggregate repeated lines before locking stock so split cart lines cannot bypass limits.
+    let selections: ReturnType<typeof aggregateCheckoutSelections>;
+    try {
+      selections = aggregateCheckoutSelections(body.items);
+    } catch (error) {
+      res.status(400).json({
+        error: error instanceof Error ? error.message : "Las cantidades del pedido no son válidas.",
+      });
       return;
     }
 
-    // Deadlock Prevention: Sort product IDs alphabetically to enforce consistent locking order
-    const sortedProductIds = Array.from(requestedQuantities.keys()).sort();
+    const sortedProductIds = Array.from(new Set(Array.from(selections.values(), (item) => item.productId))).sort();
 
     // Begin atomic transaction with row locking
     const order = await db.transaction(async (tx) => {
@@ -1383,10 +1659,28 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
       await tx.execute(sql`SET LOCAL lock_timeout = '4s'`);
 
       const lockedProducts = new Map<string, typeof productsTable.$inferSelect>();
+      const lockedVariants = new Map<string, typeof productVariantsTable.$inferSelect>();
+      const baseQuantities = new Map<string, number>();
+      const variantQuantities = new Map<string, { productId: string; quantity: number }>();
+      for (const selection of selections.values()) {
+        if (selection.variantId) {
+          const existing = variantQuantities.get(selection.variantId);
+          if (existing && existing.productId !== selection.productId) {
+            const err = new Error("La variación no corresponde al repuesto indicado.");
+            (err as any).statusCode = 400;
+            throw err;
+          }
+          variantQuantities.set(selection.variantId, {
+            productId: selection.productId,
+            quantity: (existing?.quantity ?? 0) + selection.quantity,
+          });
+        } else {
+          baseQuantities.set(selection.productId, (baseQuantities.get(selection.productId) ?? 0) + selection.quantity);
+        }
+      }
 
       // Fetch and acquire exclusive row lock (FOR UPDATE) in sorted deterministic order
       for (const productId of sortedProductIds) {
-        const requestedQuantity = requestedQuantities.get(productId)!;
         const [product] = await tx
           .select()
           .from(productsTable)
@@ -1400,6 +1694,7 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
         }
 
         // Security check: Verify sufficient inventory under exclusive lock
+        const requestedQuantity = baseQuantities.get(productId) ?? 0;
         if (product.stock < requestedQuantity) {
           const err = new Error(
             `Stock insuficiente para "${product.name}". Disponible: ${product.stock}, solicitado: ${requestedQuantity}.`
@@ -1411,9 +1706,29 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
         lockedProducts.set(productId, product);
       }
 
-      // Decrement stock atomically for each product using database arithmetic
-      for (const productId of sortedProductIds) {
-        const requestedQuantity = requestedQuantities.get(productId)!;
+      const sortedVariantIds = Array.from(variantQuantities.keys()).sort();
+      for (const variantId of sortedVariantIds) {
+        const [variant] = await tx.select().from(productVariantsTable)
+          .where(and(eq(productVariantsTable.id, variantId), eq(productVariantsTable.isVisible, true)))
+          .for("update");
+        const requested = variantQuantities.get(variantId)!;
+        const parent = lockedProducts.get(requested.productId);
+        if (!variant || !parent || variant.productId !== requested.productId) {
+          const err = new Error("La variación solicitada ya no está disponible.");
+          (err as any).statusCode = 400;
+          throw err;
+        }
+        const requestedQuantity = requested.quantity;
+        if (variant.stock < requestedQuantity) {
+          const err = new Error(`Stock insuficiente para "${variant.name}". Disponible: ${variant.stock}, solicitado: ${requestedQuantity}.`);
+          (err as any).statusCode = 409;
+          throw err;
+        }
+        lockedVariants.set(variantId, variant);
+      }
+
+      // Decrement both base-product and variation stock in the same transaction.
+      for (const [productId, requestedQuantity] of baseQuantities) {
         await tx
           .update(productsTable)
           .set({
@@ -1422,33 +1737,40 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
           })
           .where(eq(productsTable.id, productId));
       }
+      for (const [variantId, requested] of variantQuantities) {
+        await tx.update(productVariantsTable).set({
+          stock: sql`${productVariantsTable.stock} - ${requested.quantity}`,
+          updatedAt: new Date(),
+        }).where(eq(productVariantsTable.id, variantId));
+      }
 
       // Compute order items and totals strictly server-side from verified DB prices
-      const itemsToInsert = body.items.map((item: { productId: string; quantity: number }) => {
+      const itemsToInsert = Array.from(selections.values()).map((item) => {
         const product = lockedProducts.get(item.productId)!;
-        const unitPriceUsd = Number(product.priceUsd);
-        const subtotalUsd = roundUsd(unitPriceUsd * item.quantity);
-        const baseUnitPriceUsd = Number(product.basePriceUsd);
-        const markupPercent = Number(product.markupPercent);
-        const merchantSubtotalUsd = roundUsd(baseUnitPriceUsd * item.quantity);
+        const variant = item.variantId ? lockedVariants.get(item.variantId)! : null;
+        const basePriceUsd = Number(variant?.basePriceUsd ?? product.basePriceUsd);
+        const markupPercent = Number(variant?.markupPercent ?? product.markupPercent);
+        const snapshot = saleFinancialSnapshot(basePriceUsd, markupPercent, item.quantity);
+        const storedPriceUsd = Number(variant?.priceUsd ?? product.priceUsd);
+        if (snapshot.unitPriceUsd !== storedPriceUsd) {
+          const error = new Error("El precio público cambió. Actualiza el catálogo e inténtalo de nuevo.");
+          (error as any).statusCode = 409;
+          throw error;
+        }
         return {
           productId: product.id,
-          merchantId: product.merchantId,
-          productName: product.name,
+          variantId: variant?.id ?? null,
+          productName: variant ? `${product.name} — ${variant.name}` : product.name,
           quantity: item.quantity,
-          unitPriceUsd,
-          subtotalUsd,
-          baseUnitPriceUsd,
-          markupPercent,
-          merchantSubtotalUsd,
-          platformProfitUsd: roundUsd(subtotalUsd - merchantSubtotalUsd),
+          ...snapshot,
+          merchantId: product.merchantId,
         };
       });
 
-      const totalUsd = roundUsd(
-        itemsToInsert.reduce((sum: number, item: { subtotalUsd: number }) => sum + item.subtotalUsd, 0),
+      const totalUsd = Number(
+        itemsToInsert.reduce((sum, item) => sum + item.subtotalUsd, 0).toFixed(2)
       );
-      const totalBs = roundUsd(totalUsd * rateValue);
+      const totalBs = Number((totalUsd * rateValue).toFixed(2));
 
       // Insert new order record within transaction
       const [newOrder] = await tx
@@ -1469,14 +1791,13 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
 
       // Insert line items bound to the new order with merchantId for direct indexing
       await tx.insert(orderItemsTable).values(
-        itemsToInsert.map((item: (typeof itemsToInsert)[number]) => ({
+        itemsToInsert.map((item) => ({
           ...item,
           orderId: newOrder.id,
         }))
       );
-      for (const productId of sortedProductIds) {
+      for (const [productId, quantity] of baseQuantities) {
         const product = lockedProducts.get(productId)!;
-        const quantity = requestedQuantities.get(productId)!;
         await tx.insert(merchantInventoryMovementsTable).values({
           merchantId: product.merchantId,
           productId: product.id,
@@ -1496,7 +1817,7 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
     // Invalidate products catalog cache immediately so decremented stock is reflected (prevents phantom stock)
     invalidateProductsCache();
 
-    res.status(201).json(await decorateOrder(order));
+    res.status(201).json(await decorateOrder(order, user));
   } catch (error: any) {
     if (error?.statusCode === 409) {
       res.status(409).json({ error: error.message });
@@ -1522,7 +1843,7 @@ router.get("/orders/:orderId", requireAuth, async (req, res, next) => {
 
     // Platform admin can view any order
     if (isPlatformAdmin(user)) {
-      res.json(await decorateOrder(order));
+      res.json(await decorateOrder(order, user));
       return;
     }
 
@@ -1539,7 +1860,7 @@ router.get("/orders/:orderId", requireAuth, async (req, res, next) => {
         res.status(403).json({ error: "No tienes permiso para consultar este pedido de otro comercio." });
         return;
       }
-      res.json(await decorateOrder(order));
+      res.json(await decorateOrder(order, user));
       return;
     }
 
@@ -1553,7 +1874,7 @@ router.get("/orders/:orderId", requireAuth, async (req, res, next) => {
       res.status(403).json({ error: "No puedes consultar este pedido." });
       return;
     }
-    res.json(await decorateOrder(order));
+    res.json(await decorateOrder(order, user));
   } catch (error) {
     next(error);
   }
@@ -1562,7 +1883,7 @@ router.get("/orders/:orderId", requireAuth, async (req, res, next) => {
 router.patch("/orders/:orderId", requireAuth, async (req, res, next) => {
   try {
     const { orderId } = UpdateOrderStatusParams.parse(req.params);
-    const body = UpdateOrderStatusBody.strict().parse(req.body);
+    const body = UpdateOrderStatusBody.parse(req.body);
     const user = (req as RequestWithUser).user;
     if (!user) {
       res.status(401).json({ error: "No autorizado." });
@@ -1634,7 +1955,7 @@ router.patch("/orders/:orderId", requireAuth, async (req, res, next) => {
       res.status(404).json({ error: "Pedido no encontrado." });
       return;
     }
-    res.json(await decorateOrder(order));
+    res.json(await decorateOrder(order, user));
   } catch (error) {
     next(error);
   }
@@ -1711,37 +2032,22 @@ router.post("/orders/:orderId/cancel", requireAuth, async (req, res, next) => {
         .from(orderItemsTable)
         .where(eq(orderItemsTable.orderId, orderId));
 
-      // Sort items by productId to maintain deterministic locking sequence
-      const sortedItems = [...items].sort((a, b) => a.productId.localeCompare(b.productId));
+      // Sort by product then variation to maintain deterministic lock order.
+      const sortedItems = [...items].sort((a, b) =>
+        a.productId.localeCompare(b.productId) || (a.variantId ?? "").localeCompare(b.variantId ?? ""),
+      );
 
       // Atomically restore stock in catalog
       for (const item of sortedItems) {
-        const [product] = await tx
-          .select()
-          .from(productsTable)
-          .where(eq(productsTable.id, item.productId))
-          .for("update")
-          .limit(1);
-        if (!product) continue;
-        const stockAfter = product.stock + item.quantity;
-        await tx
-          .update(productsTable)
-          .set({
-            stock: stockAfter,
-            updatedAt: new Date(),
-          })
-          .where(and(eq(productsTable.id, item.productId), eq(productsTable.merchantId, product.merchantId)));
-        await tx.insert(merchantInventoryMovementsTable).values({
-          merchantId: product.merchantId,
-          productId: product.id,
-          movementType: "sale_reversal",
-          quantityDelta: item.quantity,
-          stockBefore: product.stock,
-          stockAfter,
-          reason: `Devolución de existencias del pedido ${orderId}`,
-          referenceId: orderId,
-          createdBy: user?.id ?? null,
-        });
+        if (item.variantId) {
+          await tx.update(productVariantsTable)
+            .set({ stock: sql`${productVariantsTable.stock} + ${item.quantity}`, updatedAt: new Date() })
+            .where(eq(productVariantsTable.id, item.variantId));
+        } else {
+          await tx.update(productsTable)
+            .set({ stock: sql`${productsTable.stock} + ${item.quantity}`, updatedAt: new Date() })
+            .where(eq(productsTable.id, item.productId));
+        }
       }
 
       return updated;
@@ -1750,7 +2056,7 @@ router.post("/orders/:orderId/cancel", requireAuth, async (req, res, next) => {
     // Invalidate products catalog cache so restored stock is immediately available
     invalidateProductsCache();
 
-    res.json(await decorateOrder(cancelledOrder));
+    res.json(await decorateOrder(cancelledOrder, user));
   } catch (error: any) {
     if (error?.statusCode === 409) {
       res.status(409).json({ error: error.message });
@@ -1760,9 +2066,9 @@ router.post("/orders/:orderId/cancel", requireAuth, async (req, res, next) => {
   }
 });
 
-// ==========================================
+// ------------------------------------------
 // Payments & Anti-Fraud Verification (Multitenancy Isolated)
-// ==========================================
+// ------------------------------------------
 
 router.get("/payments", requireAuth, async (req, res, next) => {
   try {
@@ -2039,7 +2345,7 @@ router.post("/payments/:paymentId/confirm", requireAuth, async (req, res, next) 
     res.json({
       message: "Pago confirmado y acreditado exitosamente.",
       payment: { ...result.payment, amountBs: Number(result.payment.amountBs) },
-      order: await decorateOrder(result.order),
+      order: await decorateOrder(result.order, user),
     });
   } catch (error) {
     next(error);
@@ -2105,9 +2411,9 @@ router.post("/payments/:paymentId/reject", requireAuth, async (req, res, next) =
   }
 });
 
-// ==========================================
+// ------------------------------------------
 // Merchant Profile Management
-// ==========================================
+// ------------------------------------------
 
 router.get("/merchant/profile", requireAuth, async (req, res, next) => {
   try {
@@ -2175,9 +2481,9 @@ router.patch("/merchant/profile", requireAuth, async (req, res, next) => {
   }
 });
 
-// ==========================================
+// ------------------------------------------
 // Order Ratings & Reputation System (1 to 5 Stars)
-// ==========================================
+// ------------------------------------------
 
 /**
  * POST /orders/:orderId/rate-merchant
@@ -2413,9 +2719,9 @@ router.get("/merchant/reputation", requireAuth, async (req, res, next) => {
   }
 });
 
-// ==========================================
+// ------------------------------------------
 // Admin User Management
-// ==========================================
+// ------------------------------------------
 
 router.get("/admin/users", requireAuth, adminLimiter, async (req, res, next) => {
   try {
@@ -2497,9 +2803,9 @@ router.patch("/admin/users/:userId/role", requireAuth, adminLimiter, async (req,
   }
 });
 
-// ==========================================
+// ------------------------------------------
 // Merchant Profile Management
-// ==========================================
+// ------------------------------------------
 
 router.get("/merchant/profile", requireAuth, async (req, res, next) => {
   try {
@@ -2555,9 +2861,9 @@ router.patch("/merchant/profile", requireAuth, async (req, res, next) => {
   }
 });
 
-// ==========================================
+// ------------------------------------------
 // Executive Dashboard Analytics (Admin & Merchant)
-// ==========================================
+// ------------------------------------------
 
 router.get("/admin/analytics", requireAuth, async (req, res, next) => {
   try {
@@ -2731,9 +3037,9 @@ router.get("/admin/analytics", requireAuth, async (req, res, next) => {
   }
 });
 
-// ==========================================
+// ------------------------------------------
 // Merchants Directory List (for Admin assigning sales)
-// ==========================================
+// ------------------------------------------
 
 router.get("/merchants", requireAuth, async (req, res, next) => {
   try {
@@ -2754,30 +3060,33 @@ router.get("/merchants", requireAuth, async (req, res, next) => {
   }
 });
 
-// ==========================================
+// ------------------------------------------
 // Part Requests (Solicitudes de Repuestos)
-// ==========================================
+// ------------------------------------------
 
-router.post("/part-requests", checkoutAndPaymentLimiter, async (req, res, next) => {
+router.post("/part-requests", async (req, res, next) => {
   try {
-    const body = CreatePartRequestBody.strict().parse(req.body);
+    const { customerName, contactPhone, partDescription, motorcycleModel } = req.body;
+    if (!customerName || !contactPhone || !partDescription || !motorcycleModel) {
+      res.status(400).json({
+        error: "Todos los campos son obligatorios: Nombre, Teléfono/WhatsApp, Modelo de moto y Repuesto solicitado.",
+      });
+      return;
+    }
+
     const [created] = await db
       .insert(partRequestsTable)
       .values({
-        customerName: body.customerName.trim(),
-        contactPhone: body.contactPhone.trim(),
-        partDescription: body.partDescription.trim(),
-        motorcycleModel: body.motorcycleModel.trim(),
+        customerName: String(customerName).trim(),
+        contactPhone: String(contactPhone).trim(),
+        partDescription: String(partDescription).trim(),
+        motorcycleModel: String(motorcycleModel).trim(),
         status: "pending",
       })
       .returning();
 
     res.status(201).json(created);
   } catch (error) {
-    if (error instanceof Error && "issues" in error) {
-      res.status(400).json({ error: "Completa los campos de solicitud con datos válidos." });
-      return;
-    }
     next(error);
   }
 });
@@ -2853,10 +3162,14 @@ const updatePartRequestHandler = async (req: any, res: any, next: any) => {
       return;
     }
 
-    const { requestId } = UpdatePartRequestParams.parse(req.params);
-    const body = UpdatePartRequestBody.strict().parse(req.body);
+    const { requestId } = req.params;
+    const { status, merchantId, saleAmountUsd } = req.body;
+    if (!["pending", "contacted", "resolved"].includes(status)) {
+      res.status(400).json({ error: "Estado inválido. Opciones válidas: pending, contacted, resolved." });
+      return;
+    }
 
-    // Only platform administrators can attribute sales or resolve requests.
+    // Only Admin Master can attribute sales or resolve directly
     if (user.role === "merchant") {
       res.status(403).json({
         error: "Los comerciantes deben coordinar la resolución y cotización del repuesto directamente por WhatsApp con el Administrador.",
@@ -2864,199 +3177,121 @@ const updatePartRequestHandler = async (req: any, res: any, next: any) => {
       return;
     }
 
-    if (
-      body.status === "resolved" &&
-      body.merchantId &&
-      body.saleAmountUsd !== undefined &&
-      body.saleAmountUsd > MAX_BASE_PRICE_USD
-    ) {
-      res.status(400).json({ error: "El monto de la cotización supera el límite permitido." });
-      return;
-    }
+    const [existingRequest] = await db
+      .select()
+      .from(partRequestsTable)
+      .where(eq(partRequestsTable.id, String(requestId)))
+      .limit(1);
 
-    const result = await db.transaction(async (tx) => {
-      const [existingRequest] = await tx
-        .select()
-        .from(partRequestsTable)
-        .where(eq(partRequestsTable.id, requestId))
-        .for("update");
-
-      if (!existingRequest) return null;
-
-      let createdOrderId: string | null = null;
-      const merchantId = body.merchantId;
-      const saleAmountUsd =
-        body.saleAmountUsd === undefined ? undefined : roundUsd(body.saleAmountUsd);
-
-      // Convert a newly approved quote into a delivered order using the
-      // active server-side rule set and a saved price/profit snapshot.
-      if (
-        body.status === "resolved" &&
-        existingRequest.status !== "resolved" &&
-        merchantId &&
-        saleAmountUsd !== undefined
-      ) {
-        if (existingRequest.partDescription.length > 140) {
-          throw Object.assign(new Error("La descripción del repuesto supera el límite de 140 caracteres."), {
-            statusCode: 400,
-          });
-        }
-
-        await tx.execute(sql`SELECT pg_advisory_xact_lock(44291710421)`);
-        const [todayRate] = await tx
-          .select()
-          .from(exchangeRatesTable)
-          .where(eq(exchangeRatesTable.effectiveDate, today()))
-          .limit(1);
-        if (!todayRate || Number(todayRate.value) <= 0) {
-          throw Object.assign(new Error("La tasa del día aún no está configurada."), { statusCode: 400 });
-        }
-
-        const [merchant] = await tx
-          .select()
-          .from(merchantsTable)
-          .where(eq(merchantsTable.id, merchantId))
-          .limit(1);
-        if (!merchant) {
-          throw Object.assign(new Error("El comerciante seleccionado no existe."), { statusCode: 400 });
-        }
-
-        const sku = `SOL-${existingRequest.id.replace(/-/g, "").toUpperCase()}`;
-        const [existingDirectProduct] = await tx
-          .select()
-          .from(productsTable)
-          .where(and(eq(productsTable.merchantId, merchantId), eq(productsTable.sku, sku)))
-          .limit(1);
-        if (existingDirectProduct) {
-          const [existingItem] = await tx
-            .select({ orderId: orderItemsTable.orderId })
-            .from(orderItemsTable)
-            .where(eq(orderItemsTable.productId, existingDirectProduct.id))
-            .limit(1);
-          if (!existingItem) {
-            throw Object.assign(new Error("La solicitud ya tiene un producto asociado sin una orden válida."), {
-              statusCode: 409,
-            });
-          }
-          createdOrderId = existingItem.orderId;
-        } else {
-          const activeRules = await tx
-            .select()
-            .from(priceMarkupRulesTable)
-            .where(eq(priceMarkupRulesTable.isActive, true));
-          const productIdentity = {
-            name: existingRequest.partDescription,
-            sku,
-            category: "Solicitud de Repuesto",
-            basePriceUsd: saleAmountUsd,
-          };
-          const markupPercent = resolveMarkupPercent(productIdentity, activeRules);
-          const publicPriceUsd = calculatePublicPrice(saleAmountUsd, markupPercent);
-          const totalBs = roundUsd(publicPriceUsd * Number(todayRate.value));
-          const merchantLabel = merchant.businessName || merchant.name || "Comercio Aliado";
-
-          const [directProduct] = await tx
-            .insert(productsTable)
-            .values({
-              merchantId,
-              name: existingRequest.partDescription,
-              sku,
-              category: productIdentity.category,
-              description: `Venta directa de repuesto para ${existingRequest.motorcycleModel}`,
-              basePriceUsd: saleAmountUsd,
-              markupPercent,
-              priceUsd: publicPriceUsd,
-              stock: 0,
-              imageUrl: null,
-              isVisible: false,
-              condition: "new",
-            })
-            .returning();
-
-          const [directOrder] = await tx
-            .insert(ordersTable)
-            .values({
-              customerName: existingRequest.customerName,
-              customerPhone: existingRequest.contactPhone,
-              status: "delivered",
-              totalUsd: publicPriceUsd,
-              totalBs,
-              exchangeRate: Number(todayRate.value),
-              deliveryCity: merchant.city || "Barinas",
-              pickupNotes: `Venta directa por solicitud de repuesto atendida por ${merchantLabel}`,
-            })
-            .returning();
-
-          await tx.insert(orderItemsTable).values({
-            orderId: directOrder.id,
-            productId: directProduct.id,
-            merchantId,
-            productName: existingRequest.partDescription,
-            quantity: 1,
-            unitPriceUsd: publicPriceUsd,
-            subtotalUsd: publicPriceUsd,
-            baseUnitPriceUsd: saleAmountUsd,
-            markupPercent,
-            merchantSubtotalUsd: saleAmountUsd,
-            platformProfitUsd: roundUsd(publicPriceUsd - saleAmountUsd),
-          });
-          createdOrderId = directOrder.id;
-        }
-      }
-
-      const updateData: {
-        status: "pending" | "contacted" | "resolved";
-        assignedMerchantId?: string | null;
-        saleAmountUsd?: number;
-      } = { status: body.status };
-      if (body.merchantId !== undefined) updateData.assignedMerchantId = body.merchantId;
-      if (body.saleAmountUsd !== undefined) updateData.saleAmountUsd = body.saleAmountUsd;
-
-      const [updated] = await tx
-        .update(partRequestsTable)
-        .set(updateData)
-        .where(eq(partRequestsTable.id, requestId))
-        .returning();
-      return { updated, createdOrderId };
-    });
-
-    if (!result) {
+    if (!existingRequest) {
       res.status(404).json({ error: "Solicitud no encontrada." });
       return;
     }
 
-    if (result.createdOrderId) {
-      invalidateProductsCache();
+    // When Admin marks request as resolved and attributes it to a merchant:
+    // Automatically creates an ad-hoc product and a delivered order for that merchant,
+    // so it counts towards the merchant's sales metrics as a direct web sale.
+    let createdOrderId: string | null = null;
+    if (status === "resolved" && merchantId && Number(saleAmountUsd) > 0) {
+      const parsedUsd = Math.round(Number(saleAmountUsd) * 100) / 100;
+
+      const [todayRate] = await db
+        .select()
+        .from(exchangeRatesTable)
+        .where(eq(exchangeRatesTable.effectiveDate, today()))
+        .limit(1);
+      const rateVal = todayRate ? Number(todayRate.value) : 50;
+
+      const [merchant] = await db
+        .select()
+        .from(merchantsTable)
+        .where(eq(merchantsTable.id, String(merchantId)))
+        .limit(1);
+
+      const merchantLabel = merchant?.businessName || merchant?.name || "Comercio Aliado";
+
+      const directOrder = await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(440044)`);
+        const rules = await activePricingRules(tx);
+        const productShape = {
+          id: "direct-request-product",
+          merchantId: String(merchantId),
+          name: existingRequest.partDescription,
+          sku: `SOL-${existingRequest.id.slice(0, 6).toUpperCase()}`,
+          category: "Solicitud de Repuesto",
+        } as typeof productsTable.$inferSelect;
+        const markupPercent = effectiveMarkup(productShape, rules).percentage;
+        const publicAmountUsd = publicPrice(parsedUsd, markupPercent);
+        const surchargeUsd = Number((publicAmountUsd - parsedUsd).toFixed(2));
+        const [directProduct] = await tx.insert(productsTable).values({
+          merchantId: String(merchantId),
+          name: existingRequest.partDescription,
+          sku: productShape.sku,
+          category: productShape.category,
+          description: `Venta directa de repuesto para ${existingRequest.motorcycleModel}`,
+          basePriceUsd: parsedUsd,
+          markupPercent,
+          priceUsd: publicAmountUsd,
+          stock: 0,
+          imageUrl: null,
+          isVisible: false,
+          condition: "new",
+        }).returning();
+
+        const [createdOrder] = await tx.insert(ordersTable).values({
+          customerName: existingRequest.customerName,
+          customerPhone: existingRequest.contactPhone,
+          status: "delivered",
+          totalUsd: publicAmountUsd,
+          totalBs: Number((publicAmountUsd * rateVal).toFixed(2)),
+          exchangeRate: rateVal,
+          deliveryCity: merchant?.city || "Barinas",
+          pickupNotes: `Venta directa por solicitud de repuesto atendida por ${merchantLabel}`,
+        }).returning();
+
+        await tx.insert(orderItemsTable).values({
+          orderId: createdOrder.id,
+          productId: directProduct.id,
+          merchantId: String(merchantId),
+          productName: existingRequest.partDescription,
+          quantity: 1,
+          unitPriceUsd: publicAmountUsd,
+          subtotalUsd: publicAmountUsd,
+          basePriceUsd: parsedUsd,
+          markupPercent,
+          surchargeUsd,
+          route44ProfitUsd: surchargeUsd,
+          merchantAmountUsd: parsedUsd,
+        });
+        return createdOrder;
+      });
+      createdOrderId = directOrder.id;
     }
 
-    if (!result.updated) {
-      res.status(500).json({ error: "No se pudo actualizar la solicitud." });
-      return;
+    const updateData: any = { status };
+    if (merchantId) updateData.assignedMerchantId = String(merchantId);
+    if (saleAmountUsd !== undefined && Number(saleAmountUsd) > 0) {
+      updateData.saleAmountUsd = Number(saleAmountUsd);
     }
+
+    const [updated] = await db
+      .update(partRequestsTable)
+      .set(updateData)
+      .where(eq(partRequestsTable.id, String(requestId)))
+      .returning();
+
     res.json({
-      ...result.updated,
-      createdOrderId: result.createdOrderId,
+      ...updated,
+      createdOrderId,
     });
   } catch (error) {
-    if (error && typeof error === "object" && "statusCode" in error) {
-      const statusCode = Number((error as { statusCode?: number }).statusCode);
-      if (statusCode === 400 || statusCode === 409) {
-        const message = error instanceof Error ? error.message : "No se pudo actualizar la solicitud.";
-        res.status(statusCode).json({ error: message });
-        return;
-      }
-    }
-    if (error instanceof Error && "issues" in error) {
-      res.status(400).json({ error: "Los datos de actualización no son válidos." });
-      return;
-    }
     next(error);
   }
 };
 
 router.get("/part-requests", requireAuth, listPartRequestsHandler);
 router.get("/admin/part-requests", requireAuth, listPartRequestsHandler);
-router.patch("/part-requests/:requestId", requireAuth, adminLimiter, updatePartRequestHandler);
-router.patch("/admin/part-requests/:requestId/status", requireAuth, adminLimiter, updatePartRequestHandler);
+router.patch("/part-requests/:requestId", requireAuth, updatePartRequestHandler);
+router.patch("/admin/part-requests/:requestId/status", requireAuth, updatePartRequestHandler);
 
 export default router;

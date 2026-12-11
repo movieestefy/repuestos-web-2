@@ -297,6 +297,20 @@ export function AppHeader() {
                           </button>
                         </>
                       )}
+                      {user?.role === 'SUPER_ADMIN' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAccountOpen(false);
+                            setLocation('/admin/pricing');
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground hover:bg-muted transition text-left"
+                          data-testid="button-account-pricing-rules"
+                        >
+                          <Percent className="h-4 w-4 text-muted-foreground" />
+                          <span>Reglas de precios</span>
+                        </button>
+                      )}
                     </div>
 
                     <div className="my-2 h-px bg-border" />

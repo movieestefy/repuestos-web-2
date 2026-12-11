@@ -91,12 +91,18 @@ import type {
   PriceMarkupPreview,
   PriceMarkupPreviewInput,
   PriceMarkupRule,
+  PricingPreview,
+  PricingRuleHistory,
+  PricingRuleInput,
   Product,
   ProductImportInput,
   ProductImportResult,
   ProductInput,
   ProductPage,
   ProductUpdate,
+  ProductVariant,
+  ProductVariantInput,
+  ProductVariantUpdate,
   UploadUrlRequest,
   UploadUrlResponse,
   UserRoleInput
@@ -1025,6 +1031,592 @@ export const useDeleteProduct = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getDeleteProductMutationOptions(options));
     }
+
+export const getListProductVariantsUrl = (productId: string,) => {
+
+
+
+
+  return `/api/products/${productId}/variants`
+}
+
+/**
+ * @summary List visible product variations
+ */
+export const listProductVariants = async (productId: string, options?: Parameters<typeof customFetch>[1]): Promise<ProductVariant[]> => {
+
+  return customFetch<ProductVariant[]>(getListProductVariantsUrl(productId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListProductVariantsQueryKey = (productId: string,) => {
+    return [
+    `/api/products/${productId}/variants`
+    ] as const;
+    }
+
+
+export const getListProductVariantsQueryOptions = <TData = Awaited<ReturnType<typeof listProductVariants>>, TError = ErrorType<unknown>>(productId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listProductVariants>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListProductVariantsQueryKey(productId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProductVariants>>> = ({ signal }) => listProductVariants(productId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: productId !== null && productId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProductVariants>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListProductVariantsQueryResult = NonNullable<Awaited<ReturnType<typeof listProductVariants>>>
+export type ListProductVariantsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List visible product variations
+ */
+
+export function useListProductVariants<TData = Awaited<ReturnType<typeof listProductVariants>>, TError = ErrorType<unknown>>(
+ productId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listProductVariants>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListProductVariantsQueryOptions(productId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateProductVariantUrl = (productId: string,) => {
+
+
+
+
+  return `/api/products/${productId}/variants`
+}
+
+/**
+ * @summary Add a variation to a merchant product
+ */
+export const createProductVariant = async (productId: string,
+    productVariantInput: ProductVariantInput, options?: Parameters<typeof customFetch>[1]): Promise<ProductVariant> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProductVariant>(getCreateProductVariantUrl(productId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(productVariantInput)
+  }
+);}
+
+
+
+
+
+export const getCreateProductVariantMutationKey = () => ['createProductVariant'] as const;
+
+export const getCreateProductVariantMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProductVariant>>, TError,CreateProductVariantMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createProductVariant>>, TError,CreateProductVariantMutationVariables, TContext> => {
+
+const mutationKey = getCreateProductVariantMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createProductVariant>>, CreateProductVariantMutationVariables> = (props) => {
+          const {productId,data} = props ?? {};
+
+          return  createProductVariant(productId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateProductVariantMutationResult = NonNullable<Awaited<ReturnType<typeof createProductVariant>>>
+    export type CreateProductVariantMutationBody = BodyType<ProductVariantInput>
+    export type CreateProductVariantMutationError = ErrorType<unknown>
+    export type CreateProductVariantMutationVariables = {productId: string;data: BodyType<ProductVariantInput>}
+
+    /**
+ * @summary Add a variation to a merchant product
+ */
+export const useCreateProductVariant = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProductVariant>>, TError,CreateProductVariantMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createProductVariant>>,
+        TError,
+        CreateProductVariantMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateProductVariantMutationOptions(options));
+    }
+
+export const getUpdateProductVariantUrl = (productId: string,
+    variantId: string,) => {
+
+
+
+
+  return `/api/products/${productId}/variants/${variantId}`
+}
+
+/**
+ * @summary Update a merchant product variation
+ */
+export const updateProductVariant = async (productId: string,
+    variantId: string,
+    productVariantUpdate: ProductVariantUpdate, options?: Parameters<typeof customFetch>[1]): Promise<ProductVariant> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProductVariant>(getUpdateProductVariantUrl(productId,variantId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(productVariantUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateProductVariantMutationKey = () => ['updateProductVariant'] as const;
+
+export const getUpdateProductVariantMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProductVariant>>, TError,UpdateProductVariantMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateProductVariant>>, TError,UpdateProductVariantMutationVariables, TContext> => {
+
+const mutationKey = getUpdateProductVariantMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateProductVariant>>, UpdateProductVariantMutationVariables> = (props) => {
+          const {productId,variantId,data} = props ?? {};
+
+          return  updateProductVariant(productId,variantId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateProductVariantMutationResult = NonNullable<Awaited<ReturnType<typeof updateProductVariant>>>
+    export type UpdateProductVariantMutationBody = BodyType<ProductVariantUpdate>
+    export type UpdateProductVariantMutationError = ErrorType<unknown>
+    export type UpdateProductVariantMutationVariables = {productId: string;variantId: string;data: BodyType<ProductVariantUpdate>}
+
+    /**
+ * @summary Update a merchant product variation
+ */
+export const useUpdateProductVariant = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProductVariant>>, TError,UpdateProductVariantMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateProductVariant>>,
+        TError,
+        UpdateProductVariantMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateProductVariantMutationOptions(options));
+    }
+
+export const getDeleteProductVariantUrl = (productId: string,
+    variantId: string,) => {
+
+
+
+
+  return `/api/products/${productId}/variants/${variantId}`
+}
+
+/**
+ * @summary Hide a product variation
+ */
+export const deleteProductVariant = async (productId: string,
+    variantId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteProductVariantUrl(productId,variantId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteProductVariantMutationKey = () => ['deleteProductVariant'] as const;
+
+export const getDeleteProductVariantMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProductVariant>>, TError,DeleteProductVariantMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteProductVariant>>, TError,DeleteProductVariantMutationVariables, TContext> => {
+
+const mutationKey = getDeleteProductVariantMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteProductVariant>>, DeleteProductVariantMutationVariables> = (props) => {
+          const {productId,variantId} = props ?? {};
+
+          return  deleteProductVariant(productId,variantId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteProductVariantMutationResult = NonNullable<Awaited<ReturnType<typeof deleteProductVariant>>>
+
+    export type DeleteProductVariantMutationError = ErrorType<unknown>
+    export type DeleteProductVariantMutationVariables = {productId: string;variantId: string}
+
+    /**
+ * @summary Hide a product variation
+ */
+export const useDeleteProductVariant = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProductVariant>>, TError,DeleteProductVariantMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteProductVariant>>,
+        TError,
+        DeleteProductVariantMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteProductVariantMutationOptions(options));
+    }
+
+export const getPreviewPricingRuleUrl = () => {
+
+
+
+
+  return `/api/admin/pricing-rules/preview`
+}
+
+/**
+ * @summary Preview a price rule without applying it
+ */
+export const previewPricingRule = async (pricingRuleInput: PricingRuleInput, options?: Parameters<typeof customFetch>[1]): Promise<PricingPreview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PricingPreview>(getPreviewPricingRuleUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(pricingRuleInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewPricingRuleMutationKey = () => ['previewPricingRule'] as const;
+
+export const getPreviewPricingRuleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewPricingRule>>, TError,PreviewPricingRuleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewPricingRule>>, TError,PreviewPricingRuleMutationVariables, TContext> => {
+
+const mutationKey = getPreviewPricingRuleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewPricingRule>>, PreviewPricingRuleMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewPricingRule(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewPricingRuleMutationResult = NonNullable<Awaited<ReturnType<typeof previewPricingRule>>>
+    export type PreviewPricingRuleMutationBody = BodyType<PricingRuleInput>
+    export type PreviewPricingRuleMutationError = ErrorType<unknown>
+    export type PreviewPricingRuleMutationVariables = {data: BodyType<PricingRuleInput>}
+
+    /**
+ * @summary Preview a price rule without applying it
+ */
+export const usePreviewPricingRule = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewPricingRule>>, TError,PreviewPricingRuleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewPricingRule>>,
+        TError,
+        PreviewPricingRuleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewPricingRuleMutationOptions(options));
+    }
+
+export const getApplyPricingRuleUrl = () => {
+
+
+
+
+  return `/api/admin/pricing-rules/apply`
+}
+
+/**
+ * @summary Apply a price rule and record its audit snapshots
+ */
+export const applyPricingRule = async (pricingRuleInput: PricingRuleInput, options?: Parameters<typeof customFetch>[1]): Promise<PricingRuleHistory> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PricingRuleHistory>(getApplyPricingRuleUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(pricingRuleInput)
+  }
+);}
+
+
+
+
+
+export const getApplyPricingRuleMutationKey = () => ['applyPricingRule'] as const;
+
+export const getApplyPricingRuleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyPricingRule>>, TError,ApplyPricingRuleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof applyPricingRule>>, TError,ApplyPricingRuleMutationVariables, TContext> => {
+
+const mutationKey = getApplyPricingRuleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof applyPricingRule>>, ApplyPricingRuleMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  applyPricingRule(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApplyPricingRuleMutationResult = NonNullable<Awaited<ReturnType<typeof applyPricingRule>>>
+    export type ApplyPricingRuleMutationBody = BodyType<PricingRuleInput>
+    export type ApplyPricingRuleMutationError = ErrorType<unknown>
+    export type ApplyPricingRuleMutationVariables = {data: BodyType<PricingRuleInput>}
+
+    /**
+ * @summary Apply a price rule and record its audit snapshots
+ */
+export const useApplyPricingRule = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyPricingRule>>, TError,ApplyPricingRuleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof applyPricingRule>>,
+        TError,
+        ApplyPricingRuleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApplyPricingRuleMutationOptions(options));
+    }
+
+export const getListPricingRuleHistoryUrl = () => {
+
+
+
+
+  return `/api/admin/pricing-rules/history`
+}
+
+/**
+ * @summary List applied price rules and audit snapshots
+ */
+export const listPricingRuleHistory = async ( options?: Parameters<typeof customFetch>[1]): Promise<PricingRuleHistory[]> => {
+
+  return customFetch<PricingRuleHistory[]>(getListPricingRuleHistoryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPricingRuleHistoryQueryKey = () => {
+    return [
+    `/api/admin/pricing-rules/history`
+    ] as const;
+    }
+
+
+export const getListPricingRuleHistoryQueryOptions = <TData = Awaited<ReturnType<typeof listPricingRuleHistory>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPricingRuleHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPricingRuleHistoryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPricingRuleHistory>>> = ({ signal }) => listPricingRuleHistory({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPricingRuleHistory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPricingRuleHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof listPricingRuleHistory>>>
+export type ListPricingRuleHistoryQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List applied price rules and audit snapshots
+ */
+
+export function useListPricingRuleHistory<TData = Awaited<ReturnType<typeof listPricingRuleHistory>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPricingRuleHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPricingRuleHistoryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListOrdersUrl = (params?: ListOrdersParams,) => {
   const normalizedParams = new URLSearchParams();

@@ -13,4 +13,20 @@ export interface OrderItem {
   quantity: number;
   unitPriceUsd: number;
   subtotalUsd: number;
+  /** @nullable */
+  baseUnitPriceUsd: number | null;
+  /** @nullable */
+  markupPercent: number | null;
+  /** @nullable */
+  merchantSubtotalUsd: number | null;
+  /** @nullable */
+  platformProfitUsd: number | null;
+  /** @nullable */
+  basePriceUsd: number | null;
+  /** @nullable */
+  surchargeUsd: number | null;
+  /** @nullable */
+  route44ProfitUsd: number | null;
+  /** @nullable */
+  merchantAmountUsd: number | null;
 }

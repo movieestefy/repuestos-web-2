@@ -1,6 +1,11 @@
 import "dotenv/config";
 import app from "./app";
-import { ensureMerchantErpSchema, ensurePricingSchema, pool } from "@workspace/db";
+import {
+  ensureMerchantErpSchema,
+  ensurePlatformPayoutsSchema,
+  ensurePricingSchema,
+  pool,
+} from "@workspace/db";
 import { logger } from "./lib/logger";
 import { ensureMarketplaceSeed } from "./lib/seed";
 import { startOrderExpirationJob } from "./jobs/order-expiration";
@@ -19,6 +24,7 @@ process.on("unhandledRejection", (reason) => {
 
 ensurePricingSchema()
   .then(() => ensureMerchantErpSchema())
+  .then(() => ensurePlatformPayoutsSchema())
   .then(() => ensureMarketplaceSeed())
   .then(() => {
     const server = app.listen(port, (err) => {
@@ -48,6 +54,6 @@ ensurePricingSchema()
     process.on("SIGINT", () => shutdown("SIGINT"));
   })
   .catch((err) => {
-    logger.error({ err }, "Could not seed marketplace database");
+    logger.error({ err }, "Could not initialize marketplace database");
     process.exit(1);
   });

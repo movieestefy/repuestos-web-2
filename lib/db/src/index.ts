@@ -39,3 +39,4 @@ export const db = drizzle(pool, { schema });
 export * from "./schema";
 export { ensurePricingSchema } from "./migrations/pricing";
 export { ensureMerchantErpSchema } from "./migrations/merchant-erp";
+export { ensurePlatformPayoutsSchema } from "./migrations/platform-payouts";

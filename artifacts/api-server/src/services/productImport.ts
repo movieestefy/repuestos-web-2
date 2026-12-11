@@ -1,5 +1,6 @@
-import * as xlsx from "xlsx";
+import { parse as parseCsv } from "csv-parse/sync";
 import path from "node:path";
+import { readSheet } from "read-excel-file/node";
 
 const MAX_PRODUCT_IMPORT_BYTES = 7 * 1024 * 1024;
 const MAX_PRODUCT_IMPORT_ROWS = 1000;
@@ -21,9 +22,9 @@ export function decodeProductImportData(fileData: string, fileName: string): Buf
     !trimmedName ||
     trimmedName !== safeBaseName ||
     trimmedName.length > 120 ||
-    ![".csv", ".xlsx", ".xls"].includes(extension)
+    ![".csv", ".xlsx"].includes(extension)
   ) {
-    throw new ProductImportFileError("Usa un archivo CSV, XLSX o XLS con nombre válido.");
+    throw new ProductImportFileError("Usa un archivo CSV o XLSX con nombre válido.");
   }
 
   const match = /^data:([^;,]+);base64,([A-Za-z0-9+/]+={0,2})$/.exec(fileData);
@@ -55,13 +56,8 @@ export function decodeProductImportData(fileData: string, fileName: string): Buf
     } catch {
       throw new ProductImportFileError("El archivo CSV debe estar codificado en UTF-8.");
     }
-  } else if (extension === ".xlsx" && buffer.subarray(0, 4).toString("hex") !== "504b0304") {
+  } else if (buffer.subarray(0, 4).toString("hex") !== "504b0304") {
     throw new ProductImportFileError("El contenido no corresponde a un archivo XLSX.");
-  } else if (
-    extension === ".xls" &&
-    buffer.subarray(0, 8).toString("hex") !== "d0cf11e0a1b11ae1"
-  ) {
-    throw new ProductImportFileError("El contenido no corresponde a un archivo XLS.");
   }
 
   return buffer;
@@ -82,17 +78,39 @@ export interface ParsedProductRow {
 }
 
 /**
- * Parses an Excel (.xlsx, .xls) or CSV buffer and extracts valid product records.
+ * Parses an XLSX or CSV buffer and extracts valid product records.
  */
-export function parseProductFile(buffer: Buffer): { rows: ParsedProductRow[]; errors: string[] } {
-  const workbook = xlsx.read(buffer, { type: "buffer", raw: false, sheetRows: MAX_PRODUCT_IMPORT_ROWS + 1 });
-  const sheetName = workbook.SheetNames[0];
-  if (!sheetName) {
-    throw new Error("El archivo no contiene hojas válidas.");
+export async function parseProductFile(
+  buffer: Buffer,
+  fileName: string,
+): Promise<{ rows: ParsedProductRow[]; errors: string[] }> {
+  const extension = path.extname(fileName).toLowerCase();
+  let rawRows: Array<Record<string, unknown>>;
+  if (extension === ".csv") {
+    rawRows = parseCsv(buffer, {
+      bom: true,
+      columns: (headers: string[]) => normalizeHeaders(headers),
+      max_record_size: 65_536,
+      skip_empty_lines: true,
+    }) as Array<Record<string, unknown>>;
+  } else if (extension === ".xlsx") {
+    const matrix = await readSheet(buffer, 1, { worker: false });
+    if (!matrix.length) {
+      throw new ProductImportFileError("El archivo no contiene hojas o filas válidas.");
+    }
+    const headers = normalizeHeaders(matrix[0].map((cell) => String(cell ?? "")));
+    rawRows = matrix.slice(1).flatMap((row) => {
+      if (row.every((cell) => cell === null || cell === "")) return [];
+      if (row.slice(headers.length).some((cell) => cell !== null && cell !== "")) {
+        throw new ProductImportFileError("Una fila contiene más columnas que el encabezado.");
+      }
+      return [
+        Object.fromEntries(headers.map((header, index) => [header, row[index] ?? ""])),
+      ];
+    });
+  } else {
+    throw new ProductImportFileError("El archivo debe ser CSV o XLSX.");
   }
-
-  const sheet = workbook.Sheets[sheetName];
-  const rawRows: Record<string, any>[] = xlsx.utils.sheet_to_json(sheet, { defval: "" });
 
   if (!rawRows || rawRows.length === 0) {
     throw new Error("El archivo está vacío o no contiene filas con datos.");
@@ -238,4 +256,18 @@ export function parseProductFile(buffer: Buffer): { rows: ParsedProductRow[]; er
   }
 
   return { rows, errors };
+}
+
+function normalizeHeaders(headers: string[]): string[] {
+  const normalized = headers.map((header) => String(header).trim());
+  while (normalized.at(-1) === "") normalized.pop();
+  if (
+    normalized.length === 0 ||
+    normalized.length > 50 ||
+    normalized.some((header) => !header || header.length > 120) ||
+    new Set(normalized.map((header) => header.toLowerCase())).size !== normalized.length
+  ) {
+    throw new ProductImportFileError("El encabezado debe tener entre 1 y 50 columnas únicas.");
+  }
+  return normalized;
 }

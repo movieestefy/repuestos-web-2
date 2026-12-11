@@ -16,6 +16,7 @@ import {
   productsTable,
 } from "@workspace/db";
 import { adminLimiter } from "../middlewares/rateLimiters";
+import { invalidateProductsCache } from "../lib/cache";
 import { calculatePublicPrice, MAX_MARKUP_TARGET_PRODUCTS, resolveMarkupPercent, roundUsd } from "../lib/pricing";
 import { requireAuth, type RequestWithUser } from "./auth";
 import type { PriceMarkupRule } from "@workspace/db";
@@ -331,6 +332,7 @@ router.post("/admin/pricing/apply", requireAuth, adminLimiter, async (req, res, 
       return { rule, affectedProducts: products.length, changedProducts, auditId: audit.id };
     });
 
+    invalidateProductsCache();
     res.json(ApplyPriceMarkupResponse.parse(result));
   } catch (error) {
     if (error instanceof PricingHttpError) {

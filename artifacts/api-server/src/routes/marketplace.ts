@@ -691,7 +691,9 @@ router.get("/products/:productId", optionalUser, async (req, res, next) => {
       res.status(404).json({ error: "Repuesto no encontrado." });
       return;
     }
-    res.json(await decorateProduct(product, (req as RequestWithUser).user));
+    // Product detail is shared and cacheable; keep private base pricing in the
+    // merchant inventory query only, not in a public product-detail response.
+    res.json(await decorateProduct(product, null));
   } catch (error) {
     next(error);
   }
@@ -856,7 +858,7 @@ router.delete("/products/:productId", requireAuth, adminLimiter, async (req, res
 
 /**
  * POST /products/import
- * Bulk imports inventory from Excel (.xlsx/.xls) or CSV with automatic merchantId assignment.
+ * Bulk imports inventory from XLSX or CSV with automatic merchantId assignment.
  */
 router.post("/products/import", requireAuth, fileImportLimiter, async (req, res, next) => {
   try {
@@ -883,10 +885,10 @@ router.post("/products/import", requireAuth, fileImportLimiter, async (req, res,
       return;
     }
 
-    let parsedFile: ReturnType<typeof parseProductFile>;
+    let parsedFile: Awaited<ReturnType<typeof parseProductFile>>;
     try {
       const fileBuffer = decodeProductImportData(parsedBody.data.fileData, parsedBody.data.fileName);
-      parsedFile = parseProductFile(fileBuffer);
+      parsedFile = await parseProductFile(fileBuffer, parsedBody.data.fileName);
     } catch (error) {
       res.status(400).json({
         error:

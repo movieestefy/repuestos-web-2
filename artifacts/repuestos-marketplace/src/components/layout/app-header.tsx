@@ -16,6 +16,7 @@ import {
   LogIn,
   LogOut,
   Menu,
+  Percent,
   Settings,
   Settings2,
   ShieldCheck,
@@ -86,6 +87,9 @@ export function AppHeader() {
     { href: '/orders', label: 'Mis pedidos', icon: ClipboardList },
     ...(user?.role === 'admin' || user?.role === 'SUPER_ADMIN' || user?.role === 'merchant'
       ? [{ href: '/dashboard', label: 'Operaciones', icon: Gauge }]
+      : []),
+    ...(user?.role === 'SUPER_ADMIN'
+      ? [{ href: '/admin/pricing', label: 'Recargos', icon: Percent }]
       : []),
   ];
 

@@ -36,6 +36,7 @@ const OrdersPage = lazy(() => import('@/pages/orders-page'));
 const OrderDetailPage = lazy(() => import('@/pages/order-detail-page'));
 const DashboardPage = lazy(() => import('@/pages/dashboard-page'));
 const InventoryPage = lazy(() => import('@/pages/inventory-page'));
+const PricingRulesPage = lazy(() => import('@/pages/pricing-rules-page'));
 const PaymentsPage = lazy(() => import('@/pages/payments-page'));
 const SettingsPage = lazy(() => import('@/pages/settings-page'));
 const SignInPage = lazy(() => import('@/pages/sign-in-page'));
@@ -142,6 +143,13 @@ function RoutedApp() {
           <SuspenseFrame>
             <ProtectedRoute allowedRoles={['admin', 'merchant']}>
               <PaymentsPage />
+            </ProtectedRoute>
+          </SuspenseFrame>
+        </Route>
+        <Route path="/admin/pricing">
+          <SuspenseFrame>
+            <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
+              <PricingRulesPage />
             </ProtectedRoute>
           </SuspenseFrame>
         </Route>

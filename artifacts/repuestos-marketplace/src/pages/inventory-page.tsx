@@ -45,7 +45,7 @@ type ProductFormValues = {
   sku: string;
   category: string;
   description: string;
-  priceUsd: number;
+  basePriceUsd: number;
   stock: number;
   imageUrl: string | null;
   isVisible: boolean;
@@ -66,7 +66,7 @@ function ProductEditor({ open, product, pending, onClose, onSave }: ProductEdito
     sku: '',
     category: 'Motor',
     description: '',
-    priceUsd: 0,
+    basePriceUsd: 0,
     stock: 0,
     imageUrl: null,
     isVisible: true,
@@ -81,7 +81,7 @@ function ProductEditor({ open, product, pending, onClose, onSave }: ProductEdito
             sku: product.sku,
             category: product.category,
             description: product.description,
-            priceUsd: product.priceUsd,
+            basePriceUsd: product.basePriceUsd ?? product.priceUsd,
             stock: product.stock,
             imageUrl: product.imageUrl,
             isVisible: product.isVisible,
@@ -92,7 +92,7 @@ function ProductEditor({ open, product, pending, onClose, onSave }: ProductEdito
             sku: '',
             category: 'Motor',
             description: '',
-            priceUsd: 0,
+            basePriceUsd: 0,
             stock: 0,
             imageUrl: null,
             isVisible: true,
@@ -166,17 +166,21 @@ function ProductEditor({ open, product, pending, onClose, onSave }: ProductEdito
             />
           </label>
           <label className="grid gap-1.5 text-sm font-medium">
-            Precio USD
+            Precio base USD
             <input
               required
               type="number"
               min="0"
+              max="999999999.99"
               step="0.01"
-              value={values.priceUsd}
-              onChange={(event) => update('priceUsd', Number(event.target.value))}
+              value={values.basePriceUsd}
+              onChange={(event) => update('basePriceUsd', Number(event.target.value))}
               className="h-10 rounded-md border border-input bg-background px-3 font-mono text-sm outline-none focus:border-accent"
-              data-testid="input-product-price"
+              data-testid="input-product-base-price"
             />
+            <span className="text-xs font-normal text-muted-foreground">
+              El precio público se calcula con el recargo vigente
+            </span>
           </label>
           <label className="grid gap-1.5 text-sm font-medium">
             Stock
@@ -184,6 +188,7 @@ function ProductEditor({ open, product, pending, onClose, onSave }: ProductEdito
               required
               type="number"
               min="0"
+              max="1000000"
               step="1"
               value={values.stock}
               onChange={(event) => update('stock', Number(event.target.value))}
@@ -262,7 +267,19 @@ function BulkImportDialog({ open, onClose, onSuccess }: BulkImportDialogProps) {
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ importedCount: number; errors?: any[] } | null>(null);
+  const [result, setResult] = useState<{
+    importedCount: number;
+    errorsCount?: number;
+    errors?: Array<{ row: number; error: string }>;
+  } | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setFile(null);
+      setError(null);
+      setResult(null);
+    }
+  }, [open]);
 
   const downloadTemplate = () => {
     const csvContent =
@@ -288,6 +305,10 @@ function BulkImportDialog({ open, onClose, onSuccess }: BulkImportDialogProps) {
     setResult(null);
 
     const reader = new FileReader();
+    reader.onerror = () => {
+      setError('No se pudo leer el archivo seleccionado.');
+      setLoading(false);
+    };
     reader.onload = async () => {
       try {
         const base64Data = reader.result as string;
@@ -356,10 +377,25 @@ function BulkImportDialog({ open, onClose, onSuccess }: BulkImportDialogProps) {
             </label>
             <input
               type="file"
-              accept=".csv, .xlsx, .xls, text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              accept=".csv, .xlsx, text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={(e) => {
                 const f = e.target.files?.[0];
-                if (f) setFile(f);
+                if (!f) return;
+                const extension = f.name.split('.').pop()?.toLowerCase();
+                if (!extension || !['csv', 'xlsx'].includes(extension)) {
+                  setFile(null);
+                  setError('Selecciona un archivo CSV o XLSX.');
+                  e.target.value = '';
+                  return;
+                }
+                if (f.size > 7 * 1024 * 1024) {
+                  setFile(null);
+                  setError('El archivo no puede superar 7 MB.');
+                  e.target.value = '';
+                  return;
+                }
+                setError(null);
+                setFile(f);
               }}
               className="file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-accent/10 file:text-accent hover:file:bg-accent/20 cursor-pointer rounded-lg border border-input bg-background p-2 text-xs outline-none"
               data-testid="input-bulk-import-file"
@@ -374,8 +410,20 @@ function BulkImportDialog({ open, onClose, onSuccess }: BulkImportDialogProps) {
 
           {result && (
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-800 dark:text-emerald-300">
-              <p className="font-semibold">¡Importación completada!</p>
+              <p className="font-semibold">Importación completada</p>
               <p className="mt-1">Se agregaron o actualizaron {result.importedCount} repuestos correctamente.</p>
+              {Boolean(result.errorsCount) && (
+                <div className="mt-2 border-t border-emerald-700/15 pt-2 text-foreground">
+                  <p className="font-medium">
+                    {result.errorsCount} filas se omitieron por datos inválidos
+                  </p>
+                  {result.errors?.slice(0, 3).map((item, index) => (
+                    <p key={`${item.row}-${index}`} className="mt-1 text-muted-foreground">
+                      Fila {item.row}: {item.error}
+                    </p>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -561,7 +609,7 @@ export default function InventoryPage() {
                 <tr>
                   <th className="px-5 py-4">Repuesto</th>
                   <th className="px-5 py-4">SKU</th>
-                  <th className="px-5 py-4">Precio</th>
+                  <th className="px-5 py-4">Base / público</th>
                   <th className="px-5 py-4">Stock</th>
                   <th className="px-5 py-4">Visibilidad</th>
                   <th className="px-5 py-4 text-right">Acciones</th>
@@ -595,8 +643,13 @@ export default function InventoryPage() {
                     <td className="px-5 py-4 font-mono text-xs text-muted-foreground">
                       {product.sku}
                     </td>
-                    <td className="px-5 py-4 font-mono font-bold">
-                      {usd(product.priceUsd)}
+                    <td className="px-5 py-4">
+                      <div className="font-mono text-xs tabular-nums text-muted-foreground">
+                        Base {usd(product.basePriceUsd ?? product.priceUsd)}
+                      </div>
+                      <div className="mt-1 font-mono font-semibold tabular-nums text-foreground">
+                        Público {usd(product.priceUsd)}
+                      </div>
                     </td>
                     <td className="px-5 py-4">
                       <span

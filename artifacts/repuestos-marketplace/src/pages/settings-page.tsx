@@ -54,10 +54,15 @@ import { dateLabel } from '@/lib/formatters';
 export default function SettingsPage() {
   const { signOut, openUserProfile } = useClerk();
   const [, setLocation] = useLocation();
-  const { data: user } = useGetCurrentUser({
+  const {
+    data: user,
+    isLoading: userLoading,
+    isError: userError,
+    refetch: refetchUser,
+  } = useGetCurrentUser({
     query: { queryKey: getGetCurrentUserQueryKey(), retry: false },
   });
-  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN' && user.isMaster;
   const { data: rate, isLoading, isError, refetch } = useGetTodayRate({
     query: { queryKey: getGetTodayRateQueryKey() },
   });
@@ -340,6 +345,50 @@ export default function SettingsPage() {
         </div>
       )}
 
+      {userLoading && !user && (
+        <p
+          className="mt-5 rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground"
+          role="status"
+          data-testid="status-settings-access-loading"
+        >
+          Verificando permisos de administración…
+        </p>
+      )}
+      {userError && !user && (
+        <section
+          className="mt-5 flex flex-col gap-3 rounded-lg border border-destructive/25 bg-destructive/10 p-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+          role="alert"
+          data-testid="error-settings-access"
+        >
+          <p>No se pudo verificar tu rol. Los controles de Super Admin permanecen ocultos.</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void refetchUser()}
+            data-testid="button-retry-settings-access"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Reintentar
+          </Button>
+        </section>
+      )}
+      {user && !isSuperAdmin && (
+        <section
+          className="mt-5 rounded-lg border border-border bg-muted/40 p-4 text-sm"
+          role="status"
+          data-testid="status-settings-access"
+        >
+          <p className="font-semibold text-foreground">
+            Los controles de Super Admin no están habilitados para esta cuenta.
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            Rol reconocido: {user.role === 'admin' ? 'Administrador' : user.role === 'merchant' ? 'Comerciante' : 'Cliente'}.
+            Para cambiar la tasa, los roles y los datos de pago, una cuenta Super Admin debe estar verificada en producción.
+          </p>
+        </section>
+      )}
+
       {isSuperAdmin && (
         <section
           className="mt-7 rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-7"
@@ -354,7 +403,7 @@ export default function SettingsPage() {
               Administra inventario, pagos y la tasa oficial desde aquí.
             </p>
           </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <Link
               href="/inventory"
               className="flex min-h-12 items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm font-medium transition-colors hover:border-accent hover:bg-muted"
@@ -378,6 +427,22 @@ export default function SettingsPage() {
             >
               <CircleDollarSign className="h-4 w-4 text-accent" />
               Ajustes y tasa
+            </a>
+            <a
+              href="#settings-mobile-payment"
+              className="flex min-h-12 items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm font-medium transition-colors hover:border-accent hover:bg-muted"
+              data-testid="link-super-admin-mobile-payment"
+            >
+              <QrCode className="h-4 w-4 text-accent" />
+              Configurar pago móvil
+            </a>
+            <a
+              href="#settings-user-roles"
+              className="flex min-h-12 items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm font-medium transition-colors hover:border-accent hover:bg-muted"
+              data-testid="link-super-admin-user-roles"
+            >
+              <UserCheck className="h-4 w-4 text-accent" />
+              Asignar roles
             </a>
           </div>
         </section>
@@ -483,7 +548,7 @@ export default function SettingsPage() {
             </div>
             <CircleDollarSign className="h-8 w-8 text-secondary" />
           </div>
-          {isError ? (
+          {isError && (
             <div className="mt-5">
               <p className="text-sm text-muted-foreground">
                 No pudimos cargar la tasa.
@@ -500,58 +565,57 @@ export default function SettingsPage() {
                 Reintentar
               </Button>
             </div>
+          )}
+          {!isError && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Última actualización:{' '}
+              {rate ? dateLabel(rate.effectiveDate) : 'pendiente'}
+            </p>
+          )}
+          {isSuperAdmin ? (
+            <form
+              onSubmit={saveRate}
+              className="mt-6 space-y-3"
+              data-testid="form-exchange-rate"
+            >
+              <label className="grid gap-1.5 text-sm font-medium">
+                Nueva tasa USD / Bs.
+                <input
+                  required
+                  min="0.01"
+                  step="0.01"
+                  type="number"
+                  value={value}
+                  onChange={(event) => setValue(event.target.value)}
+                  placeholder={rate?.value != null ? Number(rate.value).toFixed(2) : '36.50'}
+                  className="h-11 rounded-lg border border-input bg-background px-3 font-mono text-sm outline-none focus:border-accent"
+                  data-testid="input-exchange-rate"
+                />
+              </label>
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={createRate.isPending}
+                data-testid="button-save-rate"
+              >
+                {createRate.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Check className="h-4 w-4" />
+                )}
+                Actualizar tasa
+              </Button>
+            </form>
           ) : (
-            <>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Última actualización:{' '}
-                {rate ? dateLabel(rate.effectiveDate) : 'pendiente'}
+            <div className="mt-5 rounded-xl border border-border bg-muted/40 p-4 text-xs text-muted-foreground">
+              <p className="flex items-center gap-1.5 font-medium text-foreground">
+                <LockKeyhole className="h-3.5 w-3.5 text-accent" />
+                Solo lectura
               </p>
-              {isSuperAdmin ? (
-                <form
-                  onSubmit={saveRate}
-                  className="mt-6 space-y-3"
-                  data-testid="form-exchange-rate"
-                >
-                  <label className="grid gap-1.5 text-sm font-medium">
-                    Nueva tasa USD / Bs.
-                    <input
-                      required
-                      min="0.01"
-                      step="0.01"
-                      type="number"
-                      value={value}
-                      onChange={(event) => setValue(event.target.value)}
-                      placeholder={rate?.value != null ? Number(rate.value).toFixed(2) : '36.50'}
-                      className="h-11 rounded-lg border border-input bg-background px-3 font-mono text-sm outline-none focus:border-accent"
-                      data-testid="input-exchange-rate"
-                    />
-                  </label>
-                  <Button
-                    type="submit"
-                    className="w-full"
-                    disabled={createRate.isPending}
-                    data-testid="button-save-rate"
-                  >
-                    {createRate.isPending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Check className="h-4 w-4" />
-                    )}
-                    Actualizar tasa
-                  </Button>
-                </form>
-              ) : (
-                <div className="mt-5 rounded-xl border border-border bg-muted/40 p-4 text-xs text-muted-foreground">
-                  <p className="flex items-center gap-1.5 font-medium text-foreground">
-                    <LockKeyhole className="h-3.5 w-3.5 text-accent" />
-                    Solo lectura
-                  </p>
-                  <p className="mt-1 leading-relaxed">
-                    Solo el Admin Master puede configurar la tasa oficial del día. Los comerciantes no pueden alterarla.
-                  </p>
-                </div>
-              )}
-            </>
+              <p className="mt-1 leading-relaxed">
+                Solo el Admin Master puede configurar la tasa oficial del día. Los comerciantes no pueden alterarla.
+              </p>
+            </div>
           )}
         </section>
       </div>
@@ -689,7 +753,11 @@ export default function SettingsPage() {
 
       {isSuperAdmin && (
         <div className="mt-7 space-y-7">
-          <section className="rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
+          <section
+            id="settings-mobile-payment"
+            className="rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-8"
+            data-testid="section-settings-mobile-payment"
+          >
             <div className="flex items-start gap-4">
               <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#e8f4ef] text-[#256b55]">
                 <CreditCard className="h-5 w-5" />
@@ -702,7 +770,7 @@ export default function SettingsPage() {
                   Datos receptores de pago
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Estos datos se muestran al cliente después de crear su pedido.
+                  Configuración global: estos datos se muestran a los clientes al pagar; no son cuentas individuales por comerciante.
                 </p>
               </div>
             </div>
@@ -854,7 +922,11 @@ export default function SettingsPage() {
             </form>
           </section>
 
-          <section className="rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
+          <section
+            id="settings-user-roles"
+            className="rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-8"
+            data-testid="section-settings-user-roles"
+          >
             <div>
               <p className="text-xs font-medium text-accent">
                 Cobertura
@@ -936,8 +1008,24 @@ export default function SettingsPage() {
                 <p className="py-5 text-sm text-muted-foreground">
                   Cargando usuarios…
                 </p>
+              ) : usersQuery.isError ? (
+                <div className="flex flex-col gap-3 py-5 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between" role="alert">
+                  <p>No se pudo cargar la lista de usuarios. Verifica el acceso de Super Admin.</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void usersQuery.refetch()}
+                    data-testid="button-retry-admin-users"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Reintentar
+                  </Button>
+                </div>
               ) : (
-                (Array.isArray(usersQuery.data) ? usersQuery.data : []).map((target) => (
+                (Array.isArray(usersQuery.data) ? usersQuery.data : []).length === 0 ? (
+                  <p className="py-5 text-sm text-muted-foreground">Todavía no hay cuentas registradas para asignar.</p>
+                ) : (usersQuery.data ?? []).map((target) => (
                   <div
                     key={target.id}
                     className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"

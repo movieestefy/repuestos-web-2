@@ -58,19 +58,26 @@ export default function ProductPage() {
   }
 
   const product = query.data;
+  const variants = variantsQuery.data ?? [];
+  const selectedVariant = variants.find((variant) => variant.id === selectedVariantId) ?? null;
+  const selectedVariantPhotos = selectedVariant
+    ? [selectedVariant.imageUrl, ...(selectedVariant.galleryUrls ?? [])].filter(
+        (url): url is string => Boolean(url),
+      )
+    : [];
   const galleryPhotos = Array.from(
     new Set(
-      [product.imageUrl, ...(product.galleryUrls ?? [])].filter(
-        (url): url is string => Boolean(url),
-      ),
+      selectedVariantPhotos.length
+        ? selectedVariantPhotos
+        : [product.imageUrl, ...(product.galleryUrls ?? [])].filter(
+            (url): url is string => Boolean(url),
+          ),
     ),
   );
   const activePhoto =
     selectedPhoto && galleryPhotos.includes(selectedPhoto)
       ? selectedPhoto
       : galleryPhotos[0] ?? null;
-  const variants = variantsQuery.data ?? [];
-  const selectedVariant = variants.find((variant) => variant.id === selectedVariantId) ?? null;
   const availableStock = selectedVariant?.stock ?? product.stock;
   const publicPriceUsd = selectedVariant?.priceUsd ?? product.priceUsd;
   const safeQuantity = Math.max(1, Math.min(availableStock || 1, Number(quantity) || 1));

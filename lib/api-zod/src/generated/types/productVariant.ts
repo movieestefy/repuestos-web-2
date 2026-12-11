@@ -17,5 +17,15 @@ export interface ProductVariant {
   /** @nullable */
   markupPercent: number | null;
   stock: number;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  imageUrl: string | null;
+  /**
+     * @maxItems 6
+     * @items.maxLength 300
+     */
+  galleryUrls: string[];
   isVisible: boolean;
 }

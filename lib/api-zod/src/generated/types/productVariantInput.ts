@@ -28,4 +28,14 @@ export interface ProductVariantInput {
      * @maximum 1000000
      */
   stock: number;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  imageUrl?: string | null;
+  /**
+     * @maxItems 6
+     * @items.maxLength 300
+     */
+  galleryUrls?: string[];
 }

@@ -9,7 +9,7 @@ export const strictCreateProductInput = z.object({
   description: z.string().max(1000),
   basePriceUsd: money,
   stock: z.number().int().min(0).max(1_000_000),
-  imageUrl: z.string().max(2048).nullable().optional(),
+  imageUrl: z.string().max(300).nullable().optional(),
   galleryUrls: z.array(z.string().max(300)).max(6).optional(),
   isVisible: z.boolean(),
   condition: z.enum(["new", "used", "refurbished"]),
@@ -25,12 +25,16 @@ export const strictProductVariantInput = z.object({
   sku: z.string().min(1).max(60),
   priceUsd: money,
   stock: z.number().int().min(0).max(1_000_000),
+  imageUrl: z.string().max(300).nullable().optional(),
+  galleryUrls: z.array(z.string().max(300)).max(6).optional(),
 }).strict();
 
 export const strictProductVariantUpdate = z.object({
   name: z.string().min(1).max(100).optional(),
   priceUsd: money.optional(),
   stock: z.number().int().min(0).max(1_000_000).optional(),
+  imageUrl: z.string().max(300).nullable().optional(),
+  galleryUrls: z.array(z.string().max(300)).max(6).optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "Debe indicar al menos un cambio.");
 
 export const strictPricingRuleInput = z.object({

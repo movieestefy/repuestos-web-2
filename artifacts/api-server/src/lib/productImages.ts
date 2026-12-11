@@ -1,19 +1,13 @@
 import { eq } from "drizzle-orm";
 import { db, mediaUploadsTable } from "@workspace/db";
 import { ObjectNotFoundError, ObjectStorageService } from "./objectStorage";
-
-export const MAX_PRODUCT_IMAGE_BYTES = 5 * 1024 * 1024;
-export const MAX_PRODUCT_GALLERY_IMAGES = 6;
-export const ALLOWED_PRODUCT_IMAGE_MIME_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
-
-const MANAGED_SERVING_URL_REGEX =
-  /^\/api\/storage\/objects\/uploads\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
-const MANAGED_OBJECT_PATH_REGEX =
-  /^\/objects\/uploads\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+import {
+  MAX_PRODUCT_IMAGE_BYTES,
+  parseManagedImageServingUrl,
+  validateProductImageCount,
+  validateImageUploadMetadata,
+  ImageMetadataValidationError,
+} from "./productImageValidation";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -24,46 +18,6 @@ export class ProductImageValidationError extends Error {
   ) {
     super(message);
   }
-}
-
-export function detectImageMimeFromMagicBytes(
-  header: Buffer,
-): "image/jpeg" | "image/png" | "image/webp" | null {
-  if (header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) {
-    return "image/jpeg";
-  }
-  if (
-    header.length >= 8 &&
-    header[0] === 0x89 &&
-    header[1] === 0x50 &&
-    header[2] === 0x4e &&
-    header[3] === 0x47 &&
-    header[4] === 0x0d &&
-    header[5] === 0x0a &&
-    header[6] === 0x1a &&
-    header[7] === 0x0a
-  ) {
-    return "image/png";
-  }
-  if (
-    header.length >= 12 &&
-    header.subarray(0, 4).toString("ascii") === "RIFF" &&
-    header.subarray(8, 12).toString("ascii") === "WEBP"
-  ) {
-    return "image/webp";
-  }
-  return null;
-}
-
-export function parseManagedImageServingUrl(url: string): string | null {
-  const trimmed = url.trim();
-  const match = MANAGED_SERVING_URL_REGEX.exec(trimmed);
-  if (!match) return null;
-  return `/objects/uploads/${match[1]}`;
-}
-
-export function isManagedObjectPath(objectPath: string): boolean {
-  return MANAGED_OBJECT_PATH_REGEX.test(objectPath);
 }
 
 async function readLeadingBytes(objectPath: string, length = 16): Promise<{
@@ -92,15 +46,6 @@ async function readLeadingBytes(objectPath: string, length = 16): Promise<{
   });
 
   const header = Buffer.concat(chunks);
-  const detectedMime = detectImageMimeFromMagicBytes(header);
-  if (!detectedMime) {
-    await file.delete({ ignoreNotFound: true }).catch(() => {});
-    throw new ProductImageValidationError(
-      "El archivo subido no es una imagen JPEG, PNG o WebP válida.",
-      400,
-    );
-  }
-
   return { header, sizeBytes };
 }
 
@@ -108,6 +53,7 @@ async function verifySingleImageUrl(
   url: string,
   merchantId: string,
   alreadyAttachedUrls: Set<string>,
+  target: { productId?: string; variantId?: string },
 ): Promise<string> {
   const normalized = url.trim();
   if (alreadyAttachedUrls.has(normalized)) {
@@ -142,16 +88,24 @@ async function verifySingleImageUrl(
     );
   }
 
+  if (
+    (uploadRecord.productId && uploadRecord.productId !== target.productId) ||
+    (uploadRecord.variantId && uploadRecord.variantId !== target.variantId)
+  ) {
+    throw new ProductImageValidationError(
+      "La imagen fue cargada para otro repuesto o variación.",
+      403,
+    );
+  }
+
   if (!uploadRecord.verifiedAt) {
     try {
       const { header, sizeBytes } = await readLeadingBytes(objectPath);
-      const detectedMime = detectImageMimeFromMagicBytes(header);
-      if (!detectedMime) {
-        throw new ProductImageValidationError(
-          "El archivo subido no corresponde a una imagen válida (JPEG, PNG o WebP).",
-          400,
-        );
-      }
+      const { contentType: detectedMime } = validateImageUploadMetadata({
+        sizeBytes,
+        declaredContentType: uploadRecord.contentType,
+        header,
+      });
 
       await db
         .update(mediaUploadsTable)
@@ -169,6 +123,11 @@ async function verifySingleImageUrl(
           400,
         );
       }
+      if (error instanceof ImageMetadataValidationError) {
+        const invalidFile = await objectStorageService.getObjectEntityFile(objectPath).catch(() => null);
+        if (invalidFile) await invalidFile.delete({ ignoreNotFound: true }).catch(() => {});
+        throw new ProductImageValidationError(error.message, 400);
+      }
       throw error;
     }
   }
@@ -180,6 +139,8 @@ export async function verifyAndNormalizeProductImages(params: {
   imageUrl?: string | null;
   galleryUrls?: string[];
   merchantId: string;
+  productId?: string;
+  variantId?: string;
   existingImageUrl?: string | null;
   existingGalleryUrls?: string[];
 }): Promise<{ imageUrl: string | null; galleryUrls: string[] }> {
@@ -202,16 +163,23 @@ export async function verifyAndNormalizeProductImages(params: {
     }
   }
 
-  if (uniqueCandidates.length > MAX_PRODUCT_GALLERY_IMAGES) {
+  try {
+    validateProductImageCount(uniqueCandidates.length);
+  } catch (error) {
     throw new ProductImageValidationError(
-      `Puedes adjuntar hasta ${MAX_PRODUCT_GALLERY_IMAGES} fotos por repuesto.`,
+      error instanceof Error ? error.message : "Cantidad de imágenes no permitida.",
       400,
     );
   }
 
   const verifiedUrls: string[] = [];
   for (const candidate of uniqueCandidates) {
-    const verified = await verifySingleImageUrl(candidate, params.merchantId, alreadyAttached);
+    const verified = await verifySingleImageUrl(
+      candidate,
+      params.merchantId,
+      alreadyAttached,
+      { productId: params.productId, variantId: params.variantId },
+    );
     verifiedUrls.push(verified);
   }
 

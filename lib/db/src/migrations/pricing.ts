@@ -92,6 +92,8 @@ export async function ensurePricingSchema(): Promise<void> {
         markup_percent numeric(5, 2) NOT NULL DEFAULT 0,
         price_usd numeric(14, 2) NOT NULL,
         stock integer NOT NULL DEFAULT 0 CHECK (stock >= 0),
+        image_url text,
+        gallery_urls jsonb NOT NULL DEFAULT '[]'::jsonb,
         is_visible boolean NOT NULL DEFAULT true,
         created_at timestamptz NOT NULL DEFAULT now(),
         updated_at timestamptz NOT NULL DEFAULT now(),
@@ -99,7 +101,28 @@ export async function ensurePricingSchema(): Promise<void> {
         CHECK (base_price_usd >= 0),
         CHECK (markup_percent >= 0 AND markup_percent <= 100)
       );
+      ALTER TABLE product_variants
+        ADD COLUMN IF NOT EXISTS image_url text,
+        ADD COLUMN IF NOT EXISTS gallery_urls jsonb NOT NULL DEFAULT '[]'::jsonb;
       CREATE INDEX IF NOT EXISTS product_variants_product_id_idx ON product_variants(product_id);
+
+      CREATE TABLE IF NOT EXISTS media_uploads (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        object_path text NOT NULL UNIQUE,
+        merchant_id uuid NOT NULL,
+        product_id uuid,
+        variant_id uuid,
+        uploaded_by text NOT NULL,
+        content_type text NOT NULL,
+        size_bytes integer NOT NULL,
+        verified_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      ALTER TABLE media_uploads
+        ADD COLUMN IF NOT EXISTS product_id uuid,
+        ADD COLUMN IF NOT EXISTS variant_id uuid;
+      CREATE UNIQUE INDEX IF NOT EXISTS media_uploads_object_path_unique ON media_uploads(object_path);
+      CREATE INDEX IF NOT EXISTS media_uploads_merchant_idx ON media_uploads(merchant_id, created_at);
 
       CREATE TABLE IF NOT EXISTS pricing_rules (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

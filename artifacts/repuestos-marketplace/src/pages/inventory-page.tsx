@@ -505,6 +505,8 @@ function ProductVariantsDialog({ product, onClose }: { product: Product; onClose
   const [sku, setSku] = useState('');
   const [basePrice, setBasePrice] = useState('');
   const [stock, setStock] = useState('');
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [galleryUrls, setGalleryUrls] = useState<string[]>([]);
   const [editing, setEditing] = useState<ProductVariant | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pending = createVariant.isPending || updateVariant.isPending;
@@ -515,6 +517,8 @@ function ProductVariantsDialog({ product, onClose }: { product: Product; onClose
     setSku('');
     setBasePrice('');
     setStock('');
+    setImageUrl(null);
+    setGalleryUrls([]);
     setError(null);
   };
   const refresh = () => {
@@ -527,6 +531,10 @@ function ProductVariantsDialog({ product, onClose }: { product: Product; onClose
     setSku(variant.sku);
     setBasePrice(String(variant.basePriceUsd ?? variant.priceUsd));
     setStock(String(variant.stock));
+    setImageUrl(variant.imageUrl);
+    setGalleryUrls(Array.from(new Set([variant.imageUrl, ...(variant.galleryUrls ?? [])].filter(
+      (url): url is string => Boolean(url),
+    ))));
     setError(null);
   };
   const save = (event: React.FormEvent) => {
@@ -536,13 +544,21 @@ function ProductVariantsDialog({ product, onClose }: { product: Product; onClose
       sku: sku.trim(),
       priceUsd: Number(basePrice),
       stock: Number(stock),
+      imageUrl,
+      galleryUrls,
     };
     if (editing) {
       updateVariant.mutate(
         {
           productId: product.id,
           variantId: editing.id,
-          data: { name: data.name, priceUsd: data.priceUsd, stock: data.stock },
+          data: {
+            name: data.name,
+            priceUsd: data.priceUsd,
+            stock: data.stock,
+            imageUrl: data.imageUrl,
+            galleryUrls: data.galleryUrls,
+          },
         },
         {
           onSuccess: () => {
@@ -598,11 +614,24 @@ function ProductVariantsDialog({ product, onClose }: { product: Product; onClose
             <div className="divide-y rounded-lg border border-border">
               {query.data.map((variant) => (
                 <div key={variant.id} className="flex flex-wrap items-center justify-between gap-3 p-3" data-testid={`row-variant-${variant.id}`}>
-                  <div>
+                  <div className="flex min-w-0 items-center gap-3">
+                    {variant.imageUrl ? (
+                      <img
+                        src={variant.imageUrl}
+                        alt={`Foto de ${variant.name}`}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-11 w-11 rounded-md object-cover"
+                      />
+                    ) : (
+                      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-md bg-muted text-xs text-muted-foreground">Sin foto</div>
+                    )}
+                    <div>
                     <p className="font-medium">{variant.name} <span className="font-mono text-xs text-muted-foreground">{variant.sku}</span></p>
                     <p className="text-xs text-muted-foreground">
                       Base {usd(variant.basePriceUsd ?? variant.priceUsd)} · Público {usd(variant.priceUsd)} · {variant.stock} unid.
                     </p>
+                    </div>
                   </div>
                   <div className="flex gap-1">
                     <Button type="button" size="sm" variant="outline" onClick={() => edit(variant)} data-testid={`button-edit-variant-${variant.id}`}>
@@ -637,6 +666,16 @@ function ProductVariantsDialog({ product, onClose }: { product: Product; onClose
             Stock
             <input required type="number" min="0" max="1000000" step="1" value={stock} onChange={(event) => setStock(event.target.value)} className="h-9 rounded-md border border-input bg-background px-3 font-mono" data-testid="input-variant-stock" />
           </label>
+          <ProductImageUploader
+            productId={product.id}
+            variantId={editing?.id}
+            imageUrl={imageUrl}
+            galleryUrls={galleryUrls}
+            onChange={({ imageUrl: nextImageUrl, galleryUrls: nextGalleryUrls }) => {
+              setImageUrl(nextImageUrl);
+              setGalleryUrls(nextGalleryUrls);
+            }}
+          />
           {error && <p className="text-sm text-destructive sm:col-span-2" role="alert" data-testid="text-variant-error">{error}</p>}
           <div className="flex justify-end gap-2 sm:col-span-2">
             {editing && <Button type="button" variant="outline" onClick={reset}>Cancelar edición</Button>}

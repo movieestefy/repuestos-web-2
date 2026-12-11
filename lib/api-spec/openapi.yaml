@@ -1589,8 +1589,13 @@ components:
         basePriceUsd: { type: ["number", "null"] }
         markupPercent: { type: ["number", "null"] }
         stock: { type: integer }
+        imageUrl: { type: ["string", "null"], maxLength: 300 }
+        galleryUrls:
+          type: array
+          maxItems: 6
+          items: { type: string, maxLength: 300 }
         isVisible: { type: boolean }
-      required: [id, productId, name, sku, priceUsd, basePriceUsd, markupPercent, stock, isVisible]
+      required: [id, productId, name, sku, priceUsd, basePriceUsd, markupPercent, stock, imageUrl, galleryUrls, isVisible]
     ProductVariantInput:
       type: object
       additionalProperties: false
@@ -1599,6 +1604,11 @@ components:
         sku: { type: string, minLength: 1, maxLength: 60 }
         priceUsd: { type: number, minimum: 0, maximum: 99999999.99, description: Merchant-reported base price. }
         stock: { type: integer, minimum: 0, maximum: 1000000 }
+        imageUrl: { type: ["string", "null"], maxLength: 300 }
+        galleryUrls:
+          type: array
+          maxItems: 6
+          items: { type: string, maxLength: 300 }
       required: [name, sku, priceUsd, stock]
     ProductVariantUpdate:
       type: object
@@ -1607,6 +1617,11 @@ components:
         name: { type: string, minLength: 1, maxLength: 100 }
         priceUsd: { type: number, minimum: 0, maximum: 99999999.99, description: Merchant-reported base price. }
         stock: { type: integer, minimum: 0, maximum: 1000000 }
+        imageUrl: { type: ["string", "null"], maxLength: 300 }
+        galleryUrls:
+          type: array
+          maxItems: 6
+          items: { type: string, maxLength: 300 }
     ProductPage:
       type: object
       properties:
@@ -2026,7 +2041,10 @@ components:
           enum: [image/jpeg, image/png, image/webp]
         productId:
           type: string
-          maxLength: 64
+          format: uuid
+        variantId:
+          type: string
+          format: uuid
     UploadUrlResponse:
       type: object
       required: [uploadURL, objectPath, servingUrl]

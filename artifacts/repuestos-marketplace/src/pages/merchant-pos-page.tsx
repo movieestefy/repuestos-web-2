@@ -1,16 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetMerchantPosReportQueryKey,
   getGetMerchantPosSaleQueryKey,
   getGetMerchantLedgerSummaryQueryKey,
+  getGetCurrentUserQueryKey,
   getListMerchantCashbookEntriesQueryKey,
   getListMerchantInventoryAlertsQueryKey,
   getListMerchantInventoryMovementsQueryKey,
   getListMerchantPosSalesQueryKey,
-  getListMerchantProductsQueryKey,
   getListMerchantCustomersQueryKey,
   getListMerchantProductVariantsQueryKey,
+  getListProductsQueryKey,
   useAddMerchantPosSalePayment,
   useCreateMerchantCashbookEntry,
   useCreateMerchantPosSale,
@@ -21,7 +22,8 @@ import {
   useListMerchantCustomers,
   useListMerchantPosSales,
   useListMerchantProductVariants,
-  useListMerchantProducts,
+  useGetCurrentUser,
+  useListProducts,
   type MerchantPosSale,
   type Product,
 } from '@workspace/api-client-react';
@@ -39,6 +41,7 @@ import {
   Minus,
   Plus,
   Printer,
+  Package,
   Search,
   ShoppingBag,
   Trash2,
@@ -76,6 +79,34 @@ function Metric({ label, value, detail, tone = 'plain' }: { label: string; value
   </div>;
 }
 
+function ProductThumbnail({ src, name, sku, className = '' }: { src: string | null; name: string; sku: string; className?: string }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => setFailedSrc(null), [src]);
+  if (src && failedSrc !== src) {
+    return (
+      <img
+        src={src}
+        alt={`Foto de ${name}`}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedSrc(src)}
+        className={`shrink-0 rounded-lg object-cover ${className}`}
+      />
+    );
+  }
+  return (
+    <div
+      className={`flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg bg-[#e8e9df] text-[#68776e] ${className}`}
+      role="img"
+      aria-label={`Sin foto disponible para ${name}`}
+      title={`${sku} · Sin fotografía`}
+    >
+      <Package className="h-4 w-4" aria-hidden="true" />
+      <span className="text-[8px]">Sin foto</span>
+    </div>
+  );
+}
+
 export default function MerchantPosPage() {
   const queryClient = useQueryClient();
   const [section, setSection] = useState<Section>('counter');
@@ -97,10 +128,23 @@ export default function MerchantPosPage() {
   const [cashForm, setCashForm] = useState({ entryType: 'expense' as 'expense' | 'cash_in' | 'cash_out', amount: '', currency: 'USD' as 'USD' | 'Bs', method: 'cash_usd', note: '' });
   const [cashFormOpen, setCashFormOpen] = useState(false);
 
-  const productParams = useMemo(() => ({ page: 1, pageSize: 50, search: productSearch.trim() || undefined }), [productSearch]);
+  const currentUserQuery = useGetCurrentUser({
+    query: { queryKey: getGetCurrentUserQueryKey(), retry: false },
+  });
+  const productParams = useMemo(() => ({
+    merchantId: currentUserQuery.data?.merchantId ?? undefined,
+    page: 1,
+    pageSize: 50,
+    search: productSearch.trim() || undefined,
+  }), [currentUserQuery.data?.merchantId, productSearch]);
   const saleParams = useMemo(() => ({ page: salesPage, pageSize: 20, search: salesSearch.trim() || undefined, startDate: range.startDate || undefined, endDate: range.endDate || undefined }), [salesPage, salesSearch, range.startDate, range.endDate]);
   const cashParams = useMemo(() => ({ page: cashPage, pageSize: 20, startDate: range.startDate || undefined, endDate: range.endDate || undefined }), [cashPage, range.startDate, range.endDate]);
-  const productsQuery = useListMerchantProducts(productParams, { query: { queryKey: getListMerchantProductsQueryKey(productParams) } });
+  const productsQuery = useListProducts(productParams, {
+    query: {
+      enabled: Boolean(productParams.merchantId),
+      queryKey: getListProductsQueryKey(productParams),
+    },
+  });
   const customersQuery = useListMerchantCustomers({ query: { queryKey: getListMerchantCustomersQueryKey() } });
   const variantsQuery = useListMerchantProductVariants(chosenProductId, {
     query: { enabled: Boolean(chosenProductId), queryKey: getListMerchantProductVariantsQueryKey(chosenProductId) },
@@ -134,7 +178,7 @@ export default function MerchantPosPage() {
     queryClient.invalidateQueries({ queryKey: getListMerchantPosSalesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListMerchantCashbookEntriesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetMerchantPosReportQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getListMerchantProductsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListMerchantInventoryAlertsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListMerchantInventoryMovementsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetMerchantLedgerSummaryQueryKey() });
@@ -358,7 +402,7 @@ export default function MerchantPosPage() {
             productsQuery.isError ? <div className="p-8 text-center"><AlertCircle className="mx-auto h-6 w-6 text-destructive" /><p className="mt-2 text-sm font-semibold">No cargó el catálogo</p><Button variant="outline" className="mt-3" onClick={() => productsQuery.refetch()}>Reintentar</Button></div> :
               products.length ? <div className="divide-y divide-[#eeece3]">
                 {products.map((product) => <button key={product.id} onClick={() => { setChosenProductId(product.id); setChosenVariantId(''); }} className={`flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-[#f7f5ed] ${chosenProductId === product.id ? 'bg-[#f7f3e7]' : ''}`} data-testid={`button-select-product-${product.id}`}>
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#e8e9df] font-mono text-[9px] font-medium text-[#52655f]">{product.sku.slice(0, 5).toUpperCase()}</div>
+                  <ProductThumbnail src={product.imageUrl} name={product.name} sku={product.sku} className="h-10 w-10" />
                   <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{product.name}</p><p className="mt-0.5 truncate font-mono text-[10px] text-[#829087]">{product.sku} <span className="font-sans">· {product.category}</span></p></div>
                   <div className="text-right"><p className="font-mono text-sm font-medium tabular-nums">{usd(product.priceUsd)}</p><p className={`mt-0.5 text-[10px] ${product.stock < 1 ? 'text-destructive' : 'text-[#7f8981]'}`}>{product.stock} disp.</p></div>
                   <Plus className="ml-1 h-4 w-4 shrink-0 text-accent" />
@@ -366,7 +410,10 @@ export default function MerchantPosPage() {
               </div> : <div className="px-5 py-12 text-center"><ShoppingBag className="mx-auto h-7 w-7 text-[#aeb2a5]" /><p className="mt-3 font-semibold">{productSearch ? 'No hay coincidencias' : 'Sin productos para vender'}</p><p className="mt-1 text-xs text-[#77817b]">Revisa el inventario en tu espacio ERP.</p></div>}
           {selectedProduct && <div className="border-t border-[#e4e2d8] bg-muted/40 p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <div className="min-w-0 flex-1"><p className="mb-1 text-xs font-medium text-[#7c877f]">Agregar selección</p><p className="truncate text-sm font-medium">{selectedProduct.name}</p></div>
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <ProductThumbnail src={selectedProduct.imageUrl} name={selectedProduct.name} sku={selectedProduct.sku} className="h-12 w-12" />
+                <div className="min-w-0"><p className="mb-1 text-xs font-medium text-[#7c877f]">Agregar selección</p><p className="truncate text-sm font-medium">{selectedProduct.name}</p></div>
+              </div>
               {variantsQuery.isLoading ? <div className="h-10 w-full rounded-lg bg-[#e9e7de] sm:w-48" /> : variants.length > 0 ? <Field label="Variante / SKU"><select value={chosenVariantId} onChange={(event) => setChosenVariantId(event.target.value)} className={inputClass} data-testid="select-pos-variant"><option value="">Producto base · {selectedProduct.stock} disp.</option>{variants.filter((variant) => variant.isActive).map((variant) => <option key={variant.id} value={variant.id}>{variant.sku} · {variant.stock} disp. · {usd(variant.priceUsd)}</option>)}</select></Field> : null}
               <Button type="button" onClick={addLine} disabled={chosenVariantId ? (selectedVariant?.stock ?? 0) < 1 : selectedProduct.stock < 1} data-testid="button-add-to-cart"><Plus className="h-4 w-4" /> Agregar</Button>
             </div>
@@ -383,6 +430,7 @@ export default function MerchantPosPage() {
             <div className="max-h-[250px] min-h-[116px] divide-y divide-[#eeece3] overflow-y-auto">
               {!cart.length ? <div className="grid min-h-[116px] place-items-center px-6 text-center"><div><ShoppingBag className="mx-auto h-6 w-6 text-[#b5b9ad]" /><p className="mt-2 text-xs text-muted-foreground">Selecciona un repuesto para empezar.</p></div></div> :
                 cart.map((line, index) => <div key={`${line.product.id}-${line.variantId ?? 'base'}`} className="flex items-center gap-2 px-4 py-3" data-testid={`row-cart-item-${line.product.id}`}>
+                  <ProductThumbnail src={line.product.imageUrl} name={line.product.name} sku={line.variantSku ?? line.product.sku} className="h-9 w-9" />
                   <div className="min-w-0 flex-1"><p className="truncate text-xs font-medium">{line.product.name}</p><p className="mt-0.5 font-mono text-[9px] text-[#849087]">{line.variantSku ?? line.product.sku} · {usd(line.price)}</p></div>
                   <div className="flex items-center gap-1 rounded-md border border-[#e0dfd5] p-0.5"><button type="button" aria-label="Reducir cantidad" onClick={() => changeQuantity(index, -1)} className="grid h-6 w-6 place-items-center rounded hover:bg-[#efeee7]" data-testid={`button-cart-minus-${index}`}><Minus className="h-3 w-3" /></button><span className="w-5 text-center font-mono text-xs tabular-nums">{line.quantity}</span><button type="button" aria-label="Aumentar cantidad" onClick={() => changeQuantity(index, 1)} className="grid h-6 w-6 place-items-center rounded hover:bg-[#efeee7]" data-testid={`button-cart-plus-${index}`}><Plus className="h-3 w-3" /></button></div>
                   <span className="w-[74px] text-right font-mono text-xs font-medium tabular-nums">{usd(line.price * line.quantity)}</span>

@@ -62,6 +62,7 @@ import {
 } from "@workspace/api-zod";
 import { uploadReceiptToDrive } from "../services/googleDrive";
 import { parseProductFile } from "../services/productImport";
+import { verifyAndNormalizeProductImages } from "../lib/productImages";
 import { aggregateCheckoutSelections, effectiveMarkup, matchesRuleTarget, matchesVariantRule, publicPrice, saleFinancialSnapshot } from "../services/pricing";
 import {
   getTodayRateCache,
@@ -1017,6 +1018,11 @@ router.post("/products", requireAuth, async (req, res, next) => {
       res.status(403).json({ error: "Solo los comerciantes pueden publicar inventario." });
       return;
     }
+    const imageFields = await verifyAndNormalizeProductImages({
+      merchantId: user.merchantId,
+      imageUrl: body.imageUrl ?? null,
+      galleryUrls: body.galleryUrls ?? [],
+    });
     const product = await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(440044)`);
       const rules = await activePricingRules(tx);
@@ -1033,6 +1039,7 @@ router.post("/products", requireAuth, async (req, res, next) => {
         .insert(productsTable)
         .values({
           ...body,
+          ...imageFields,
           priceUsd: publicPrice(basePriceUsd, markupPercent),
           basePriceUsd,
           markupPercent,
@@ -1084,6 +1091,17 @@ router.patch("/products/:productId", requireAuth, async (req, res, next) => {
         .where(and(...whereConditions))
         .for("update");
       if (!current) return null;
+      let imageFields: { imageUrl: string | null; galleryUrls: string[] } | undefined;
+      if (body.imageUrl !== undefined || body.galleryUrls !== undefined) {
+        imageFields = await verifyAndNormalizeProductImages({
+          merchantId: current.merchantId,
+          productId: current.id,
+          imageUrl: body.imageUrl !== undefined ? body.imageUrl : current.imageUrl,
+          galleryUrls: body.galleryUrls ?? current.galleryUrls ?? [],
+          existingImageUrl: current.imageUrl,
+          existingGalleryUrls: current.galleryUrls ?? [],
+        });
+      }
       const rules = await activePricingRules(tx);
       const nextProduct = { ...current, ...body } as typeof productsTable.$inferSelect;
       const markupPercent = effectiveMarkup(nextProduct, rules).percentage;
@@ -1092,6 +1110,7 @@ router.patch("/products/:productId", requireAuth, async (req, res, next) => {
         .update(productsTable)
         .set({
           ...body,
+          ...imageFields,
           priceUsd: publicPrice(basePriceUsd, markupPercent),
           basePriceUsd,
           markupPercent,
@@ -1244,6 +1263,12 @@ router.post("/products/:productId/variants", requireAuth, async (req, res, next)
       return;
     }
 
+    const imageFields = await verifyAndNormalizeProductImages({
+      merchantId: ownership.product.merchantId,
+      productId,
+      imageUrl: input.imageUrl ?? null,
+      galleryUrls: input.galleryUrls ?? [],
+    });
     const created = await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(440044)`);
       const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, productId)).for("update");
@@ -1252,6 +1277,7 @@ router.post("/products/:productId/variants", requireAuth, async (req, res, next)
       const markupPercent = effectiveMarkup(product, rules, input).percentage;
       const [variant] = await tx.insert(productVariantsTable).values({
         ...input,
+        ...imageFields,
         productId,
         basePriceUsd: input.priceUsd,
         priceUsd: publicPrice(input.priceUsd, markupPercent),
@@ -1296,12 +1322,25 @@ router.patch("/products/:productId/variants/:variantId", requireAuth, async (req
         .where(and(eq(productVariantsTable.id, variantId), eq(productVariantsTable.productId, productId)))
         .for("update");
       if (!product || !variant) return null;
+      let imageFields: { imageUrl: string | null; galleryUrls: string[] } | undefined;
+      if (input.imageUrl !== undefined || input.galleryUrls !== undefined) {
+        imageFields = await verifyAndNormalizeProductImages({
+          merchantId: product.merchantId,
+          productId,
+          variantId,
+          imageUrl: input.imageUrl !== undefined ? input.imageUrl : variant.imageUrl,
+          galleryUrls: input.galleryUrls ?? variant.galleryUrls ?? [],
+          existingImageUrl: variant.imageUrl,
+          existingGalleryUrls: variant.galleryUrls ?? [],
+        });
+      }
       const rules = await activePricingRules(tx);
       const merged = { ...variant, ...input };
       const markupPercent = effectiveMarkup(product, rules, merged).percentage;
       const basePriceUsd = input.priceUsd ?? Number(variant.basePriceUsd);
       const [saved] = await tx.update(productVariantsTable).set({
         ...input,
+        ...imageFields,
         basePriceUsd,
         markupPercent,
         priceUsd: publicPrice(basePriceUsd, markupPercent),

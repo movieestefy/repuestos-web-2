@@ -269,6 +269,16 @@ export interface ProductVariant {
   /** @nullable */
   markupPercent: number | null;
   stock: number;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  imageUrl: string | null;
+  /**
+     * @maxItems 6
+     * @items.maxLength 300
+     */
+  galleryUrls: string[];
   isVisible: boolean;
 }
 
@@ -294,6 +304,16 @@ export interface ProductVariantInput {
      * @maximum 1000000
      */
   stock: number;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  imageUrl?: string | null;
+  /**
+     * @maxItems 6
+     * @items.maxLength 300
+     */
+  galleryUrls?: string[];
 }
 
 export interface ProductVariantUpdate {
@@ -313,6 +333,16 @@ export interface ProductVariantUpdate {
      * @maximum 1000000
      */
   stock?: number;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  imageUrl?: string | null;
+  /**
+     * @maxItems 6
+     * @items.maxLength 300
+     */
+  galleryUrls?: string[];
 }
 
 export interface ProductPage {
@@ -881,8 +911,8 @@ export interface UploadUrlRequest {
      */
   size: number;
   contentType: UploadUrlRequestContentType;
-  /** @maxLength 64 */
   productId?: string;
+  variantId?: string;
 }
 
 export interface UploadUrlResponse {

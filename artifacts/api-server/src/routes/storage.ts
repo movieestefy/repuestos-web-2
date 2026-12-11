@@ -1,16 +1,16 @@
 import { Readable } from "node:stream";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { RequestUploadUrlBody, RequestUploadUrlResponse } from "@workspace/api-zod";
-import { db, mediaUploadsTable, merchantsTable, productsTable } from "@workspace/db";
-import { hasPlatformAdminRole } from "../lib/authorization";
+import { db, mediaUploadsTable, productsTable, productVariantsTable } from "@workspace/db";
+import { canManageMerchantResource, hasPlatformAdminRole } from "../lib/authorization";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import {
   ALLOWED_PRODUCT_IMAGE_MIME_TYPES,
-  detectImageMimeFromMagicBytes,
   isManagedObjectPath,
   MAX_PRODUCT_IMAGE_BYTES,
-} from "../lib/productImages";
+  validateImageUploadMetadata,
+} from "../lib/productImageValidation";
 import { fileImportLimiter } from "../middlewares/rateLimiters";
 import { requireAuth, type RequestWithUser } from "./auth";
 
@@ -55,6 +55,11 @@ router.post(
 
     let merchantId = user.merchantId;
 
+    if (parsed.data.variantId && !productId) {
+      res.status(400).json({ error: "Indica el repuesto al que pertenece la variación." });
+      return;
+    }
+
     if (productId) {
       if (!UUID_REGEX.test(productId)) {
         res.status(400).json({ error: "El identificador del producto no es válido." });
@@ -71,19 +76,26 @@ router.post(
         return;
       }
 
-      if (!hasPlatformAdminRole(user) && product.merchantId !== user.merchantId) {
+      if (!canManageMerchantResource(user, product.merchantId)) {
         res.status(403).json({ error: "No tienes permiso para subir fotos a este repuesto." });
         return;
       }
       merchantId = product.merchantId;
-    }
 
-    if (!merchantId && hasPlatformAdminRole(user)) {
-      const [firstMerchant] = await db
-        .select({ id: merchantsTable.id })
-        .from(merchantsTable)
-        .limit(1);
-      merchantId = firstMerchant?.id ?? null;
+      if (parsed.data.variantId) {
+        const [variant] = await db
+          .select({ id: productVariantsTable.id })
+          .from(productVariantsTable)
+          .where(and(
+            eq(productVariantsTable.id, parsed.data.variantId),
+            eq(productVariantsTable.productId, productId),
+          ))
+          .limit(1);
+        if (!variant) {
+          res.status(404).json({ error: "La variación no pertenece a este repuesto." });
+          return;
+        }
+      }
     }
 
     if (!merchantId) {
@@ -103,6 +115,8 @@ router.post(
       await db.insert(mediaUploadsTable).values({
         objectPath,
         merchantId,
+        productId: productId ?? null,
+        variantId: parsed.data.variantId ?? null,
         uploadedBy: user.id,
         contentType,
         sizeBytes: size,
@@ -117,7 +131,7 @@ router.post(
         }),
       );
     } catch (error) {
-      req.log.error({ err: error }, "Error generating product image upload URL");
+      req.log.error("Could not generate a product image upload URL");
       res.status(500).json({ error: "No se pudo iniciar la carga de la imagen." });
     }
   },
@@ -153,7 +167,7 @@ router.get("/storage/public-objects/*filePath", async (req: Request, res: Respon
       res.end();
     }
   } catch (error) {
-    req.log.error({ err: error }, "Error serving public object");
+    req.log.error("Could not serve a public object");
     res.status(500).json({ error: "No se pudo cargar el archivo." });
   }
 });
@@ -192,6 +206,7 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
       const [metadata] = await objectFile.getMetadata();
       const actualSize = Number(metadata.size ?? 0);
       if (!Number.isFinite(actualSize) || actualSize <= 0 || actualSize > MAX_PRODUCT_IMAGE_BYTES) {
+        await objectFile.delete({ ignoreNotFound: true }).catch(() => {});
         res.status(404).json({ error: "Imagen inválida." });
         return;
       }
@@ -204,8 +219,15 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
         stream.on("end", () => resolve());
         stream.on("error", (err) => reject(err));
       });
-      const detectedMime = detectImageMimeFromMagicBytes(Buffer.concat(chunks));
-      if (!detectedMime) {
+      const header = Buffer.concat(chunks);
+      let detectedMime: string;
+      try {
+        detectedMime = validateImageUploadMetadata({
+          sizeBytes: actualSize,
+          declaredContentType: uploadRecord.contentType,
+          header,
+        }).contentType;
+      } catch {
         await objectFile.delete({ ignoreNotFound: true }).catch(() => {});
         res.status(404).json({ error: "Archivo no permitido." });
         return;
@@ -244,7 +266,7 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
       res.status(404).json({ error: "Imagen no encontrada." });
       return;
     }
-    req.log.error({ err: error }, "Error serving product image");
+    req.log.error("Could not serve a product image");
     res.status(500).json({ error: "No se pudo cargar la imagen." });
   }
 });

@@ -428,6 +428,14 @@ export const ListProductVariantsParams = zod.object({
   "productId": zod.coerce.string()
 })
 
+export const listProductVariantsResponseImageUrlMax = 300;
+
+export const listProductVariantsResponseGalleryUrlsItemMax = 300;
+
+export const listProductVariantsResponseGalleryUrlsMax = 6;
+
+
+
 export const ListProductVariantsResponseItem = zod.object({
   "id": zod.string(),
   "productId": zod.string(),
@@ -437,6 +445,8 @@ export const ListProductVariantsResponseItem = zod.object({
   "basePriceUsd": zod.number().nullable(),
   "markupPercent": zod.number().nullable(),
   "stock": zod.number().int(),
+  "imageUrl": zod.string().max(listProductVariantsResponseImageUrlMax).nullable(),
+  "galleryUrls": zod.array(zod.string().max(listProductVariantsResponseGalleryUrlsItemMax)).max(listProductVariantsResponseGalleryUrlsMax),
   "isVisible": zod.boolean()
 })
 export const ListProductVariantsResponse = zod.array(ListProductVariantsResponseItem)
@@ -459,14 +469,30 @@ export const createProductVariantBodyPriceUsdMax = 99999999.99;
 export const createProductVariantBodyStockMin = 0;
 export const createProductVariantBodyStockMax = 1000000;
 
+export const createProductVariantBodyImageUrlMax = 300;
+
+export const createProductVariantBodyGalleryUrlsItemMax = 300;
+
+export const createProductVariantBodyGalleryUrlsMax = 6;
+
 
 
 export const CreateProductVariantBody = zod.object({
   "name": zod.string().min(1).max(createProductVariantBodyNameMax),
   "sku": zod.string().min(1).max(createProductVariantBodySkuMax),
   "priceUsd": zod.number().min(createProductVariantBodyPriceUsdMin).max(createProductVariantBodyPriceUsdMax).describe('Merchant-reported base price.'),
-  "stock": zod.number().int().min(createProductVariantBodyStockMin).max(createProductVariantBodyStockMax)
+  "stock": zod.number().int().min(createProductVariantBodyStockMin).max(createProductVariantBodyStockMax),
+  "imageUrl": zod.string().max(createProductVariantBodyImageUrlMax).nullish(),
+  "galleryUrls": zod.array(zod.string().max(createProductVariantBodyGalleryUrlsItemMax)).max(createProductVariantBodyGalleryUrlsMax).optional()
 })
+
+export const createProductVariantResponseImageUrlMax = 300;
+
+export const createProductVariantResponseGalleryUrlsItemMax = 300;
+
+export const createProductVariantResponseGalleryUrlsMax = 6;
+
+
 
 export const CreateProductVariantResponse = zod.object({
   "id": zod.string(),
@@ -477,6 +503,8 @@ export const CreateProductVariantResponse = zod.object({
   "basePriceUsd": zod.number().nullable(),
   "markupPercent": zod.number().nullable(),
   "stock": zod.number().int(),
+  "imageUrl": zod.string().max(createProductVariantResponseImageUrlMax).nullable(),
+  "galleryUrls": zod.array(zod.string().max(createProductVariantResponseGalleryUrlsItemMax)).max(createProductVariantResponseGalleryUrlsMax),
   "isVisible": zod.boolean()
 })
 
@@ -497,13 +525,29 @@ export const updateProductVariantBodyPriceUsdMax = 99999999.99;
 export const updateProductVariantBodyStockMin = 0;
 export const updateProductVariantBodyStockMax = 1000000;
 
+export const updateProductVariantBodyImageUrlMax = 300;
+
+export const updateProductVariantBodyGalleryUrlsItemMax = 300;
+
+export const updateProductVariantBodyGalleryUrlsMax = 6;
+
 
 
 export const UpdateProductVariantBody = zod.object({
   "name": zod.string().min(1).max(updateProductVariantBodyNameMax).optional(),
   "priceUsd": zod.number().min(updateProductVariantBodyPriceUsdMin).max(updateProductVariantBodyPriceUsdMax).optional().describe('Merchant-reported base price.'),
-  "stock": zod.number().int().min(updateProductVariantBodyStockMin).max(updateProductVariantBodyStockMax).optional()
+  "stock": zod.number().int().min(updateProductVariantBodyStockMin).max(updateProductVariantBodyStockMax).optional(),
+  "imageUrl": zod.string().max(updateProductVariantBodyImageUrlMax).nullish(),
+  "galleryUrls": zod.array(zod.string().max(updateProductVariantBodyGalleryUrlsItemMax)).max(updateProductVariantBodyGalleryUrlsMax).optional()
 })
+
+export const updateProductVariantResponseImageUrlMax = 300;
+
+export const updateProductVariantResponseGalleryUrlsItemMax = 300;
+
+export const updateProductVariantResponseGalleryUrlsMax = 6;
+
+
 
 export const UpdateProductVariantResponse = zod.object({
   "id": zod.string(),
@@ -514,6 +558,8 @@ export const UpdateProductVariantResponse = zod.object({
   "basePriceUsd": zod.number().nullable(),
   "markupPercent": zod.number().nullable(),
   "stock": zod.number().int(),
+  "imageUrl": zod.string().max(updateProductVariantResponseImageUrlMax).nullable(),
+  "galleryUrls": zod.array(zod.string().max(updateProductVariantResponseGalleryUrlsItemMax)).max(updateProductVariantResponseGalleryUrlsMax),
   "isVisible": zod.boolean()
 })
 
@@ -2933,22 +2979,19 @@ export const requestUploadUrlBodyNameMax = 180;
 
 export const requestUploadUrlBodySizeMax = 5242880;
 
-export const requestUploadUrlBodyProductIdMax = 64;
-
 
 
 export const RequestUploadUrlBody = zod.object({
   "name": zod.string().min(1).max(requestUploadUrlBodyNameMax),
   "size": zod.number().int().min(1).max(requestUploadUrlBodySizeMax),
   "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp']),
-  "productId": zod.string().max(requestUploadUrlBodyProductIdMax).optional()
+  "productId": zod.string().uuid().optional(),
+  "variantId": zod.string().uuid().optional()
 })
 
 export const requestUploadUrlResponseMetadataNameMax = 180;
 
 export const requestUploadUrlResponseMetadataSizeMax = 5242880;
-
-export const requestUploadUrlResponseMetadataProductIdMax = 64;
 
 
 
@@ -2960,7 +3003,8 @@ export const RequestUploadUrlResponse = zod.object({
   "name": zod.string().min(1).max(requestUploadUrlResponseMetadataNameMax),
   "size": zod.number().int().min(1).max(requestUploadUrlResponseMetadataSizeMax),
   "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp']),
-  "productId": zod.string().max(requestUploadUrlResponseMetadataProductIdMax).optional()
+  "productId": zod.string().uuid().optional(),
+  "variantId": zod.string().uuid().optional()
 }).optional()
 })
 

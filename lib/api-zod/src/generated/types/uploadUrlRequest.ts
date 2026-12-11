@@ -19,6 +19,6 @@ export interface UploadUrlRequest {
      */
   size: number;
   contentType: UploadUrlRequestContentType;
-  /** @maxLength 64 */
   productId?: string;
+  variantId?: string;
 }

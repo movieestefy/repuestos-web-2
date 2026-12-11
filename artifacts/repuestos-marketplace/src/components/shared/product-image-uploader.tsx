@@ -8,6 +8,7 @@ import {
 
 export interface ProductImageUploaderProps {
   productId?: string;
+  variantId?: string;
   imageUrl: string | null;
   galleryUrls: string[];
   onChange: (next: { imageUrl: string | null; galleryUrls: string[] }) => void;
@@ -43,6 +44,7 @@ function uploadBlobWithProgress(
 
 export function ProductImageUploader({
   productId,
+  variantId,
   imageUrl,
   galleryUrls,
   onChange,
@@ -89,6 +91,7 @@ export function ProductImageUploader({
           size: compressed.size,
           contentType: compressed.contentType,
           ...(productId ? { productId } : {}),
+          ...(variantId ? { variantId } : {}),
         });
 
         await uploadBlobWithProgress(

@@ -1,7 +1,7 @@
 /**
  * @file order-detail-page.tsx
  * @description Detailed order tracking view featuring a visual milestone timeline/stepper,
- * payment verification for merchants, merchant contact & WhatsApp coordination for buyers,
+ * platform payment verification, merchant contact & WhatsApp coordination for buyers,
  * itemized breakdown with pricing, delivery details, and customer delivery confirmation.
  */
 
@@ -120,10 +120,11 @@ export default function OrderDetailPage() {
   }
 
   const order = query.data;
+  const isMerchant = currentUser?.role === 'merchant';
+  const canReviewPayment =
+    currentUser?.role === 'admin' || currentUser?.role === 'SUPER_ADMIN';
   const isMerchantOrAdmin =
-    currentUser?.role === 'merchant' ||
-    currentUser?.role === 'admin' ||
-    currentUser?.role === 'SUPER_ADMIN';
+    isMerchant || canReviewPayment;
   const canConfirm = order.status === 'ready' || (order.status === 'preparing' && !isMerchantOrAdmin);
 
   const handleUpdateStatus = (newStatus: 'preparing' | 'ready' | 'delivered') => {
@@ -162,7 +163,7 @@ export default function OrderDetailPage() {
   };
 
   const handleConfirmPayment = async (paymentId: string) => {
-    if (!window.confirm('¿Confirmas que verificaste el abono de este pago en tu cuenta bancaria? Al confirmar, el pedido se marcará como PAGADO.')) {
+    if (!window.confirm('¿Confirmas que verificaste el abono en la cuenta de Ruta 44? Al aprobarlo, el comerciante verá el pedido para iniciar su preparación.')) {
       return;
     }
     setVerifyingPayment(true);
@@ -176,7 +177,7 @@ export default function OrderDetailPage() {
       client.invalidateQueries({ queryKey: getGetOrderQueryKey(order.id) });
       client.invalidateQueries({ queryKey: getListOrdersQueryKey() });
       client.invalidateQueries({ queryKey: getListPaymentsQueryKey() });
-      setNotice({ tone: 'success', text: '¡Pago confirmado exitosamente! El pedido ahora está PAGADO.' });
+      setNotice({ tone: 'success', text: 'Pago verificado por Ruta 44. El comerciante ya puede confirmar el pedido.' });
     } catch (err: any) {
       setNotice({ tone: 'error', text: err?.message || 'Error al confirmar pago' });
     } finally {
@@ -240,7 +241,9 @@ export default function OrderDetailPage() {
 
   const merchantDisplayName = order.merchant?.businessName || order.merchant?.name || 'Comerciante Ruta 44';
   const waMessage = encodeURIComponent(
-    `Hola ${merchantDisplayName}, acabo de realizar la compra del pedido #${order.id.slice(0, 8).toUpperCase()} en Ruta 44 (Pago verificado). Te contacto para coordinar la entrega o retiro de mis repuestos.`
+    canReviewPayment
+      ? `Hola ${merchantDisplayName}, Ruta 44 confirmó el pago del pedido #${order.id.slice(0, 8).toUpperCase()}. Por favor, abre tu panel y confirma el pedido marcándolo en preparación.`
+      : `Hola ${merchantDisplayName}, acabo de realizar la compra del pedido #${order.id.slice(0, 8).toUpperCase()} en Ruta 44 (Pago verificado). Te contacto para coordinar la entrega o retiro de mis repuestos.`
   );
   const waUrl = merchantPhoneClean.length >= 7 ? `https://wa.me/${waPhone}?text=${waMessage}` : null;
 
@@ -318,16 +321,16 @@ export default function OrderDetailPage() {
       </div>
 
       {/* SECTION 1: MERCHANT PAYMENT VERIFICATION ACTION BOX (When payment reported & pending) */}
-      {order.payment && order.payment.status === 'pending' && isMerchantOrAdmin && (
+      {order.payment && order.payment.status === 'pending' && canReviewPayment && (
         <div className="mt-6 rounded-xl border border-accent/35 bg-secondary/10 p-6 shadow-2xs">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <span className="text-xs font-medium text-accent">
-                Acción requerida por el comercio
+                Verificación de Ruta 44
               </span>
               <h3 className="mt-1 font-display text-xl font-medium text-foreground">Pago móvil reportado por el cliente</h3>
               <p className="mt-1 text-xs text-muted-foreground">
-                Verifica en tu cuenta bancaria que el monto fue acreditado antes de confirmar el pedido.
+                Verifica que el monto llegó a la cuenta global de Ruta 44. Al aprobarlo, el pedido aparecerá como pagado para el comerciante.
               </p>
             </div>
             <Badge className="w-fit rounded-md border border-accent/30 bg-secondary/20 px-2.5 py-1 text-xs font-medium text-accent">
@@ -385,8 +388,26 @@ export default function OrderDetailPage() {
               className="h-9 rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground hover:bg-primary/90 active:scale-[0.98]"
             >
               {verifyingPayment ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" strokeWidth={1.5} /> : <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" strokeWidth={1.5} />}
-              <span>Confirmar y acreditar pago</span>
+              <span>Confirmar pago recibido</span>
             </Button>
+          </div>
+        </div>
+      )}
+
+      {order.payment && order.payment.status === 'pending' && isMerchant && (
+        <div
+          className="mt-6 rounded-xl border border-accent/30 bg-secondary/10 p-5 shadow-2xs"
+          role="status"
+          data-testid="status-payment-awaiting-route44"
+        >
+          <div className="flex items-start gap-3">
+            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-accent" strokeWidth={1.5} />
+            <div>
+              <h3 className="text-sm font-medium text-foreground">Pago reportado; espera la verificación de Ruta 44</h3>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                El cliente reportó la referencia {order.payment.reference}. Ruta 44 confirmará el abono en su cuenta; después podrás confirmar el pedido y comenzar la preparación.
+              </p>
+            </div>
           </div>
         </div>
       )}
@@ -399,7 +420,7 @@ export default function OrderDetailPage() {
             <div>
               <h3 className="text-sm font-medium text-foreground">Pago móvil reportado (Ref. {order.payment.reference})</h3>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                El comerciante está verificando el abono en su cuenta bancaria ({order.payment.bank} por {bs(order.payment.amountBs)}). Al confirmar la acreditación, aquí se habilitará el botón de WhatsApp y los datos del comercio para coordinar la entrega.
+                Ruta 44 está verificando el abono en su cuenta ({order.payment.bank} por {bs(order.payment.amountBs)}). Al confirmar la acreditación, el comerciante podrá preparar el pedido y aquí aparecerán sus datos de contacto.
               </p>
             </div>
           </div>
@@ -416,7 +437,7 @@ export default function OrderDetailPage() {
               </div>
               <div>
                 <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
-                  Pago confirmado por el comercio
+                  Pago recibido por Ruta 44
                 </span>
                 <h3 className="font-display text-xl font-medium text-foreground">Datos del comerciante vendedor</h3>
               </div>
@@ -427,7 +448,7 @@ export default function OrderDetailPage() {
           </div>
 
           <p className="mt-3 text-xs leading-5 text-muted-foreground">
-            El pago fue confirmado. Comunícate directamente con el comercio para coordinar el retiro en tienda o el despacho por delivery.
+            Ruta 44 verificó el pago. El comerciante puede confirmar el pedido y coordinar el retiro en tienda o el despacho por delivery.
           </p>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -461,7 +482,7 @@ export default function OrderDetailPage() {
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            {waUrl && (
+            {waUrl && !isMerchant && (
               <a
                 href={waUrl}
                 target="_blank"
@@ -470,7 +491,7 @@ export default function OrderDetailPage() {
                 data-testid="button-open-merchant-whatsapp"
               >
                 <MessageCircle className="h-4 w-4" strokeWidth={1.5} />
-                <span>Abrir WhatsApp del comerciante</span>
+                <span>{canReviewPayment ? 'Notificar al comerciante por WhatsApp' : 'Abrir WhatsApp del comerciante'}</span>
                 <ExternalLink className="h-3.5 w-3.5 opacity-80" strokeWidth={1.5} />
               </a>
             )}
@@ -485,6 +506,24 @@ export default function OrderDetailPage() {
                 <span className="font-mono tabular-nums">{order.merchant.contactPhone}</span>
               </a>
             )}
+          </div>
+        </div>
+      )}
+
+      {isMerchant && order.status === 'paid' && (
+        <div
+          className="mt-6 rounded-xl border border-emerald-700/20 bg-emerald-700/5 p-5"
+          role="status"
+          data-testid="status-merchant-order-ready"
+        >
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400" strokeWidth={1.5} />
+            <div>
+              <h3 className="text-sm font-medium text-foreground">Ruta 44 confirmó el pago</h3>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                Confirma el pedido marcándolo en preparación. El cliente verá el avance en su seguimiento.
+              </p>
+            </div>
           </div>
         </div>
       )}
@@ -548,7 +587,10 @@ export default function OrderDetailPage() {
                 size="sm"
                 variant={order.status === 'preparing' ? 'secondary' : order.status === 'paid' ? 'default' : 'outline'}
                 className="mt-4 h-9 w-full rounded-lg text-xs font-medium"
-                disabled={targetStatusUpdating !== null || order.status === 'delivered'}
+                disabled={
+                  targetStatusUpdating !== null ||
+                  !['paid', 'preparing'].includes(order.status)
+                }
                 onClick={() => handleUpdateStatus('preparing')}
                 data-testid="button-step-preparing"
               >
@@ -557,7 +599,13 @@ export default function OrderDetailPage() {
                 ) : (
                   <Clock className="mr-1.5 h-3.5 w-3.5" strokeWidth={1.5} />
                 )}
-                <span>{order.status === 'preparing' ? 'En preparación' : 'Marcar preparando'}</span>
+                <span>
+                  {order.status === 'preparing'
+                    ? 'En preparación'
+                    : order.status === 'paid'
+                      ? 'Confirmar pedido'
+                      : 'Marcar preparando'}
+                </span>
               </Button>
             </div>
 
@@ -592,7 +640,7 @@ export default function OrderDetailPage() {
                 size="sm"
                 variant={order.status === 'ready' ? 'secondary' : order.status === 'preparing' ? 'default' : 'outline'}
                 className="mt-4 h-9 w-full rounded-lg text-xs font-medium"
-                disabled={targetStatusUpdating !== null || order.status === 'delivered'}
+                disabled={targetStatusUpdating !== null || !['preparing', 'ready'].includes(order.status)}
                 onClick={() => handleUpdateStatus('ready')}
                 data-testid="button-step-ready"
               >
@@ -632,7 +680,7 @@ export default function OrderDetailPage() {
                 size="sm"
                 variant={order.status === 'delivered' ? 'secondary' : 'default'}
                 className="mt-4 h-9 w-full rounded-lg text-xs font-medium"
-                disabled={targetStatusUpdating !== null || order.status === 'delivered'}
+                disabled={targetStatusUpdating !== null || !['ready', 'delivered'].includes(order.status)}
                 onClick={() => handleUpdateStatus('delivered')}
                 data-testid="button-step-delivered"
               >

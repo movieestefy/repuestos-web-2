@@ -2,7 +2,11 @@
  * Payments administration page for tracking mobile payments and status review.
  */
 import { useState } from 'react';
-import { useListPayments } from '@workspace/api-client-react';
+import {
+  getGetCurrentUserQueryKey,
+  useGetCurrentUser,
+  useListPayments,
+} from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -19,14 +23,18 @@ import { ReceiptThumbnailButton } from '@/components/shared/receipt-modal';
 import { bs, dateLabel, statusClass, statusLabel } from '@/lib/formatters';
 
 export default function PaymentsPage() {
+  const { data: user } = useGetCurrentUser({
+    query: { queryKey: getGetCurrentUserQueryKey(), retry: false },
+  });
   const query = useListPayments({ page: 1, pageSize: 40 });
   const client = useQueryClient();
   const [processingId, setProcessingId] = useState<string | null>(null);
   const payments = query.data?.items ?? [];
   const pendingCount = payments.filter((payment) => payment.status === 'pending').length;
+  const canReviewPayments = user?.role === 'admin' || user?.role === 'SUPER_ADMIN';
 
   const handleConfirmPayment = async (paymentId: string) => {
-    if (!window.confirm('¿Confirmas que verificaste el abono de este pago en tu banco? Al confirmar, el pedido se marcará como pagado.')) {
+    if (!window.confirm('¿Confirmas que verificaste el abono en la cuenta de Ruta 44? El pedido aparecerá como pagado para el comerciante.')) {
       return;
     }
     setProcessingId(paymentId);
@@ -74,7 +82,7 @@ export default function PaymentsPage() {
             Pagos móviles
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Verifica depósitos bancarios y confirma los pedidos de tus clientes.
+            El equipo de Ruta 44 verifica los pagos recibidos en la cuenta global. Al aprobarlos, el comerciante verá el pedido como pagado.
           </p>
         </div>
         <div className="rounded-xl border border-card-border bg-card px-5 py-3 text-right shadow-2xs">
@@ -163,7 +171,7 @@ export default function PaymentsPage() {
                       {dateLabel(payment.createdAt)}
                     </td>
                     <td className="px-5 py-4">
-                      {payment.status === 'pending' ? (
+                      {payment.status === 'pending' && canReviewPayments ? (
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
@@ -192,6 +200,8 @@ export default function PaymentsPage() {
                             <X className="h-4 w-4" strokeWidth={1.5} />
                           </button>
                         </div>
+                      ) : payment.status === 'pending' ? (
+                        <span className="text-xs text-muted-foreground">En revisión de Ruta 44</span>
                       ) : payment.status === 'approved' ? (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                           <Check className="h-3.5 w-3.5" strokeWidth={1.5} />

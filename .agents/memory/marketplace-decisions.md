@@ -15,6 +15,12 @@ Clerk remains the source of authentication credentials; the database stores only
 
 **How to apply:** Keep public registration mapped to `customer`; allow role changes, payment receiver settings, and delivery-location administration only to the verified `SUPER_ADMIN`. Revoke former elevated roles in place instead of deleting or re-keying user rows.
 
+Buyer Pago Móvil transfers go to Ruta 44's global receiver. Platform admins verify that funds arrived before an order becomes paid; merchants can start fulfillment only after that verification.
+
+**Why:** Merchants do not receive the buyer's transfer, so they cannot verify a deposit into Ruta 44's account.
+
+**How to apply:** Keep one platform receiver in checkout, restrict payment approval/rejection to platform admins, and show merchants the verified order so they can begin preparation. Do not route buyer payments to merchant-specific accounts unless the product owner changes this decision.
+
 Treat the merchant-entered amount as the payout base; administrative markup is added above it. A completed sale keeps its original base, markup, public amount, merchant payout, RUTA 44 gain, and exchange rate. Pricing-rule precedence is exact product, text match, category, then global.
 
 **Why:** Historical orders and settlements must remain stable after catalog prices or administrative rules change.

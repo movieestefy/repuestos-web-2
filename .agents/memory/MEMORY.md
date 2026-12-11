@@ -1,2 +1,2 @@
-- [Marketplace pricing and safety](marketplace-decisions.md) — keep auth/ownership server-side and preserve historical pricing, payout, and exchange-rate snapshots.
+- [Marketplace pricing and payment safety](marketplace-decisions.md) — verify buyer transfers at Ruta 44's global receiver before merchants prepare orders.
 - [Render Supabase pool limit](render-supabase-pool.md) — Supavisor session mode caps at 15 clients; keep each API process at five connections or fewer.

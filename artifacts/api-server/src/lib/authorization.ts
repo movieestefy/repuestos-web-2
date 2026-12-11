@@ -8,6 +8,20 @@ export function hasPlatformAdminRole(user: RolePrincipal): boolean {
   return user?.role === "admin" || hasSuperAdminRole(user);
 }
 
+const merchantOrderTransitions: Record<string, readonly string[]> = {
+  preparing: ["paid", "preparing"],
+  ready: ["preparing", "ready"],
+  delivered: ["ready", "delivered"],
+};
+
+export function canMerchantChangeOrderStatus(nextStatus: string): boolean {
+  return Object.hasOwn(merchantOrderTransitions, nextStatus);
+}
+
+export function canMerchantTransitionOrder(currentStatus: string, nextStatus: string): boolean {
+  return merchantOrderTransitions[nextStatus]?.includes(currentStatus) ?? false;
+}
+
 export function canManageMerchantResource(user: RolePrincipal, merchantId: string): boolean {
   return hasPlatformAdminRole(user) ||
     (user?.role === "merchant" && Boolean(user.merchantId) && user.merchantId === merchantId);

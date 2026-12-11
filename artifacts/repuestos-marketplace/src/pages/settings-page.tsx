@@ -383,8 +383,14 @@ export default function SettingsPage() {
             Los controles de Super Admin no están habilitados para esta cuenta.
           </p>
           <p className="mt-1 text-muted-foreground">
-            Rol reconocido: {user.role === 'admin' ? 'Administrador' : user.role === 'merchant' ? 'Comerciante' : 'Cliente'}.
-            Para cambiar la tasa, los roles y los datos de pago, una cuenta Super Admin debe estar verificada en producción.
+            Rol reconocido: {user.role === 'SUPER_ADMIN'
+              ? 'Super Admin, sin permiso maestro confirmado'
+              : user.role === 'admin'
+                ? 'Administrador'
+                : user.role === 'merchant'
+                  ? 'Comerciante'
+                  : 'Cliente'}.
+            Para cambiar la tasa, los roles y los datos de pago, el servidor también debe reconocer el permiso maestro.
           </p>
         </section>
       )}

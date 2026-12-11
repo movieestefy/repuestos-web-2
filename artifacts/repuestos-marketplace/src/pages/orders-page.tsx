@@ -7,6 +7,7 @@
 import { Link, useLocation } from 'wouter';
 import {
   ArrowRight,
+  CheckCircle2,
   ClipboardList,
   LogIn,
   ShoppingCart,
@@ -38,6 +39,9 @@ export default function OrdersPage() {
     },
   );
   const orders = query.data?.items ?? [];
+  const paidMerchantOrders = user?.role === 'merchant'
+    ? orders.filter((order) => order.status === 'paid').length
+    : 0;
 
   if (!isUserLoading && !user) {
     return (
@@ -93,6 +97,23 @@ export default function OrdersPage() {
       </div>
 
       <div className="mt-8">
+        {paidMerchantOrders > 0 && (
+          <section
+            className="mb-5 flex items-start gap-3 rounded-xl border border-emerald-700/20 bg-emerald-700/5 p-4"
+            role="status"
+            data-testid="notice-paid-merchant-orders"
+          >
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400" strokeWidth={1.5} />
+            <div>
+              <h2 className="text-sm font-medium text-foreground">
+                {paidMerchantOrders} {paidMerchantOrders === 1 ? 'pedido tiene' : 'pedidos tienen'} el pago confirmado por Ruta 44
+              </h2>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                Abre cada pedido y márcalo en preparación para confirmar que ya puedes procesarlo.
+              </p>
+            </div>
+          </section>
+        )}
         {query.isLoading ? (
           <div className="space-y-3">
             {[1, 2, 3].map((item) => (

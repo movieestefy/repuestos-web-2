@@ -51,7 +51,12 @@ import {
   type RequestWithUser,
 } from "./auth";
 import { checkoutAndPaymentLimiter, adminLimiter } from "../middlewares/rateLimiters";
-import { hasPlatformAdminRole, hasSuperAdminRole } from "../lib/authorization";
+import {
+  canMerchantChangeOrderStatus,
+  canMerchantTransitionOrder,
+  hasPlatformAdminRole,
+  hasSuperAdminRole,
+} from "../lib/authorization";
 import {
   strictCreateOrderInput,
   strictCreateProductInput,
@@ -1982,6 +1987,18 @@ router.patch("/orders/:orderId", requireAuth, async (req, res, next) => {
         res.status(403).json({ error: "No tienes permisos para modificar pedidos de otros comerciantes." });
         return;
       }
+      if (!canMerchantChangeOrderStatus(body.status)) {
+        res.status(403).json({ error: "El comerciante no puede cambiar el pago ni cancelar el pedido." });
+        return;
+      }
+      if (!canMerchantTransitionOrder(existingOrder.status, body.status)) {
+        res.status(409).json({
+          error: body.status === "preparing"
+            ? "Ruta 44 debe verificar el pago antes de que el comerciante confirme el pedido."
+            : "Completa el paso anterior antes de avanzar el pedido.",
+        });
+        return;
+      }
     }
 
     const [order] = await db
@@ -2231,7 +2248,7 @@ router.post("/payments/upload-receipt", optionalUser, upload.single("receipt"), 
  * 3. Status validation: Order must be in 'pending_payment' state (rejects if already paid/processed).
  * 4. Exact amount verification: Submitted amountBs must strictly equal order.totalBs to prevent payment tampering.
  * 5. Unique reference guarantee: Catches PostgreSQL 23505 unique constraint violation for duplicate payment references.
- * 6. Atomic transition: Creates payment and transitions order status to 'paid' in a single transaction.
+ * 6. Saves a pending report; the order becomes 'paid' only after a platform admin verifies receipt.
  */
 router.post("/payments", requireAuth, checkoutAndPaymentLimiter, async (req, res, next) => {
   try {
@@ -2291,8 +2308,8 @@ router.post("/payments", requireAuth, checkoutAndPaymentLimiter, async (req, res
     }
 
     // Save payment in 'pending' status.
-    // NOTE: The order status remains 'pending_payment' until the merchant explicitly verifies
-    // the bank transfer in their account and confirms the payment!
+    // The order remains 'pending_payment' until a platform admin verifies the
+    // transfer reached Ruta 44's global account.
     const [payment] = await db
       .insert(paymentsTable)
       .values({
@@ -2321,14 +2338,14 @@ router.post("/payments", requireAuth, checkoutAndPaymentLimiter, async (req, res
 
 /**
  * POST /payments/:paymentId/confirm
- * Merchant / Admin confirms the mobile payment after checking their bank account.
- * Atomically transitions payment to 'approved' and order status to 'paid'.
+ * Route 44 admins verify that the payment reached the platform account.
+ * Merchant accounts cannot approve or reject the customer's payment report.
  */
 router.post("/payments/:paymentId/confirm", requireAuth, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (!hasMarketplaceOperationsAccess(user)) {
-      res.status(403).json({ error: "Solo el comerciante vendedor o el administrador pueden confirmar pagos." });
+    if (!isPlatformAdmin(user)) {
+      res.status(403).json({ error: "Solo el equipo de Ruta 44 puede verificar pagos recibidos en la cuenta de la plataforma." });
       return;
     }
 
@@ -2344,49 +2361,64 @@ router.post("/payments/:paymentId/confirm", requireAuth, async (req, res, next) 
       return;
     }
 
-    // Multitenancy: Merchant can only confirm payment for orders containing their products
-    if (user.role === "merchant") {
-      if (!user.merchantId) {
-        res.status(403).json({ error: "No tienes un perfil de comerciante asignado." });
-        return;
-      }
-
-      const items = await db
-        .select()
-        .from(orderItemsTable)
-        .innerJoin(productsTable, eq(orderItemsTable.productId, productsTable.id))
-        .where(and(eq(orderItemsTable.orderId, payment.orderId), eq(productsTable.merchantId, user.merchantId)))
-        .limit(1);
-
-      if (items.length === 0) {
-        res.status(403).json({ error: "No tienes permiso para confirmar pagos de pedidos pertenecientes a otros comercios." });
-        return;
-      }
-    }
-
-    // Atomic update: Mark payment as 'approved' and order as 'paid'
+    // Lock and verify both rows so an order cannot be approved twice or
+    // marked paid after another action has already changed its state.
     const result = await db.transaction(async (tx) => {
+      const [lockedPayment] = await tx
+        .select()
+        .from(paymentsTable)
+        .where(eq(paymentsTable.id, paymentId))
+        .for("update");
+      if (!lockedPayment) return { ok: false as const, status: 404 as const, error: "Pago no encontrado." };
+      if (lockedPayment.status !== "pending") {
+        return { ok: false as const, status: 409 as const, error: "Este pago ya fue revisado." };
+      }
+
+      const [lockedOrder] = await tx
+        .select()
+        .from(ordersTable)
+        .where(eq(ordersTable.id, lockedPayment.orderId))
+        .for("update");
+      if (!lockedOrder) return { ok: false as const, status: 404 as const, error: "Pedido no encontrado." };
+      if (lockedOrder.status !== "pending_payment") {
+        return { ok: false as const, status: 409 as const, error: "El pedido ya no está pendiente de verificación." };
+      }
+
       const [updatedPayment] = await tx
         .update(paymentsTable)
         .set({ status: "approved" })
-        .where(eq(paymentsTable.id, paymentId))
+        .where(and(eq(paymentsTable.id, paymentId), eq(paymentsTable.status, "pending")))
         .returning();
 
       const [updatedOrder] = await tx
         .update(ordersTable)
         .set({ status: "paid" })
-        .where(eq(ordersTable.id, payment.orderId))
+        .where(and(eq(ordersTable.id, lockedOrder.id), eq(ordersTable.status, "pending_payment")))
         .returning();
 
-      return { payment: updatedPayment, order: updatedOrder };
+      if (!updatedPayment || !updatedOrder) {
+        const conflict = new Error("El pago o el pedido cambió mientras se verificaba.");
+        (conflict as Error & { statusCode?: number }).statusCode = 409;
+        throw conflict;
+      }
+      return { ok: true as const, payment: updatedPayment, order: updatedOrder };
     });
 
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+
     res.json({
-      message: "Pago confirmado y acreditado exitosamente.",
+      message: "Pago recibido por Ruta 44 y pedido habilitado para el comerciante.",
       payment: { ...result.payment, amountBs: Number(result.payment.amountBs) },
       order: await decorateOrder(result.order, user),
     });
   } catch (error) {
+    if ((error as { statusCode?: number })?.statusCode === 409) {
+      res.status(409).json({ error: (error as Error).message });
+      return;
+    }
     next(error);
   }
 });
@@ -2398,52 +2430,40 @@ router.post("/payments/:paymentId/confirm", requireAuth, async (req, res, next) 
 router.post("/payments/:paymentId/reject", requireAuth, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (!hasMarketplaceOperationsAccess(user)) {
-      res.status(403).json({ error: "Solo el comerciante o el administrador pueden rechazar pagos." });
+    if (!isPlatformAdmin(user)) {
+      res.status(403).json({ error: "Solo el equipo de Ruta 44 puede rechazar pagos recibidos en la cuenta de la plataforma." });
       return;
     }
 
     const paymentId = String(req.params.paymentId);
-    const [payment] = await db
-      .select()
-      .from(paymentsTable)
-      .where(eq(paymentsTable.id, paymentId))
-      .limit(1);
+    const result = await db.transaction(async (tx) => {
+      const [lockedPayment] = await tx
+        .select()
+        .from(paymentsTable)
+        .where(eq(paymentsTable.id, paymentId))
+        .for("update");
+      if (!lockedPayment) return { ok: false as const, status: 404 as const, error: "Pago no encontrado." };
+      if (lockedPayment.status !== "pending") {
+        return { ok: false as const, status: 409 as const, error: "Este pago ya fue revisado." };
+      }
 
-    if (!payment) {
-      res.status(404).json({ error: "Pago no encontrado." });
+      const [updatedPayment] = await tx
+        .update(paymentsTable)
+        .set({ status: "rejected" })
+        .where(and(eq(paymentsTable.id, paymentId), eq(paymentsTable.status, "pending")))
+        .returning();
+      if (!updatedPayment) return { ok: false as const, status: 409 as const, error: "Este pago ya fue revisado." };
+      return { ok: true as const, payment: updatedPayment };
+    });
+
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
       return;
     }
 
-    // Multitenancy: Merchant can only reject payment for orders containing their products
-    if (user.role === "merchant") {
-      if (!user.merchantId) {
-        res.status(403).json({ error: "No tienes un perfil de comerciante asignado." });
-        return;
-      }
-
-      const items = await db
-        .select()
-        .from(orderItemsTable)
-        .innerJoin(productsTable, eq(orderItemsTable.productId, productsTable.id))
-        .where(and(eq(orderItemsTable.orderId, payment.orderId), eq(productsTable.merchantId, user.merchantId)))
-        .limit(1);
-
-      if (items.length === 0) {
-        res.status(403).json({ error: "No tienes permiso para gestionar pagos de otros comercios." });
-        return;
-      }
-    }
-
-    const [updatedPayment] = await db
-      .update(paymentsTable)
-      .set({ status: "rejected" })
-      .where(eq(paymentsTable.id, paymentId))
-      .returning();
-
     res.json({
       message: "Pago rechazado.",
-      payment: { ...updatedPayment, amountBs: Number(updatedPayment.amountBs) },
+      payment: { ...result.payment, amountBs: Number(result.payment.amountBs) },
     });
   } catch (error) {
     next(error);

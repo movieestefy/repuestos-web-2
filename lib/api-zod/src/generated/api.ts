@@ -1607,6 +1607,10 @@ export const getMerchantCustomerResponseOneOpenBalanceUsdMin = 0;
 
 export const getMerchantCustomerResponseTwoAccountsItemBalanceUsdMin = 0;
 
+export const getMerchantCustomerResponseTwoSalesItemTotalUsdMin = 0;
+
+export const getMerchantCustomerResponseTwoSalesItemAmountPaidUsdMin = 0;
+
 
 
 export const GetMerchantCustomerResponse = zod.object({
@@ -1637,6 +1641,14 @@ export const GetMerchantCustomerResponse = zod.object({
   "status": zod.enum(['open', 'paid']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})),
+  "sales": zod.array(zod.object({
+  "id": zod.string(),
+  "saleNumber": zod.string(),
+  "totalUsd": zod.number().min(getMerchantCustomerResponseTwoSalesItemTotalUsdMin),
+  "amountPaidUsd": zod.number().min(getMerchantCustomerResponseTwoSalesItemAmountPaidUsdMin),
+  "status": zod.enum(['paid', 'partial', 'unpaid', 'void']),
+  "createdAt": zod.coerce.date()
 }))
 }))
 

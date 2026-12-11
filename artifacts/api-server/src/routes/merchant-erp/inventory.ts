@@ -1,7 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray, lte } from "drizzle-orm";
 import {
-  AdjustMerchantInventoryBody,
   AdjustMerchantInventoryResponse,
   CreateMerchantProductVariantBody,
   CreateMerchantProductVariantParams,
@@ -17,6 +16,7 @@ import {
   UpdateMerchantInventoryVariantBody,
   UpdateMerchantInventoryVariantParams,
   UpdateMerchantInventoryVariantResponse,
+  strictInventoryAdjustmentInput,
 } from "@workspace/api-zod";
 import {
   db,
@@ -255,17 +255,14 @@ router.patch("/merchant/inventory/variants/:variantId", requireAuth, adminLimite
 router.post("/merchant/inventory/adjustments", requireAuth, adminLimiter, async (req, res, next): Promise<void> => {
   const scope = getMerchantScope(req, res);
   if (!scope) return;
-  const parsed = AdjustMerchantInventoryBody.strict().safeParse(req.body);
+  const parsed = strictInventoryAdjustmentInput.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Revisa los datos del ajuste de inventario." });
     return;
   }
   const movementType = parsed.data.movementType ?? "adjustment";
   if (
-    parsed.data.quantityDelta === 0 ||
-    !movementTypes.has(movementType) ||
-    (movementType === "purchase" && parsed.data.quantityDelta <= 0) ||
-    (movementType === "damage" && parsed.data.quantityDelta >= 0)
+    !movementTypes.has(movementType)
   ) {
     res.status(400).json({ error: "El tipo de movimiento no coincide con el cambio de existencias." });
     return;

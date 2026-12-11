@@ -1,16 +1,16 @@
 import { Router, type IRouter } from "express";
 import { and, count, desc, eq, sql } from "drizzle-orm";
 import {
-  AddMerchantLedgerPaymentBody,
   AddMerchantLedgerPaymentParams,
   AddMerchantLedgerPaymentResponse,
-  CreateMerchantLedgerAccountBody,
   CreateMerchantLedgerAccountResponse,
   GetMerchantLedgerAccountParams,
   GetMerchantLedgerAccountResponse,
   GetMerchantLedgerSummaryResponse,
   ListMerchantLedgerAccountsQueryParams,
   ListMerchantLedgerAccountsResponse,
+  strictMerchantLedgerAccountInput,
+  strictMerchantLedgerPaymentInput,
 } from "@workspace/api-zod";
 import {
   db,
@@ -24,6 +24,7 @@ import {
   merchantSuppliersTable,
 } from "@workspace/db";
 import { adminLimiter } from "../../middlewares/rateLimiters";
+import { applyPartialLedgerPayment } from "../../lib/ledgerMath";
 import { requireAuth } from "../auth";
 import { getMerchantScope, loadLedgerAccounts, roundUsd } from "./shared";
 import { MAX_STORED_AMOUNT } from "./pos/shared";
@@ -111,7 +112,7 @@ router.get("/merchant/ledger/summary", requireAuth, async (req, res, next): Prom
 router.post("/merchant/ledger/accounts", requireAuth, adminLimiter, async (req, res, next): Promise<void> => {
   const scope = getMerchantScope(req, res);
   if (!scope) return;
-  const parsed = CreateMerchantLedgerAccountBody.strict().safeParse(req.body);
+  const parsed = strictMerchantLedgerAccountInput.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Revisa los datos de la cuenta." });
     return;
@@ -119,13 +120,6 @@ router.post("/merchant/ledger/accounts", requireAuth, adminLimiter, async (req, 
   const input = parsed.data;
   const customerId = input.accountType === "receivable" ? input.customerId ?? null : null;
   const supplierId = input.accountType === "payable" ? input.supplierId ?? null : null;
-  if (
-    (input.accountType === "receivable" && (!customerId || input.supplierId)) ||
-    (input.accountType === "payable" && (!supplierId || input.customerId))
-  ) {
-    res.status(400).json({ error: "Selecciona un cliente para una cuenta por cobrar o un proveedor para una cuenta por pagar." });
-    return;
-  }
   try {
     const result = await db.transaction(async (tx) => {
       if (customerId) {
@@ -202,14 +196,9 @@ router.post("/merchant/ledger/accounts/:accountId/payments", requireAuth, adminL
   const scope = getMerchantScope(req, res);
   if (!scope) return;
   const params = AddMerchantLedgerPaymentParams.safeParse(req.params);
-  const parsed = AddMerchantLedgerPaymentBody.strict().safeParse(req.body);
+  const parsed = strictMerchantLedgerPaymentInput.safeParse(req.body);
   if (!params.success || !parsed.success) {
     res.status(400).json({ error: "Revisa el monto y la moneda del abono." });
-    return;
-  }
-  if ((parsed.data.method === "cash_usd" && parsed.data.currency !== "USD") ||
-      (parsed.data.method === "cash_bs" && parsed.data.currency !== "Bs")) {
-    res.status(400).json({ error: "El método de pago no corresponde con la moneda seleccionada." });
     return;
   }
   try {
@@ -243,16 +232,18 @@ router.post("/merchant/ledger/accounts/:accountId/payments", requireAuth, adminL
       if (amountUsd > MAX_STORED_AMOUNT || amountBs > MAX_STORED_AMOUNT) {
         return { error: "El monto supera el límite financiero permitido.", status: 400 as const };
       }
-      const remainingUsd = roundUsd(Number(account.totalUsd) - Number(account.paidUsd));
-      if (amountUsd <= 0 || amountUsd > remainingUsd) {
+      const nextBalance = applyPartialLedgerPayment(
+        Number(account.totalUsd),
+        Number(account.paidUsd),
+        amountUsd,
+      );
+      if (!nextBalance) {
         return { error: "El abono debe ser positivo y no puede superar el saldo pendiente.", status: 409 as const };
       }
       if (linkedSale && amountUsd > roundUsd(Number(linkedSale.totalUsd) - Number(linkedSale.amountPaidUsd))) {
         return { error: "El saldo de la venta vinculada no coincide con la cuenta.", status: 409 as const };
       }
 
-      const nextPaidUsd = roundUsd(Number(account.paidUsd) + amountUsd);
-      const nextStatus = nextPaidUsd >= Number(account.totalUsd) ? "paid" : "open";
       const [payment] = await tx.insert(merchantLedgerPaymentsTable).values({
         merchantId: scope.merchantId,
         accountId: account.id,
@@ -265,8 +256,8 @@ router.post("/merchant/ledger/accounts/:accountId/payments", requireAuth, adminL
       }).returning();
       await tx.update(merchantLedgerAccountsTable)
         .set({
-          paidUsd: nextPaidUsd,
-          status: nextStatus,
+          paidUsd: nextBalance.paidUsd,
+          status: nextBalance.status,
           updatedAt: new Date(),
         })
         .where(and(

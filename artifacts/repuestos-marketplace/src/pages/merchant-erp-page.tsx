@@ -213,6 +213,7 @@ export default function MerchantErpPage() {
   const lowStockCount = alerts.length;
   const selectedAdjustmentProduct = products.find((product) => product.id === adjustmentProductId);
   const variantStock = variantsQuery.data ?? [];
+  const recentCustomerSales = customerDetailQuery.data?.sales ?? [];
 
   useEffect(() => {
     if (adjustmentOpen) {
@@ -391,15 +392,33 @@ export default function MerchantErpPage() {
           <Metric icon={ArrowUpRight} label="Por pagar" value={usd(openPayables)} detail={`${ledgerSummary?.openPayablesCount ?? 0} cuentas abiertas`} />
         </section>
 
-        <nav className="mt-8 flex gap-1 overflow-x-auto border-b border-border" aria-label="Secciones ERP">
-          {([
-            ['stock', Boxes, 'Inventario'],
-            ['contacts', ContactRound, 'Contactos'],
-            ['ledger', WalletCards, 'Cuentas y saldos'],
-          ] as const).map(([key, Icon, label]) => <button key={key} onClick={() => { setTab(key); setSearch(''); if (key === 'stock') setInventoryPage(1); }} className={`relative flex shrink-0 items-center gap-2 px-4 py-3 text-sm font-semibold transition ${tab === key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`} aria-current={tab === key ? 'page' : undefined} data-testid={`tab-erp-${key}`}>
-            <Icon className="h-4 w-4" />{label}{tab === key && <span className="absolute inset-x-3 bottom-0 h-[2px] bg-secondary" />}
-          </button>)}
+        <nav className="mt-8 flex flex-wrap items-end gap-x-5 gap-y-2 border-b border-border pb-2" aria-label="Secciones ERP">
+          <div className="grid gap-1">
+            <span className="px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Base</span>
+            <div className="flex gap-1">
+              {([
+                ['stock', Boxes, 'Inventario'],
+                ['contacts', ContactRound, 'Contactos'],
+              ] as const).map(([key, Icon, label]) => <button key={key} onClick={() => { setTab(key); setSearch(''); if (key === 'stock') setInventoryPage(1); }} className={`relative flex shrink-0 items-center gap-2 px-3 py-2 text-sm font-semibold transition ${tab === key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`} aria-current={tab === key ? 'page' : undefined} data-testid={`tab-erp-${key}`}>
+                <Icon className="h-4 w-4" />{label}{tab === key && <span className="absolute inset-x-2 -bottom-2 h-[2px] bg-secondary" />}
+              </button>)}
+            </div>
+          </div>
+          <div className="grid gap-1">
+            <span className="px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Esencial</span>
+            <button onClick={() => { setTab('ledger'); setSearch(''); }} className={`relative flex shrink-0 items-center gap-2 px-3 py-2 text-sm font-semibold transition ${tab === 'ledger' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`} aria-current={tab === 'ledger' ? 'page' : undefined} data-testid="tab-erp-ledger">
+              <WalletCards className="h-4 w-4" />Cuentas y saldos{tab === 'ledger' && <span className="absolute inset-x-2 -bottom-2 h-[2px] bg-secondary" />}
+            </button>
+          </div>
+          <div className="ml-auto hidden items-center gap-2 pb-2 text-xs text-muted-foreground sm:flex">
+            <span className="font-semibold uppercase tracking-[0.12em]">Avanzado</span>
+            <span className="rounded-full border border-dashed border-border px-2 py-1">Próximamente</span>
+          </div>
         </nav>
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-dashed border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground sm:hidden">
+          <span><strong className="font-semibold text-foreground">Avanzado</strong> · Espacio reservado para nuevas herramientas.</span>
+          <span className="shrink-0 rounded-full border border-border px-2 py-1 text-[10px]">Próximamente</span>
+        </div>
 
         {allLoading ? <div className="mt-6 grid gap-4">
           <div className="h-14 rounded-xl bg-muted" /><div className="h-64 rounded-xl bg-muted" />
@@ -571,6 +590,7 @@ export default function MerchantErpPage() {
             return query.isLoading ? <div className="space-y-3 py-8"><div className="h-8 rounded bg-muted" /><div className="h-20 rounded bg-muted" /></div> : query.isError ? <div className="py-8 text-center"><AlertTriangle className="mx-auto h-7 w-7 text-destructive" /><p className="mt-2 text-sm">No se pudo cargar el historial del contacto.</p><Button variant="outline" className="mt-3" onClick={() => query.refetch()}>Reintentar</Button></div> : detail && <><DialogHeader><DialogTitle className="font-display text-2xl">{detail.name}</DialogTitle><DialogDescription>{contactDetail?.kind === 'customer' ? 'Historial de cliente' : 'Historial de proveedor'} · {detail.phone || 'Sin teléfono'}</DialogDescription></DialogHeader>
               <div className="grid grid-cols-2 gap-3 rounded-xl bg-muted/45 p-4"><div><p className="text-xs font-medium text-muted-foreground">Saldo abierto</p><p className="mt-1 font-mono text-lg font-medium">{usd(detail.openBalanceUsd)}</p></div><div><p className="text-xs font-medium text-muted-foreground">Identificación</p><p className="mt-1 text-sm font-semibold">{detail.taxId || 'No registrada'}</p></div></div>
               <div className="space-y-2 text-sm"><p><span className="text-muted-foreground">Correo · </span>{detail.email || 'No registrado'}</p><p><span className="text-muted-foreground">Dirección · </span>{detail.address || 'No registrada'}</p><p><span className="text-muted-foreground">Notas · </span>{detail.notes || 'Sin notas'}</p></div>
+              {contactDetail?.kind === 'customer' && <section><h3 className="mb-2 text-sm font-medium">Ventas recientes</h3>{recentCustomerSales.length > 0 ? <div className="divide-y divide-border rounded-xl border border-border">{recentCustomerSales.map((sale) => <div key={sale.id} className="flex items-center justify-between gap-3 px-4 py-3"><div><p className="text-sm font-semibold">{sale.saleNumber}</p><p className="mt-1 text-[10px] text-muted-foreground">{date(sale.createdAt)} · {sale.status === 'paid' ? 'Pagada' : sale.status === 'void' ? 'Anulada' : sale.status === 'partial' ? 'Abonada' : 'Pendiente'}</p></div><div className="text-right"><p className="font-mono text-xs font-medium">{usd(sale.totalUsd)}</p><p className="mt-1 text-[10px] text-muted-foreground">Pagado {usd(sale.amountPaidUsd)}</p></div></div>)}</div> : <p className="rounded-lg bg-muted/40 px-4 py-5 text-center text-xs text-muted-foreground">Este cliente todavía no tiene ventas registradas.</p>}</section>}
               <section><h3 className="mb-2 text-sm font-medium">Cuentas vinculadas</h3>{detail.accounts.length === 0 ? <p className="rounded-lg bg-muted/40 px-4 py-5 text-center text-xs text-muted-foreground">Este contacto todavía no tiene cuentas en el auxiliar.</p> : <div className="divide-y divide-border rounded-xl border border-border">{detail.accounts.map((account) => <button key={account.id} onClick={() => { setContactDetail(null); setAccountDetailId(account.id); }} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted/30"><div className="min-w-0"><p className="truncate text-sm font-semibold">{account.description}</p><p className="mt-1 text-[10px] text-muted-foreground">{account.accountType === 'receivable' ? 'Por cobrar' : 'Por pagar'} · {account.status === 'open' ? 'Abierta' : 'Pagada'}</p></div><span className="font-mono text-xs font-medium">{usd(account.balanceUsd)}</span></button>)}</div>}</section>
             </>;
           })()}

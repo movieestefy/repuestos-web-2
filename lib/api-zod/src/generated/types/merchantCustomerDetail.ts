@@ -6,8 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { MerchantCustomer } from './merchantCustomer';
+import type { MerchantCustomerSale } from './merchantCustomerSale';
 import type { MerchantLedgerAccount } from './merchantLedgerAccount';
 
 export type MerchantCustomerDetail = MerchantCustomer & {
   accounts: MerchantLedgerAccount[];
+  sales: MerchantCustomerSale[];
 };

@@ -2090,11 +2090,24 @@ components:
       allOf:
         - $ref: "#/components/schemas/MerchantCustomer"
         - type: object
-          required: [accounts]
+          required: [accounts, sales]
           properties:
             accounts:
               type: array
               items: { $ref: "#/components/schemas/MerchantLedgerAccount" }
+            sales:
+              type: array
+              items: { $ref: "#/components/schemas/MerchantCustomerSale" }
+    MerchantCustomerSale:
+      type: object
+      required: [id, saleNumber, totalUsd, amountPaidUsd, status, createdAt]
+      properties:
+        id: { type: string }
+        saleNumber: { type: string }
+        totalUsd: { type: number, minimum: 0 }
+        amountPaidUsd: { type: number, minimum: 0 }
+        status: { type: string, enum: [paid, partial, unpaid, void] }
+        createdAt: { type: string, format: date-time }
     MerchantSupplierInput:
       type: object
       additionalProperties: false

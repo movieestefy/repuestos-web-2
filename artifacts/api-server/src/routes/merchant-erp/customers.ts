@@ -10,7 +10,7 @@ import {
   UpdateMerchantCustomerParams,
   UpdateMerchantCustomerResponse,
 } from "@workspace/api-zod";
-import { db, merchantCustomersTable } from "@workspace/db";
+import { db, merchantCustomersTable, merchantPosSalesTable } from "@workspace/db";
 import { adminLimiter } from "../../middlewares/rateLimiters";
 import { requireAuth } from "../auth";
 import { getMerchantScope, loadLedgerAccounts, toLedgerAccountResponse } from "./shared";
@@ -119,6 +119,20 @@ router.get("/merchant/customers/:customerId", requireAuth, async (req, res, next
       accountType: "receivable",
       customerId: customer.id,
     });
+    const sales = await db.select({
+      id: merchantPosSalesTable.id,
+      saleNumber: merchantPosSalesTable.saleNumber,
+      totalUsd: merchantPosSalesTable.totalUsd,
+      amountPaidUsd: merchantPosSalesTable.amountPaidUsd,
+      status: merchantPosSalesTable.status,
+      createdAt: merchantPosSalesTable.createdAt,
+    }).from(merchantPosSalesTable)
+      .where(and(
+        eq(merchantPosSalesTable.customerId, customer.id),
+        eq(merchantPosSalesTable.merchantId, scope.merchantId),
+      ))
+      .orderBy(desc(merchantPosSalesTable.createdAt))
+      .limit(50);
     const openBalanceUsd = accounts
       .filter((account) => account.status === "open")
       .reduce((total, account) => total + account.balanceUsd, 0);
@@ -126,6 +140,12 @@ router.get("/merchant/customers/:customerId", requireAuth, async (req, res, next
       ...customer,
       openBalanceUsd: Math.round(openBalanceUsd * 100) / 100,
       accounts: accounts.map(toLedgerAccountResponse),
+      sales: sales.map((sale) => ({
+        ...sale,
+        totalUsd: Number(sale.totalUsd),
+        amountPaidUsd: Number(sale.amountPaidUsd),
+        createdAt: sale.createdAt.toISOString(),
+      })),
       createdAt: customer.createdAt.toISOString(),
       updatedAt: customer.updatedAt.toISOString(),
     }));

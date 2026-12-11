@@ -994,8 +994,30 @@ export interface MerchantLedgerAccount {
   updatedAt: string;
 }
 
+export type MerchantCustomerSaleStatus = typeof MerchantCustomerSaleStatus[keyof typeof MerchantCustomerSaleStatus];
+
+
+export const MerchantCustomerSaleStatus = {
+  paid: 'paid',
+  partial: 'partial',
+  unpaid: 'unpaid',
+  void: 'void',
+} as const;
+
+export interface MerchantCustomerSale {
+  id: string;
+  saleNumber: string;
+  /** @minimum 0 */
+  totalUsd: number;
+  /** @minimum 0 */
+  amountPaidUsd: number;
+  status: MerchantCustomerSaleStatus;
+  createdAt: string;
+}
+
 export type MerchantCustomerDetail = MerchantCustomer & {
   accounts: MerchantLedgerAccount[];
+  sales: MerchantCustomerSale[];
 };
 
 export interface MerchantSupplierInput {

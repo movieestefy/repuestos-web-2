@@ -79,6 +79,8 @@ export * from './merchantCashbookSummary';
 export * from './merchantCustomer';
 export * from './merchantCustomerDetail';
 export * from './merchantCustomerInput';
+export * from './merchantCustomerSale';
+export * from './merchantCustomerSaleStatus';
 export * from './merchantCustomerUpdate';
 export * from './merchantInventoryVariant';
 export * from './merchantInventoryVariantInput';

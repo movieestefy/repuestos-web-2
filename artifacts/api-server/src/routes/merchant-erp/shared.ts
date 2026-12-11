@@ -7,16 +7,18 @@ import {
   merchantSuppliersTable,
 } from "@workspace/db";
 import type { RequestWithUser } from "../auth";
+import { resolveMerchantScope } from "../../lib/merchantScope";
 
 export type MerchantScope = { merchantId: string; userId: string };
 
 export function getMerchantScope(req: Request, res: Response): MerchantScope | null {
   const user = (req as RequestWithUser).user;
-  if (!user || user.role !== "merchant" || !user.merchantId) {
+  const scope = resolveMerchantScope(user);
+  if (!scope) {
     res.status(403).json({ error: "Esta función está disponible para comerciantes con una tienda asignada." });
     return null;
   }
-  return { merchantId: user.merchantId, userId: user.id };
+  return scope;
 }
 
 export function roundUsd(value: number): number {

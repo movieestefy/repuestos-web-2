@@ -1,6 +1,6 @@
 import "dotenv/config";
 import app from "./app";
-import { ensurePricingSchema, pool } from "@workspace/db";
+import { ensureMerchantErpSchema, ensurePricingSchema, pool } from "@workspace/db";
 import { logger } from "./lib/logger";
 import { ensureMarketplaceSeed } from "./lib/seed";
 import { startOrderExpirationJob } from "./jobs/order-expiration";
@@ -18,6 +18,7 @@ process.on("unhandledRejection", (reason) => {
 });
 
 ensurePricingSchema()
+  .then(() => ensureMerchantErpSchema())
   .then(() => ensureMarketplaceSeed())
   .then(() => {
     const server = app.listen(port, (err) => {

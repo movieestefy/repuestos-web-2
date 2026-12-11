@@ -13,7 +13,7 @@ export type FinanceRange = {
 
 export function requireSuperAdmin(req: Request, res: Response): { userId: string } | null {
   const user = (req as RequestWithUser).user;
-  if (!user || user.role !== "SUPER_ADMIN") {
+  if (!user || user.role !== "SUPER_ADMIN" || !user.isMaster) {
     res.status(403).json({ error: "Acceso reservado para el superadministrador." });
     return null;
   }

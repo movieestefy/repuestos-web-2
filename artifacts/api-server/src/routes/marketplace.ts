@@ -3296,11 +3296,14 @@ const updatePartRequestHandler = async (req: any, res: any, next: any) => {
           quantity: 1,
           unitPriceUsd: publicAmountUsd,
           subtotalUsd: publicAmountUsd,
+          baseUnitPriceUsd: parsedUsd,
           basePriceUsd: parsedUsd,
           markupPercent,
           surchargeUsd,
+          merchantSubtotalUsd: parsedUsd,
           route44ProfitUsd: surchargeUsd,
           merchantAmountUsd: parsedUsd,
+          platformProfitUsd: surchargeUsd,
         });
         return createdOrder;
       });

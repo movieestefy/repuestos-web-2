@@ -33,6 +33,7 @@ import {
   CircleDollarSign,
   Download,
   FileSpreadsheet,
+  FileText,
   Landmark,
   Printer,
   RefreshCw,
@@ -202,6 +203,8 @@ export default function GlobalFinancePage() {
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [merchantOptions, setMerchantOptions] = useState<Array<{ merchantId: string; merchantName: string; city: string }>>([]);
   const [payout, setPayout] = useState({
     merchantId: '',
     amount: '',
@@ -237,6 +240,21 @@ export default function GlobalFinancePage() {
   const lastRefreshed = lastUpdatedAt
     ? new Date(lastUpdatedAt).toLocaleString('es-VE', { dateStyle: 'medium', timeStyle: 'short' })
     : null;
+
+  useEffect(() => {
+    const incoming = summary?.merchants ?? [];
+    if (!incoming.length) return;
+    setMerchantOptions((prev) => {
+      if (!merchantId) {
+        return incoming.map((m) => ({ merchantId: m.merchantId, merchantName: m.merchantName, city: m.city }));
+      }
+      const map = new Map(prev.map((m) => [m.merchantId, m]));
+      for (const m of incoming) {
+        map.set(m.merchantId, { merchantId: m.merchantId, merchantName: m.merchantName, city: m.city });
+      }
+      return [...map.values()];
+    });
+  }, [summary?.merchants, merchantId]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark);
@@ -440,6 +458,165 @@ export default function GlobalFinancePage() {
       announce('error', errorText(error));
     }
   };
+  const exportPdf = async () => {
+    if (!summary || !totals) return;
+    setExportingPdf(true);
+    try {
+      const { jsPDF } = await import('jspdf');
+      const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 40;
+      const contentWidth = pageWidth - margin * 2;
+      let y = 44;
+
+      const ensureSpace = (needed: number) => {
+        if (y + needed > pageHeight - 40) {
+          doc.addPage();
+          y = 44;
+        }
+      };
+
+      const sectionTitle = (title: string) => {
+        ensureSpace(28);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.setTextColor(24, 54, 58);
+        doc.text(title, margin, y);
+        y += 6;
+        doc.setDrawColor(215, 212, 200);
+        doc.line(margin, y, pageWidth - margin, y);
+        y += 14;
+      };
+
+      const scopeMerchant = merchantId
+        ? merchantOptions.find((m) => m.merchantId === merchantId)?.merchantName ?? summary.merchants[0]?.merchantName ?? 'Comercio filtrado'
+        : 'Todos los comerciantes';
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.setTextColor(18, 36, 38);
+      doc.text('RUTA 44 — Centro Financiero Global', margin, y);
+      y += 18;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(95, 105, 100);
+      doc.text(`Período: ${summary.startDate} al ${summary.endDate}  |  Comercio: ${scopeMerchant}  |  Categoría: ${summary.category ?? 'Todas'}`, margin, y);
+      y += 13;
+      doc.text(`Tasa vigente: Bs ${summary.currentRate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} / USD (${summary.currentRateDate})  |  Generado: ${new Date().toLocaleString('es-VE')}`, margin, y);
+      y += 22;
+
+      sectionTitle('Resumen consolidado (RUTA 44 vs. Comerciantes)');
+      const summaryRows: Array<[string, string, string]> = [
+        ['GMV web confirmado', usd(totals.gmvUsd), bs(totals.gmvBs)],
+        ['Ganancia RUTA 44 (plataforma)', usd(totals.platformProfitUsd), bs(totals.platformProfitBs)],
+        ['Ganancias comerciantes (período)', usd(totals.merchantEarningsUsd), bs(totals.merchantEarningsBs)],
+        ['Pagos a comerciantes (período)', usd(totals.payoutsUsd), bs(totals.payoutsBs)],
+        ['Saldo histórico pendiente a comerciantes', usd(totals.outstandingPayoutUsd), bs(totals.outstandingPayoutBs)],
+        ['Ventas de mostrador (POS)', usd(totals.counterSalesUsd), bs(totals.counterSalesBs)],
+        ['Margen bruto mostrador', usd(totals.counterGrossProfitUsd), bs(totals.counterGrossProfitBs)],
+        ['Caja (entradas / salidas / neto)', `${usd(totals.cashInUsd)} / ${usd(totals.cashOutUsd)} / ${usd(totals.cashNetUsd)}`, bs(totals.cashNetBs)],
+        ['Inventario (costo / venta)', `${usd(totals.inventoryCostUsd)} / ${usd(totals.inventoryRetailUsd)}`, bs(totals.inventoryRetailBs)],
+        ['Margen proyectado de inventario', usd(totals.inventoryMarginUsd), bs(totals.inventoryMarginBs)],
+      ];
+
+      doc.setFontSize(9);
+      for (const [label, usdVal, bsVal] of summaryRows) {
+        ensureSpace(16);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(40, 50, 46);
+        doc.text(label, margin, y);
+        doc.setFont('helvetica', 'bold');
+        doc.text(usdVal, margin + contentWidth * 0.56, y);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(95, 105, 100);
+        doc.text(bsVal, pageWidth - margin, y, { align: 'right' });
+        y += 15;
+      }
+      y += 8;
+
+      if (summary.merchants.length > 0) {
+        sectionTitle(`Desglose por comercio (${summary.merchants.length})`);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(95, 105, 100);
+        doc.text('Comercio', margin, y);
+        doc.text('GMV USD', margin + 210, y, { align: 'right' });
+        doc.text('RUTA 44 USD', margin + 295, y, { align: 'right' });
+        doc.text('Saldo pend. USD', margin + 395, y, { align: 'right' });
+        doc.text('Margen inv. USD', pageWidth - margin, y, { align: 'right' });
+        y += 13;
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(35, 45, 42);
+        for (const m of summary.merchants.slice(0, 25)) {
+          ensureSpace(14);
+          doc.text(`${m.merchantName.slice(0, 28)} (${m.city})`, margin, y);
+          doc.text(usd(m.gmvUsd), margin + 210, y, { align: 'right' });
+          doc.text(usd(m.platformProfitUsd), margin + 295, y, { align: 'right' });
+          doc.text(usd(m.outstandingPayoutUsd), margin + 395, y, { align: 'right' });
+          doc.text(usd(m.inventoryMarginUsd), pageWidth - margin, y, { align: 'right' });
+          y += 13;
+        }
+        y += 8;
+      }
+
+      if (summary.topProducts.length > 0) {
+        sectionTitle('Productos más vendidos');
+        doc.setFontSize(8.5);
+        doc.setTextColor(35, 45, 42);
+        for (const p of summary.topProducts.slice(0, 10)) {
+          ensureSpace(14);
+          doc.text(`${p.productName.slice(0, 34)} (${p.category})`, margin, y);
+          doc.text(`${p.quantity} uds`, margin + 310, y, { align: 'right' });
+          doc.text(`Web ${usd(p.webRevenueUsd)} · POS ${usd(p.counterRevenueUsd)}`, pageWidth - margin, y, { align: 'right' });
+          y += 13;
+        }
+        y += 8;
+      }
+
+      if (summary.paymentMethods.length > 0) {
+        sectionTitle('Métodos de pago y actividad de clientes');
+        doc.setFontSize(8.5);
+        doc.setTextColor(35, 45, 42);
+        ensureSpace(16);
+        doc.text(
+          `Compradores activos: ${summary.customerActivity.activeCustomers}  |  Nuevas cuentas: ${summary.customerActivity.newCustomers}  |  Recurrentes: ${summary.customerActivity.returningCustomers}  |  Solicitudes: ${summary.customerActivity.partRequests} (${summary.customerActivity.openPartRequests} abiertas)`,
+          margin,
+          y,
+        );
+        y += 16;
+        for (const pm of summary.paymentMethods.slice(0, 12)) {
+          ensureSpace(14);
+          doc.text(`${pm.label} (${paymentSourceLabels[pm.source] ?? pm.source})`, margin, y);
+          doc.text(`${pm.transactionCount} ops`, margin + 305, y, { align: 'right' });
+          doc.text(`${usd(pm.amountUsd)} / ${bs(pm.amountBs)}`, pageWidth - margin, y, { align: 'right' });
+          y += 13;
+        }
+        y += 8;
+      }
+
+      if (movementItems.length > 0) {
+        sectionTitle(`Movimientos recientes (página ${page} de ${Math.max(1, pageCount)})`);
+        doc.setFontSize(8);
+        doc.setTextColor(35, 45, 42);
+        for (const mov of movementItems.slice(0, 15)) {
+          ensureSpace(14);
+          doc.text(formatDateTime(mov.dateTime), margin, y);
+          doc.text(`${movementLabels[mov.movementType] ?? mov.movementType} · ${mov.merchantName.slice(0, 20)}`, margin + 85, y);
+          doc.text(`${usd(mov.amountUsd)} / ${bs(mov.amountBs)}`, pageWidth - margin, y, { align: 'right' });
+          y += 12;
+        }
+      }
+
+      doc.save(`ruta44-finanzas-${range.startDate}-${range.endDate}${category ? `-${category}` : ''}.pdf`);
+      announce('success', 'Reporte PDF generado correctamente.');
+    } catch (error) {
+      announce('error', errorText(error));
+    } finally {
+      setExportingPdf(false);
+    }
+  };
   const submitPayout = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const amount = Number(payout.amount);
@@ -554,8 +731,11 @@ export default function GlobalFinancePage() {
             <button onClick={exportXlsx} disabled={!summary || summaryLoading} className="flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:bg-background disabled:opacity-50" data-testid="button-finance-export-xlsx">
               <FileSpreadsheet className="h-3.5 w-3.5" /> XLSX
             </button>
-            <button onClick={() => window.print()} disabled={summaryLoading} className="flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50" data-testid="button-finance-print">
-              <Printer className="h-3.5 w-3.5" /> Imprimir / PDF
+            <button onClick={exportPdf} disabled={!summary || summaryLoading || exportingPdf} className="flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50" data-testid="button-finance-export-pdf">
+              <FileText className="h-3.5 w-3.5" /> {exportingPdf ? 'Generando…' : 'PDF'}
+            </button>
+            <button onClick={() => window.print()} disabled={summaryLoading} className="flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:bg-background disabled:opacity-50" data-testid="button-finance-print">
+              <Printer className="h-3.5 w-3.5" /> Imprimir
             </button>
           </div>
         </header>
@@ -569,10 +749,11 @@ export default function GlobalFinancePage() {
           <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[160px_160px_minmax(220px,1fr)_minmax(180px,.8fr)_auto]">
             <label><span className={fieldLabel}>Desde</span><input type="date" value={range.startDate} max={range.endDate || undefined} onChange={(event) => changeRange('startDate', event.target.value)} className={inputClass} data-testid="input-finance-start-date" /></label>
             <label><span className={fieldLabel}>Hasta</span><input type="date" value={range.endDate} min={range.startDate || undefined} onChange={(event) => changeRange('endDate', event.target.value)} className={inputClass} data-testid="input-finance-end-date" /></label>
-            <label><span className={fieldLabel}>Comerciante</span><select value={merchantId} onChange={(event) => { setMerchantId(event.target.value); setCategory(''); setPage(1); }} className={inputClass} data-testid="select-finance-merchant"><option value="">Todos los comerciantes</option>{(summary?.merchants ?? []).map((merchant) => <option key={merchant.merchantId} value={merchant.merchantId}>{merchant.merchantName} · {merchant.city}</option>)}</select></label>
+            <label><span className={fieldLabel}>Comerciante</span><select value={merchantId} onChange={(event) => { setMerchantId(event.target.value); setCategory(''); setPage(1); }} className={inputClass} data-testid="select-finance-merchant"><option value="">Todos los comerciantes</option>{(merchantOptions.length > 0 ? merchantOptions : (summary?.merchants ?? [])).map((merchant) => <option key={merchant.merchantId} value={merchant.merchantId}>{merchant.merchantName} · {merchant.city}</option>)}</select></label>
             <label><span className={fieldLabel}>Categoría de producto</span><select value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }} className={inputClass} data-testid="select-finance-category"><option value="">Todas las categorías</option>{(summary?.categories ?? []).map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
             <div className="flex gap-1.5">
-              {[7, 30, 90].map((days) => <button key={days} onClick={() => setPreset(days)} className={`h-10 rounded-lg border px-3 text-xs font-medium transition ${range.startDate === daysAgo(days - 1) ? 'border-accent bg-secondary/25 text-accent' : 'border-input bg-card text-muted-foreground hover:bg-background'}`} data-testid={`button-finance-preset-${days}`}>{days} días</button>)}
+              <button onClick={() => setPreset(1)} className={`h-10 rounded-lg border px-3 text-xs font-medium transition ${range.startDate === today() && range.endDate === today() ? 'border-accent bg-secondary/25 text-accent' : 'border-input bg-card text-muted-foreground hover:bg-background'}`} data-testid="button-finance-preset-1">Hoy</button>
+              {[7, 30, 90].map((days) => <button key={days} onClick={() => setPreset(days)} className={`h-10 rounded-lg border px-3 text-xs font-medium transition ${range.startDate === daysAgo(days - 1) && range.endDate === today() ? 'border-accent bg-secondary/25 text-accent' : 'border-input bg-card text-muted-foreground hover:bg-background'}`} data-testid={`button-finance-preset-${days}`}>{days} días</button>)}
             </div>
           </div>
         </section>

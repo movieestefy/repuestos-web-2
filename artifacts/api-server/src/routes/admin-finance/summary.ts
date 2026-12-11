@@ -17,13 +17,23 @@ import {
   ordersTable,
   platformPayoutsTable,
   productsTable,
+  productVariantsTable,
 } from "@workspace/db";
 import { requireAuth } from "../auth";
-import { adminLimiter } from "../../middlewares/rateLimiters";
-import { csvCell, requireSuperAdmin, resolveFinanceRange, roundMoney, settledOrderStatuses, utcDate } from "./shared";
+import { adminLimiter, financeExportLimiter } from "../../middlewares/rateLimiters";
+import {
+  csvCell,
+  requireSuperAdmin,
+  resolveFinanceRange,
+  roundMoney,
+  settledOrderStatuses,
+  utcDate,
+} from "./shared";
 import { loadFinanceBreakdowns } from "./details";
 
 const router: IRouter = Router();
+const effectivePlatformProfitSql = sql<number>`CASE WHEN ${orderItemsTable.platformProfitUsd} = 0 AND ${orderItemsTable.route44ProfitUsd} > 0 THEN ${orderItemsTable.route44ProfitUsd} ELSE ${orderItemsTable.platformProfitUsd} END`;
+const effectiveMerchantSubtotalSql = sql<number>`CASE WHEN ${orderItemsTable.merchantSubtotalUsd} = 0 AND ${orderItemsTable.merchantAmountUsd} > 0 THEN ${orderItemsTable.merchantAmountUsd} ELSE ${orderItemsTable.merchantSubtotalUsd} END`;
 
 type AmountRow = { merchantId: string | null; amountUsd: number | string | null };
 const amountMap = (rows: AmountRow[]) => new Map(
@@ -61,7 +71,7 @@ async function buildSummary(input: {
   const currentRate = Number(currentRateRow.value);
 
   const [merchantRows, periodSalesRows, periodPayoutRows, lifetimeSalesRows, lifetimePayoutRows,
-    productInventoryRows, variantInventoryRows, counterSalesRows, counterProfitRows, cashbookRows,
+    productInventoryRows, variantInventoryRows, catalogVariantInventoryRows, counterSalesRows, counterProfitRows, cashbookRows,
     dailyWebRows, dailyCounterRows, dailyCashRows, webOrderCountRows] = await Promise.all([
     db.select({
       merchantId: merchantsTable.id,
@@ -74,10 +84,10 @@ async function buildSummary(input: {
       merchantId: orderItemsTable.merchantId,
       gmvUsd: sql<number>`coalesce(sum(${orderItemsTable.subtotalUsd}), 0)`,
       gmvBs: sql<number>`coalesce(sum(${orderItemsTable.subtotalUsd} * ${ordersTable.exchangeRate}), 0)`,
-      platformProfitUsd: sql<number>`coalesce(sum(${orderItemsTable.platformProfitUsd}), 0)`,
-      platformProfitBs: sql<number>`coalesce(sum(${orderItemsTable.platformProfitUsd} * ${ordersTable.exchangeRate}), 0)`,
-      merchantEarningsUsd: sql<number>`coalesce(sum(${orderItemsTable.merchantSubtotalUsd}), 0)`,
-      merchantEarningsBs: sql<number>`coalesce(sum(${orderItemsTable.merchantSubtotalUsd} * ${ordersTable.exchangeRate}), 0)`,
+      platformProfitUsd: sql<number>`coalesce(sum(${effectivePlatformProfitSql}), 0)`,
+      platformProfitBs: sql<number>`coalesce(sum((${effectivePlatformProfitSql}) * ${ordersTable.exchangeRate}), 0)`,
+      merchantEarningsUsd: sql<number>`coalesce(sum(${effectiveMerchantSubtotalSql}), 0)`,
+      merchantEarningsBs: sql<number>`coalesce(sum((${effectiveMerchantSubtotalSql}) * ${ordersTable.exchangeRate}), 0)`,
     }).from(orderItemsTable)
       .innerJoin(ordersTable, eq(orderItemsTable.orderId, ordersTable.id))
       .innerJoin(productsTable, eq(orderItemsTable.productId, productsTable.id))
@@ -96,7 +106,7 @@ async function buildSummary(input: {
       .groupBy(platformPayoutsTable.merchantId),
     db.select({
       merchantId: orderItemsTable.merchantId,
-      amountUsd: sql<number>`coalesce(sum(${orderItemsTable.merchantSubtotalUsd}), 0)`,
+      amountUsd: sql<number>`coalesce(sum(${effectiveMerchantSubtotalSql}), 0)`,
     }).from(orderItemsTable)
       .innerJoin(ordersTable, eq(orderItemsTable.orderId, ordersTable.id))
       .where(and(
@@ -132,6 +142,18 @@ async function buildSummary(input: {
         ...productCategoryFilter,
       ))
       .groupBy(merchantInventoryVariantsTable.merchantId),
+    db.select({
+      merchantId: productsTable.merchantId,
+      costUsd: sql<number>`coalesce(sum(${productVariantsTable.basePriceUsd} * ${productVariantsTable.stock}), 0)`,
+      retailUsd: sql<number>`coalesce(sum(${productVariantsTable.priceUsd} * ${productVariantsTable.stock}), 0)`,
+    }).from(productVariantsTable)
+      .innerJoin(productsTable, eq(productVariantsTable.productId, productsTable.id))
+      .where(and(
+        eq(productVariantsTable.isVisible, true),
+        ...(input.merchantId ? [eq(productsTable.merchantId, input.merchantId)] : []),
+        ...productCategoryFilter,
+      ))
+      .groupBy(productsTable.merchantId),
     db.select({
       merchantId: merchantPosSalesTable.merchantId,
       amountUsd: sql<number>`coalesce(sum(${merchantPosSaleItemsTable.subtotalUsd}), 0)`,
@@ -180,8 +202,8 @@ async function buildSummary(input: {
       date: sql<string>`to_char(${ordersTable.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
       gmvUsd: sql<number>`coalesce(sum(${orderItemsTable.subtotalUsd}), 0)`,
       gmvBs: sql<number>`coalesce(sum(${orderItemsTable.subtotalUsd} * ${ordersTable.exchangeRate}), 0)`,
-      platformProfitUsd: sql<number>`coalesce(sum(${orderItemsTable.platformProfitUsd}), 0)`,
-      platformProfitBs: sql<number>`coalesce(sum(${orderItemsTable.platformProfitUsd} * ${ordersTable.exchangeRate}), 0)`,
+      platformProfitUsd: sql<number>`coalesce(sum(${effectivePlatformProfitSql}), 0)`,
+      platformProfitBs: sql<number>`coalesce(sum((${effectivePlatformProfitSql}) * ${ordersTable.exchangeRate}), 0)`,
     }).from(orderItemsTable)
       .innerJoin(ordersTable, eq(orderItemsTable.orderId, ordersTable.id))
       .innerJoin(productsTable, eq(orderItemsTable.productId, productsTable.id))
@@ -225,7 +247,9 @@ async function buildSummary(input: {
   ]);
 
   const merchantById = new Map(merchantRows.map((merchant) => [merchant.merchantId, merchant]));
-  if (input.merchantId && !merchantById.has(input.merchantId)) return null;
+  if (input.merchantId && !merchantById.has(input.merchantId)) {
+    return { ok: false as const, error: "El comercio seleccionado no existe.", status: 404 as const };
+  }
   const convert = (value: number) => roundMoney(value * currentRate);
   const periodSalesByMerchant = new Map(periodSalesRows.map((row) => [row.merchantId!, {
     gmvUsd: Number(row.gmvUsd ?? 0),
@@ -257,7 +281,7 @@ async function buildSummary(input: {
     cashOutBs: Number(row.cashOutBs ?? 0),
   }]));
   const inventoryByMerchant = new Map<string, { costUsd: number; retailUsd: number }>();
-  for (const row of [...productInventoryRows, ...variantInventoryRows]) {
+  for (const row of [...productInventoryRows, ...variantInventoryRows, ...catalogVariantInventoryRows]) {
     const current = inventoryByMerchant.get(row.merchantId) ?? { costUsd: 0, retailUsd: 0 };
     current.costUsd += Number(row.costUsd ?? 0);
     current.retailUsd += Number(row.retailUsd ?? 0);
@@ -405,23 +429,28 @@ async function buildSummary(input: {
     category: input.category,
     currentRate,
   });
-  if (input.category && !breakdowns.categories.includes(input.category)) return null;
+  if (input.category && !breakdowns.categories.includes(input.category)) {
+    return { ok: false as const, error: "La categoría seleccionada no existe para este filtro.", status: 404 as const };
+  }
 
-  return GetGlobalFinanceSummaryResponse.parse({
-    startDate: range.startDate,
-    endDate: range.endDate,
-    currentRate,
-    currentRateDate: currentRateRow.effectiveDate,
-    category: input.category ?? null,
-    categories: breakdowns.categories,
-    totals,
-    daily,
-    merchants,
-    topProducts: breakdowns.topProducts,
-    topRequestedProducts: breakdowns.topRequestedProducts,
-    paymentMethods: breakdowns.paymentMethods,
-    customerActivity: breakdowns.customerActivity,
-  });
+  return {
+    ok: true as const,
+    data: GetGlobalFinanceSummaryResponse.parse({
+      startDate: range.startDate,
+      endDate: range.endDate,
+      currentRate,
+      currentRateDate: currentRateRow.effectiveDate,
+      category: input.category ?? null,
+      categories: breakdowns.categories,
+      totals,
+      daily,
+      merchants,
+      topProducts: breakdowns.topProducts,
+      topRequestedProducts: breakdowns.topRequestedProducts,
+      paymentMethods: breakdowns.paymentMethods,
+      customerActivity: breakdowns.customerActivity,
+    }),
+  };
 }
 
 router.get("/admin/global-finance", requireAuth, adminLimiter, async (req, res, next): Promise<void> => {
@@ -436,12 +465,16 @@ router.get("/admin/global-finance", requireAuth, adminLimiter, async (req, res, 
     return;
   }
   try {
-    const result = await buildSummary(parsed.data);
-    if (!result) {
-      res.status(404).json({ error: "El comercio seleccionado no existe." });
+    const built = await buildSummary(parsed.data);
+    if (!built) {
+      res.status(400).json({ error: "Revisa las fechas y el comercio seleccionados." });
       return;
     }
-    res.json(result);
+    if (!built.ok) {
+      res.status(built.status).json({ error: built.error });
+      return;
+    }
+    res.json(built.data);
   } catch (error) {
     if (error instanceof Error && error.message === "No hay una tasa de cambio vigente.") {
       res.status(503).json({ error: error.message });
@@ -451,7 +484,7 @@ router.get("/admin/global-finance", requireAuth, adminLimiter, async (req, res, 
   }
 });
 
-router.get("/admin/global-finance/export", requireAuth, adminLimiter, async (req, res, next): Promise<void> => {
+router.get("/admin/global-finance/export", requireAuth, financeExportLimiter, async (req, res, next): Promise<void> => {
   if (!requireSuperAdmin(req, res)) return;
   const parsed = ExportGlobalFinanceCsvQueryParams.safeParse(req.query);
   if (!parsed.success) {
@@ -463,20 +496,27 @@ router.get("/admin/global-finance/export", requireAuth, adminLimiter, async (req
     return;
   }
   try {
-    const result = await buildSummary(parsed.data);
-    if (!result) {
-      res.status(404).json({ error: "El comercio seleccionado no existe." });
+    const built = await buildSummary(parsed.data);
+    if (!built) {
+      res.status(400).json({ error: "Revisa las fechas y el comercio seleccionados." });
       return;
     }
+    if (!built.ok) {
+      res.status(built.status).json({ error: built.error });
+      return;
+    }
+    const result = built.data;
     const scopeName = parsed.data.merchantId ? result.merchants[0]?.merchantName ?? "Comercio" : "Todos";
     const categoryName = result.category ?? "Todas";
     const rows: Array<Array<string | number>> = [
       ["Tipo", "Fecha", "Comercio", "Categoría", "Concepto", "USD", "Bs", "Cantidad"],
-      ["Resumen", `${result.startDate} - ${result.endDate}`, scopeName, categoryName, "GMV web confirmado", result.totals.gmvUsd, result.totals.gmvBs, ""],
+      ["Parámetros", result.currentRateDate, scopeName, categoryName, "Tasa vigente (Bs / USD)", 1, result.currentRate, ""],
+      ["Resumen", `${result.startDate} - ${result.endDate}`, scopeName, categoryName, "GMV web confirmado", result.totals.gmvUsd, result.totals.gmvBs, result.totals.webOrdersCount],
       ["Resumen", `${result.startDate} - ${result.endDate}`, scopeName, categoryName, "Ganancia Ruta 44", result.totals.platformProfitUsd, result.totals.platformProfitBs, ""],
+      ["Resumen", `${result.startDate} - ${result.endDate}`, scopeName, categoryName, "Ganancias comerciantes (período)", result.totals.merchantEarningsUsd, result.totals.merchantEarningsBs, ""],
       ["Resumen", `${result.startDate} - ${result.endDate}`, scopeName, "Todas", "Pagos a comerciantes", result.totals.payoutsUsd, result.totals.payoutsBs, ""],
       ["Resumen", `${result.startDate} - ${result.endDate}`, scopeName, "Todas", "Saldo histórico pendiente de liquidar", result.totals.outstandingPayoutUsd, result.totals.outstandingPayoutBs, ""],
-      ["Resumen", `${result.startDate} - ${result.endDate}`, scopeName, categoryName, "Ventas de mostrador", result.totals.counterSalesUsd, result.totals.counterSalesBs, ""],
+      ["Resumen", `${result.startDate} - ${result.endDate}`, scopeName, categoryName, "Ventas de mostrador", result.totals.counterSalesUsd, result.totals.counterSalesBs, result.totals.counterSaleCount],
       ["Resumen", `${result.startDate} - ${result.endDate}`, scopeName, categoryName, "Margen del inventario", result.totals.inventoryMarginUsd, result.totals.inventoryMarginBs, ""],
       ["Resumen", `${result.startDate} - ${result.endDate}`, scopeName, "Todas", "Entradas de caja", result.totals.cashInUsd, result.totals.cashInBs, ""],
       ["Resumen", `${result.startDate} - ${result.endDate}`, scopeName, "Todas", "Salidas de caja", result.totals.cashOutUsd, result.totals.cashOutBs, ""],

@@ -93,3 +93,22 @@ export const fileImportLimiter = rateLimit({
     res.status(429).json({ error: "Alcanzaste el límite de importaciones. Intenta de nuevo en 15 minutos." });
   },
 });
+
+/**
+ * 5. Global Finance Export Limiter:
+ * Ten report exports per 15 minutes per authenticated superadmin or source IP.
+ */
+export const financeExportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => isRateLimitDisabled(),
+  keyGenerator: (req: Request): string => {
+    const user = (req as Request & { user?: { id?: string } }).user;
+    return user?.id ? `finance_export_${user.id}` : (req.ip || "unknown_ip");
+  },
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({ error: "Alcanzaste el límite de exportaciones financieras. Intenta de nuevo en 15 minutos." });
+  },
+});

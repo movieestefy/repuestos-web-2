@@ -11,6 +11,7 @@
     "test:pricing": "node --test tests/pricing.test.mjs",
     "test:merchant-erp": "node --test tests/merchant-erp.test.mjs",
     "test:images": "node --test tests/product-images.test.mjs",
+    "test:admin-finance": "node --test tests/admin-finance.test.mjs",
     "tsc": "tsc",
     "db:push": "node ../../lib/db/migrate_ratings.mjs && node ../../lib/db/migrate_part_requests.mjs"
   },

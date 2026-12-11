@@ -14,9 +14,16 @@ import {
 } from "@workspace/db";
 import { adminLimiter } from "../../middlewares/rateLimiters";
 import { requireAuth } from "../auth";
-import { MAX_FINANCE_AMOUNT, requireSuperAdmin, roundMoney, settledOrderStatuses, utcDate } from "./shared";
+import {
+  MAX_FINANCE_AMOUNT,
+  requireSuperAdmin,
+  roundMoney,
+  settledOrderStatuses,
+  utcDate,
+} from "./shared";
 
 const router: IRouter = Router();
+const effectiveMerchantSubtotalSql = sql<number>`CASE WHEN ${orderItemsTable.merchantSubtotalUsd} = 0 AND ${orderItemsTable.merchantAmountUsd} > 0 THEN ${orderItemsTable.merchantAmountUsd} ELSE ${orderItemsTable.merchantSubtotalUsd} END`;
 
 router.post("/admin/global-finance/payouts", requireAuth, adminLimiter, async (req, res, next): Promise<void> => {
   const admin = requireSuperAdmin(req, res);
@@ -61,7 +68,7 @@ router.post("/admin/global-finance/payouts", requireAuth, adminLimiter, async (r
       }
 
       const [earnedRow] = await tx.select({
-        amountUsd: sql<number>`coalesce(sum(${orderItemsTable.merchantSubtotalUsd}), 0)`,
+        amountUsd: sql<number>`coalesce(sum(${effectiveMerchantSubtotalSql}), 0)`,
       }).from(orderItemsTable)
         .innerJoin(ordersTable, eq(orderItemsTable.orderId, ordersTable.id))
         .where(and(

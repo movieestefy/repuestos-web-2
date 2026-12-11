@@ -3,11 +3,11 @@ name: Marketplace architecture decisions
 description: Durable choices for the repuestos marketplace foundation.
 ---
 
-The marketplace uses the Replit-managed PostgreSQL database and Clerk rather than introducing an external Supabase dependency. Server-side role and merchant ownership checks remain authoritative; client visibility is not a security boundary.
+The workspace and preview use Replit-managed PostgreSQL and Clerk. Current Render production uses a separate Supabase database through Supavisor session mode; confirm the target for each environment. Server-side role and merchant ownership checks remain authoritative; client visibility is not a security boundary.
 
-**Why:** The project already provides a managed database and Clerk setup, while the original specification named Supabase as an implementation detail. Keeping both services inside the workspace reduces operational coupling and still preserves the requested behavior.
+**Why:** The original setup used Replit-managed PostgreSQL, but the Render startup log and Supabase schema output confirmed that production uses a separate database.
 
-**How to apply:** Keep API contracts in OpenAPI, persist historical exchange rates on orders, and enforce unique mobile-payment references in the database. Add object storage before storing real product image bytes.
+**How to apply:** Verify which database each environment's `DATABASE_URL` reaches before changing schema. Do not use Replit's database tools to inspect or mutate Render's Supabase database. Apply approved production changes through explicit, idempotent migrations.
 
 Clerk remains the source of authentication credentials; the database stores only the local role mapping. `SUPER_ADMIN` is assigned server-side only after the primary Clerk email is verified; public metadata is never an authorization source. Keep local user IDs stable so historical orders and ratings remain linked.
 

@@ -13,19 +13,44 @@ import { startOrderExpirationJob } from "./jobs/order-expiration";
 const rawPort = process.env["PORT"] || "5000";
 
 const port = Number(rawPort);
+const databaseStartupRetryDelaysMs = [1000, 2000, 4000];
 
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
+}
+
+function isDatabasePoolCapacityError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return /EMAXCONNSESSION|max clients reached|too many clients/i.test(error.message);
+}
+
+async function initializeDatabaseWithRetry(): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await ensurePricingSchema();
+      await ensureMerchantErpSchema();
+      await ensurePlatformPayoutsSchema();
+      await ensureMarketplaceSeed();
+      return;
+    } catch (err) {
+      const delayMs = databaseStartupRetryDelaysMs[attempt];
+      if (delayMs === undefined || !isDatabasePoolCapacityError(err)) {
+        throw err;
+      }
+      logger.warn(
+        { err, retry: attempt + 1, delayMs },
+        "Database session pool is full during startup; retrying initialization",
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
 }
 
 process.on("unhandledRejection", (reason) => {
   logger.error({ reason }, "Unhandled promise rejection detected in server process");
 });
 
-ensurePricingSchema()
-  .then(() => ensureMerchantErpSchema())
-  .then(() => ensurePlatformPayoutsSchema())
-  .then(() => ensureMarketplaceSeed())
+initializeDatabaseWithRetry()
   .then(() => {
     const server = app.listen(port, (err) => {
       if (err) {

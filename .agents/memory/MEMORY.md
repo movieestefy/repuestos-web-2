@@ -1,1 +1,2 @@
 - [Marketplace pricing and safety](marketplace-decisions.md) — keep auth/ownership server-side and preserve historical pricing, payout, and exchange-rate snapshots.
+- [Render Supabase pool limit](render-supabase-pool.md) — Supavisor session mode caps at 15 clients; keep each API process at five connections or fewer.

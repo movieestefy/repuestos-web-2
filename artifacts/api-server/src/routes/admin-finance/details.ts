@@ -289,7 +289,7 @@ async function loadPosPaymentMethods(input: FinanceBreakdownInput) {
     .groupBy(merchantPosSaleItemsTable.saleId);
   const scopedSales = db.select({
     saleId: merchantPosSaleItemsTable.saleId,
-    scopedUsd: sql<number>`coalesce(sum(${merchantPosSaleItemsTable.subtotalUsd}), 0)`,
+    scopedUsd: sql<number>`coalesce(sum(${merchantPosSaleItemsTable.subtotalUsd}), 0)`.as("scoped_usd"),
   }).from(merchantPosSaleItemsTable)
     .innerJoin(productsTable, eq(merchantPosSaleItemsTable.productId, productsTable.id))
     .where(and(...productFiltersFor(input)))
@@ -297,7 +297,7 @@ async function loadPosPaymentMethods(input: FinanceBreakdownInput) {
     .as("finance_scoped_sale_amount");
   const totalSales = db.select({
     saleId: merchantPosSaleItemsTable.saleId,
-    totalUsd: sql<number>`coalesce(sum(${merchantPosSaleItemsTable.subtotalUsd}), 0)`,
+    totalUsd: sql<number>`coalesce(sum(${merchantPosSaleItemsTable.subtotalUsd}), 0)`.as("total_usd"),
   }).from(merchantPosSaleItemsTable)
     .groupBy(merchantPosSaleItemsTable.saleId)
     .as("finance_total_sale_amount");

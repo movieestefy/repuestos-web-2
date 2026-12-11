@@ -28,6 +28,10 @@ tags:
     description: Super-administrator markup rules
   - name: Storage
     description: Object storage upload and serving endpoints.
+  - name: merchant-erp
+    description: Merchant inventory, contacts, and account balances
+  - name: admin-finance
+    description: Super-administrator financial overview and merchant payouts
 paths:
   /part-requests:
     post:
@@ -538,6 +542,625 @@ paths:
                 $ref: "#/components/schemas/ProductImportResult"
         "400":
           description: Invalid file or rows
+  /merchant/customers:
+    get:
+      operationId: listMerchantCustomers
+      tags: [merchant-erp]
+      summary: List customers owned by the authenticated merchant
+      responses:
+        "200":
+          description: Merchant customer records
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MerchantCustomer" }
+    post:
+      operationId: createMerchantCustomer
+      tags: [merchant-erp]
+      summary: Create a merchant customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MerchantCustomerInput" }
+      responses:
+        "201":
+          description: Created customer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantCustomer" }
+  /merchant/products:
+    get:
+      operationId: listMerchantProducts
+      tags: [merchant-erp]
+      summary: List all products owned by the authenticated merchant
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Merchant inventory page, including archived products
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductPage" }
+  /merchant/customers/{customerId}:
+    get:
+      operationId: getMerchantCustomer
+      tags: [merchant-erp]
+      summary: Get a merchant customer and account history
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+      responses:
+        "200":
+          description: Customer with receivable history
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantCustomerDetail" }
+        "404": { description: Customer not found }
+    patch:
+      operationId: updateMerchantCustomer
+      tags: [merchant-erp]
+      summary: Update a merchant customer
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MerchantCustomerUpdate" }
+      responses:
+        "200":
+          description: Updated customer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantCustomer" }
+        "404": { description: Customer not found }
+  /merchant/suppliers:
+    get:
+      operationId: listMerchantSuppliers
+      tags: [merchant-erp]
+      summary: List suppliers owned by the authenticated merchant
+      responses:
+        "200":
+          description: Merchant supplier records
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MerchantSupplier" }
+    post:
+      operationId: createMerchantSupplier
+      tags: [merchant-erp]
+      summary: Create a merchant supplier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MerchantSupplierInput" }
+      responses:
+        "201":
+          description: Created supplier
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantSupplier" }
+  /merchant/suppliers/{supplierId}:
+    get:
+      operationId: getMerchantSupplier
+      tags: [merchant-erp]
+      summary: Get a merchant supplier and account history
+      parameters:
+        - name: supplierId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+      responses:
+        "200":
+          description: Supplier with payable history
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantSupplierDetail" }
+        "404": { description: Supplier not found }
+    patch:
+      operationId: updateMerchantSupplier
+      tags: [merchant-erp]
+      summary: Update a merchant supplier
+      parameters:
+        - name: supplierId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MerchantSupplierUpdate" }
+      responses:
+        "200":
+          description: Updated supplier
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantSupplier" }
+        "404": { description: Supplier not found }
+  /merchant/products/{productId}/variants:
+    get:
+      operationId: listMerchantProductVariants
+      tags: [merchant-erp]
+      summary: List variants for an owned product
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+      responses:
+        "200":
+          description: Product variants
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MerchantInventoryVariant" }
+        "404": { description: Product not found }
+    post:
+      operationId: createMerchantProductVariant
+      tags: [merchant-erp]
+      summary: Add an inventory variant to an owned product
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MerchantInventoryVariantInput" }
+      responses:
+        "201":
+          description: Created variant
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantInventoryVariant" }
+  /merchant/inventory/variants/{variantId}:
+    patch:
+      operationId: updateMerchantInventoryVariant
+      tags: [merchant-erp]
+      summary: Update variant details without changing stock
+      parameters:
+        - name: variantId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MerchantInventoryVariantUpdate" }
+      responses:
+        "200":
+          description: Updated variant
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantInventoryVariant" }
+        "404": { description: Variant not found }
+  /merchant/inventory/adjustments:
+    post:
+      operationId: adjustMerchantInventory
+      tags: [merchant-erp]
+      summary: Apply a stock movement to an owned inventory item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InventoryAdjustmentInput" }
+      responses:
+        "201":
+          description: Recorded inventory movement
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryMovement" }
+        "409": { description: Insufficient stock or concurrent inventory change }
+  /merchant/inventory/movements:
+    get:
+      operationId: listMerchantInventoryMovements
+      tags: [merchant-erp]
+      summary: List inventory movement history for the authenticated merchant
+      parameters:
+        - name: productId
+          in: query
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        "200":
+          description: Inventory movements
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InventoryMovement" }
+  /merchant/inventory/alerts:
+    get:
+      operationId: listMerchantInventoryAlerts
+      tags: [merchant-erp]
+      summary: List items at or below the configured low-stock threshold
+      responses:
+        "200":
+          description: Low-stock products and variants
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InventoryAlert" }
+  /merchant/inventory/settings:
+    get:
+      operationId: getMerchantInventorySettings
+      tags: [merchant-erp]
+      summary: Get the low-stock threshold configured for the merchant
+      responses:
+        "200":
+          description: Current inventory settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventorySettings" }
+    patch:
+      operationId: updateMerchantInventorySettings
+      tags: [merchant-erp]
+      summary: Set the merchant-wide low-stock alert threshold
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InventorySettingsInput" }
+      responses:
+        "200":
+          description: Updated inventory settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventorySettings" }
+  /merchant/ledger/accounts:
+    get:
+      operationId: listMerchantLedgerAccounts
+      tags: [merchant-erp]
+      summary: List merchant receivables and payables
+      parameters:
+        - name: accountType
+          in: query
+          schema: { type: string, enum: [receivable, payable] }
+      responses:
+        "200":
+          description: Ledger accounts with current balances
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MerchantLedgerAccount" }
+    post:
+      operationId: createMerchantLedgerAccount
+      tags: [merchant-erp]
+      summary: Open an account receivable or payable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MerchantLedgerAccountInput" }
+      responses:
+        "201":
+          description: Created ledger account
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantLedgerAccount" }
+  /merchant/ledger/summary:
+    get:
+      operationId: getMerchantLedgerSummary
+      tags: [merchant-erp]
+      summary: Get server-calculated open receivable and payable totals
+      responses:
+        "200":
+          description: Current merchant ledger totals
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantLedgerSummary" }
+  /merchant/ledger/accounts/{accountId}:
+    get:
+      operationId: getMerchantLedgerAccount
+      tags: [merchant-erp]
+      summary: Get a ledger account and its payment history
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+      responses:
+        "200":
+          description: Ledger account detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantLedgerAccountDetail" }
+        "404": { description: Account not found }
+  /merchant/ledger/accounts/{accountId}/payments:
+    post:
+      operationId: addMerchantLedgerPayment
+      tags: [merchant-erp]
+      summary: Record a partial or final account payment
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MerchantLedgerPaymentInput" }
+      responses:
+        "201":
+          description: Payment recorded and balance recalculated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantLedgerAccountDetail" }
+        "409": { description: Payment exceeds the remaining balance }
+  /merchant/pos/sales:
+    get:
+      operationId: listMerchantPosSales
+      tags: [merchant-erp]
+      summary: List point-of-sale transactions
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: startDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - name: endDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - name: status
+          in: query
+          schema: { type: string, enum: [paid, partial, unpaid, void] }
+      responses:
+        "200":
+          description: Paginated point-of-sale transactions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantPosSalesPage" }
+    post:
+      operationId: createMerchantPosSale
+      tags: [merchant-erp]
+      summary: Create a counter sale with atomic inventory and payment updates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateMerchantPosSaleInput" }
+      responses:
+        "201":
+          description: Sale created with receipt data
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantPosSale" }
+        "409": { description: Insufficient stock or payment exceeds the sale total }
+  /merchant/pos/sales/{saleId}:
+    get:
+      operationId: getMerchantPosSale
+      tags: [merchant-erp]
+      summary: Get a sale and printable receipt data
+      parameters:
+        - name: saleId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+      responses:
+        "200":
+          description: Sale detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantPosSale" }
+        "404": { description: Sale not found }
+  /merchant/pos/sales/{saleId}/payments:
+    post:
+      operationId: addMerchantPosSalePayment
+      tags: [merchant-erp]
+      summary: Collect a partial or final point-of-sale balance
+      parameters:
+        - name: saleId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MerchantPosSalePaymentInput" }
+      responses:
+        "201":
+          description: Payment recorded and sale balance recalculated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantPosSale" }
+        "409": { description: Payment exceeds the remaining balance }
+  /merchant/pos/cashbook:
+    get:
+      operationId: listMerchantCashbookEntries
+      tags: [merchant-erp]
+      summary: List cashbook movements for a date range
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: startDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - name: endDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+      responses:
+        "200":
+          description: Cashbook entries and server-calculated totals
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantCashbookPage" }
+  /merchant/pos/cashbook/entries:
+    post:
+      operationId: createMerchantCashbookEntry
+      tags: [merchant-erp]
+      summary: Record an expense or manual cash movement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MerchantCashbookEntryInput" }
+      responses:
+        "201":
+          description: Cashbook entry recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantCashbookEntry" }
+  /merchant/pos/reports:
+    get:
+      operationId: getMerchantPosReport
+      tags: [merchant-erp]
+      summary: Get web sales, counter sales, margins, and cash totals
+      parameters:
+        - name: startDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - name: endDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+      responses:
+        "200":
+          description: Local finance report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MerchantPosReport" }
+  /merchant/pos/reports/export:
+    get:
+      operationId: exportMerchantPosReportCsv
+      tags: [merchant-erp]
+      summary: Export the local finance report as CSV
+      parameters:
+        - name: startDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - name: endDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+      responses:
+        "200":
+          description: UTF-8 CSV export
+          content:
+            text/csv:
+              schema: { type: string }
+  /admin/global-finance:
+    get:
+      operationId: getGlobalFinanceSummary
+      tags: [admin-finance]
+      summary: Get marketplace finance totals, trends, and merchant balances
+      parameters:
+        - name: startDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - name: endDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - name: merchantId
+          in: query
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+        - name: category
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        "200":
+          description: Global finance totals and merchant breakdown
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GlobalFinanceSummary" }
+        "403": { description: Super-administrator access required }
+  /admin/global-finance/movements:
+    get:
+      operationId: listGlobalFinanceMovements
+      tags: [admin-finance]
+      summary: List global marketplace financial movements
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+        - name: startDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - name: endDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - name: merchantId
+          in: query
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+        - name: category
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 80 }
+        - name: movementType
+          in: query
+          schema: { type: string, enum: [web_sale, counter_sale, cashbook, merchant_payout] }
+      responses:
+        "200":
+          description: Paginated global financial movements
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GlobalFinanceMovementsPage" }
+        "403": { description: Super-administrator access required }
+  /admin/global-finance/payouts:
+    post:
+      operationId: createGlobalMerchantPayout
+      tags: [admin-finance]
+      summary: Record a merchant payout against its outstanding web-sale balance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GlobalMerchantPayoutInput" }
+      responses:
+        "201":
+          description: Merchant payout recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GlobalMerchantPayout" }
+        "403": { description: Super-administrator access required }
+        "409": { description: Duplicate reference or payout exceeds the outstanding balance }
+  /admin/global-finance/export:
+    get:
+      operationId: exportGlobalFinanceCsv
+      tags: [admin-finance]
+      summary: Export global finance totals and merchant balances as CSV
+      parameters:
+        - name: startDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - name: endDate
+          in: query
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - name: merchantId
+          in: query
+          schema: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+        - name: category
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        "200":
+          description: UTF-8 CSV export
+          content:
+            text/csv:
+              schema: { type: string }
+        "403": { description: Super-administrator access required }
   /storage/uploads/request-url:
     post:
       tags: [Storage]
@@ -1198,6 +1821,611 @@ components:
           type: string
         metadata:
           $ref: "#/components/schemas/UploadUrlRequest"
+    MerchantCustomerInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        phone: { type: string, maxLength: 30 }
+        email: { type: string, maxLength: 254 }
+        taxId: { type: string, maxLength: 40 }
+        address: { type: string, maxLength: 300 }
+        notes: { type: string, maxLength: 1000 }
+    MerchantCustomerUpdate:
+      $ref: "#/components/schemas/MerchantCustomerInput"
+    MerchantCustomer:
+      type: object
+      required: [id, merchantId, name, phone, email, taxId, address, notes, openBalanceUsd, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        merchantId: { type: string }
+        name: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        taxId: { type: string }
+        address: { type: string }
+        notes: { type: string }
+        openBalanceUsd: { type: number, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    MerchantCustomerDetail:
+      allOf:
+        - $ref: "#/components/schemas/MerchantCustomer"
+        - type: object
+          required: [accounts]
+          properties:
+            accounts:
+              type: array
+              items: { $ref: "#/components/schemas/MerchantLedgerAccount" }
+    MerchantSupplierInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        phone: { type: string, maxLength: 30 }
+        email: { type: string, maxLength: 254 }
+        taxId: { type: string, maxLength: 40 }
+        address: { type: string, maxLength: 300 }
+        notes: { type: string, maxLength: 1000 }
+    MerchantSupplierUpdate:
+      $ref: "#/components/schemas/MerchantSupplierInput"
+    MerchantSupplier:
+      type: object
+      required: [id, merchantId, name, phone, email, taxId, address, notes, openBalanceUsd, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        merchantId: { type: string }
+        name: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        taxId: { type: string }
+        address: { type: string }
+        notes: { type: string }
+        openBalanceUsd: { type: number, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    MerchantSupplierDetail:
+      allOf:
+        - $ref: "#/components/schemas/MerchantSupplier"
+        - type: object
+          required: [accounts]
+          properties:
+            accounts:
+              type: array
+              items: { $ref: "#/components/schemas/MerchantLedgerAccount" }
+    MerchantInventoryVariantInput:
+      type: object
+      additionalProperties: false
+      required: [sku, basePriceUsd, stock]
+      properties:
+        sku: { type: string, minLength: 1, maxLength: 60 }
+        brand: { type: string, maxLength: 80 }
+        measure: { type: string, maxLength: 60 }
+        side: { type: string, maxLength: 40 }
+        size: { type: string, maxLength: 40 }
+        color: { type: string, maxLength: 40 }
+        condition: { type: string, enum: [new, used, refurbished] }
+        basePriceUsd: { type: number, minimum: 0, maximum: 999999999.99 }
+        stock: { type: integer, minimum: 0, maximum: 1000000 }
+    MerchantInventoryVariantUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        sku: { type: string, minLength: 1, maxLength: 60 }
+        brand: { type: string, maxLength: 80 }
+        measure: { type: string, maxLength: 60 }
+        side: { type: string, maxLength: 40 }
+        size: { type: string, maxLength: 40 }
+        color: { type: string, maxLength: 40 }
+        condition: { type: string, enum: [new, used, refurbished] }
+        basePriceUsd: { type: number, minimum: 0, maximum: 999999999.99 }
+        isActive: { type: boolean }
+    MerchantInventoryVariant:
+      type: object
+      required: [id, merchantId, productId, sku, brand, measure, side, size, color, condition, basePriceUsd, priceUsd, markupPercent, stock, isActive, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        merchantId: { type: string }
+        productId: { type: string }
+        sku: { type: string }
+        brand: { type: string }
+        measure: { type: string }
+        side: { type: string }
+        size: { type: string }
+        color: { type: string }
+        condition: { type: string }
+        basePriceUsd: { type: number }
+        priceUsd: { type: number }
+        markupPercent: { type: number }
+        stock: { type: integer }
+        isActive: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    InventoryAdjustmentInput:
+      type: object
+      additionalProperties: false
+      required: [productId, quantityDelta, reason]
+      properties:
+        productId: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+        variantId: { type: ["string", "null"], pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+        quantityDelta: { type: integer, minimum: -1000000, maximum: 1000000, not: { const: 0 } }
+        movementType: { type: string, enum: [adjustment, purchase, damage] }
+        reason: { type: string, minLength: 3, maxLength: 240 }
+    InventoryMovement:
+      type: object
+      required: [id, merchantId, productId, variantId, productName, variantSku, movementType, quantityDelta, stockBefore, stockAfter, reason, referenceId, createdAt]
+      properties:
+        id: { type: string }
+        merchantId: { type: string }
+        productId: { type: string }
+        variantId: { type: ["string", "null"] }
+        productName: { type: string }
+        variantSku: { type: ["string", "null"] }
+        movementType: { type: string }
+        quantityDelta: { type: integer }
+        stockBefore: { type: integer }
+        stockAfter: { type: integer }
+        reason: { type: string }
+        referenceId: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+    InventoryAlert:
+      type: object
+      required: [itemType, productId, variantId, productName, sku, stock, threshold]
+      properties:
+        itemType: { type: string, enum: [product, variant] }
+        productId: { type: string }
+        variantId: { type: ["string", "null"] }
+        productName: { type: string }
+        sku: { type: string }
+        stock: { type: integer }
+        threshold: { type: integer }
+    InventorySettingsInput:
+      type: object
+      additionalProperties: false
+      required: [lowStockThreshold]
+      properties:
+        lowStockThreshold: { type: integer, minimum: 0, maximum: 1000000 }
+    InventorySettings:
+      type: object
+      required: [lowStockThreshold]
+      properties:
+        lowStockThreshold: { type: integer }
+    MerchantLedgerAccountInput:
+      type: object
+      additionalProperties: false
+      required: [accountType, description, totalUsd]
+      properties:
+        accountType: { type: string, enum: [receivable, payable] }
+        customerId: { type: ["string", "null"], pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+        supplierId: { type: ["string", "null"], pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+        description: { type: string, minLength: 3, maxLength: 240 }
+        totalUsd: { type: number, exclusiveMinimum: 0, maximum: 999999999.99 }
+        dueDate: { type: ["string", "null"], format: date }
+    MerchantLedgerAccount:
+      type: object
+      required: [id, merchantId, accountType, customerId, supplierId, partyName, description, totalUsd, paidUsd, balanceUsd, dueDate, status, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        merchantId: { type: string }
+        accountType: { type: string, enum: [receivable, payable] }
+        customerId: { type: ["string", "null"] }
+        supplierId: { type: ["string", "null"] }
+        partyName: { type: string }
+        description: { type: string }
+        totalUsd: { type: number }
+        paidUsd: { type: number }
+        balanceUsd: { type: number, minimum: 0 }
+        dueDate: { type: ["string", "null"], format: date }
+        status: { type: string, enum: [open, paid] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    MerchantLedgerSummary:
+      type: object
+      required: [receivablesUsd, payablesUsd, openReceivablesCount, openPayablesCount]
+      properties:
+        receivablesUsd: { type: number, minimum: 0 }
+        payablesUsd: { type: number, minimum: 0 }
+        openReceivablesCount: { type: integer, minimum: 0 }
+        openPayablesCount: { type: integer, minimum: 0 }
+    MerchantLedgerPaymentInput:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount: { type: number, exclusiveMinimum: 0, maximum: 999999999999.99 }
+        currency: { type: string, enum: [USD, Bs] }
+        method: { type: string, enum: [cash_usd, cash_bs, mobile_payment, bank_transfer, zelle, binance_usdt, pos, other] }
+        note: { type: string, maxLength: 240 }
+    MerchantLedgerPayment:
+      type: object
+      required: [id, accountId, amountUsd, amountBs, exchangeRate, method, note, createdAt]
+      properties:
+        id: { type: string }
+        accountId: { type: string }
+        amountUsd: { type: number }
+        amountBs: { type: number }
+        exchangeRate: { type: number }
+        method: { type: string }
+        note: { type: string }
+        createdAt: { type: string, format: date-time }
+    MerchantLedgerAccountDetail:
+      allOf:
+        - $ref: "#/components/schemas/MerchantLedgerAccount"
+        - type: object
+          required: [payments]
+          properties:
+            payments:
+              type: array
+              items: { $ref: "#/components/schemas/MerchantLedgerPayment" }
+    MerchantPosSalePaymentInput:
+      type: object
+      additionalProperties: false
+      required: [amount, currency, method]
+      properties:
+        amount: { type: number, exclusiveMinimum: 0, maximum: 999999999999.99 }
+        currency: { type: string, enum: [USD, Bs] }
+        method: { type: string, enum: [cash_usd, cash_bs, mobile_payment, bank_transfer, zelle, binance_usdt, pos, other] }
+        note: { type: string, maxLength: 240 }
+    CreateMerchantPosSaleInput:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        customerId: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+        customerName: { type: string, maxLength: 120 }
+        customerPhone: { type: string, maxLength: 30 }
+        notes: { type: string, maxLength: 500 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [productId, quantity]
+            properties:
+              productId: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+              variantId: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+              quantity: { type: integer, minimum: 1, maximum: 1000 }
+        payments:
+          type: array
+          maxItems: 5
+          items: { $ref: "#/components/schemas/MerchantPosSalePaymentInput" }
+    MerchantPosSaleItem:
+      type: object
+      required: [id, productId, variantId, productName, sku, quantity, unitPriceUsd, baseUnitPriceUsd, subtotalUsd, costUsd, markupPercent]
+      properties:
+        id: { type: string }
+        productId: { type: string }
+        variantId: { type: ["string", "null"] }
+        productName: { type: string }
+        sku: { type: string }
+        quantity: { type: integer }
+        unitPriceUsd: { type: number }
+        baseUnitPriceUsd: { type: number }
+        subtotalUsd: { type: number }
+        costUsd: { type: number }
+        markupPercent: { type: number }
+    MerchantPosPayment:
+      type: object
+      required: [id, amountUsd, amountBs, exchangeRate, currency, method, note, createdAt]
+      properties:
+        id: { type: string }
+        amountUsd: { type: number }
+        amountBs: { type: number }
+        exchangeRate: { type: number }
+        currency: { type: string, enum: [USD, Bs] }
+        method: { type: string, enum: [cash_usd, cash_bs, mobile_payment, bank_transfer, zelle, binance_usdt, pos, other] }
+        note: { type: string }
+        createdAt: { type: string, format: date-time }
+    MerchantPosSale:
+      type: object
+      required: [id, merchantId, saleNumber, customerId, customerName, customerPhone, notes, totalUsd, totalBs, amountPaidUsd, balanceUsd, exchangeRate, status, ledgerAccountId, items, payments, createdAt]
+      properties:
+        id: { type: string }
+        merchantId: { type: string }
+        saleNumber: { type: string }
+        customerId: { type: ["string", "null"] }
+        customerName: { type: string }
+        customerPhone: { type: string }
+        notes: { type: string }
+        totalUsd: { type: number }
+        totalBs: { type: number }
+        amountPaidUsd: { type: number }
+        balanceUsd: { type: number }
+        exchangeRate: { type: number }
+        status: { type: string, enum: [paid, partial, unpaid, void] }
+        ledgerAccountId: { type: ["string", "null"] }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MerchantPosSaleItem" }
+        payments:
+          type: array
+          items: { $ref: "#/components/schemas/MerchantPosPayment" }
+        createdAt: { type: string, format: date-time }
+    MerchantPosSalesPage:
+      type: object
+      required: [items, page, pageSize, total, totalPages]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MerchantPosSale" }
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+    MerchantCashbookEntryInput:
+      type: object
+      additionalProperties: false
+      required: [entryType, amount, currency, note]
+      properties:
+        entryType: { type: string, enum: [expense, cash_in, cash_out] }
+        amount: { type: number, exclusiveMinimum: 0, maximum: 999999999999.99 }
+        currency: { type: string, enum: [USD, Bs] }
+        method: { type: string, enum: [cash_usd, cash_bs, mobile_payment, bank_transfer, zelle, binance_usdt, pos, other] }
+        note: { type: string, minLength: 3, maxLength: 240 }
+    MerchantCashbookEntry:
+      type: object
+      required: [id, entryType, direction, amountUsd, amountBs, exchangeRate, currency, method, note, saleId, createdAt]
+      properties:
+        id: { type: string }
+        entryType: { type: string, enum: [sale_payment, ledger_payment, expense, cash_in, cash_out] }
+        direction: { type: string, enum: [in, out] }
+        amountUsd: { type: number }
+        amountBs: { type: number }
+        exchangeRate: { type: number }
+        currency: { type: string, enum: [USD, Bs] }
+        method: { type: string }
+        note: { type: string }
+        saleId: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+    MerchantCashbookSummary:
+      type: object
+      required: [cashInUsd, cashOutUsd, netCashUsd, cashInBs, cashOutBs, netCashBs]
+      properties:
+        cashInUsd: { type: number }
+        cashOutUsd: { type: number }
+        netCashUsd: { type: number }
+        cashInBs: { type: number }
+        cashOutBs: { type: number }
+        netCashBs: { type: number }
+    MerchantCashbookPage:
+      type: object
+      required: [items, page, pageSize, total, totalPages, summary]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MerchantCashbookEntry" }
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+        summary: { $ref: "#/components/schemas/MerchantCashbookSummary" }
+    MerchantPosReportDaily:
+      type: object
+      required: [date, webSalesUsd, counterSalesUsd, expensesUsd, netCashUsd]
+      properties:
+        date: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        webSalesUsd: { type: number }
+        counterSalesUsd: { type: number }
+        expensesUsd: { type: number }
+        netCashUsd: { type: number }
+    MerchantPosReport:
+      type: object
+      required: [startDate, endDate, webSalesUsd, counterSalesUsd, totalSalesUsd, grossProfitUsd, expensesUsd, cashInUsd, cashOutUsd, netCashUsd, daily]
+      properties:
+        startDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        endDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        webSalesUsd: { type: number }
+        counterSalesUsd: { type: number }
+        totalSalesUsd: { type: number }
+        grossProfitUsd: { type: number }
+        expensesUsd: { type: number }
+        cashInUsd: { type: number }
+        cashOutUsd: { type: number }
+        netCashUsd: { type: number }
+        daily:
+          type: array
+          items: { $ref: "#/components/schemas/MerchantPosReportDaily" }
+    GlobalFinanceTotals:
+      type: object
+      required: [gmvUsd, gmvBs, platformProfitUsd, platformProfitBs, merchantEarningsUsd, merchantEarningsBs, payoutsUsd, payoutsBs, outstandingPayoutUsd, outstandingPayoutBs, counterSalesUsd, counterSalesBs, counterGrossProfitUsd, counterGrossProfitBs, cashInUsd, cashInBs, cashOutUsd, cashOutBs, cashNetUsd, cashNetBs, inventoryCostUsd, inventoryCostBs, inventoryRetailUsd, inventoryRetailBs, inventoryMarginUsd, inventoryMarginBs, webOrdersCount, counterSaleCount, merchantCount]
+      properties:
+        gmvUsd: { type: number }
+        gmvBs: { type: number }
+        platformProfitUsd: { type: number }
+        platformProfitBs: { type: number }
+        merchantEarningsUsd: { type: number }
+        merchantEarningsBs: { type: number }
+        payoutsUsd: { type: number }
+        payoutsBs: { type: number }
+        outstandingPayoutUsd: { type: number }
+        outstandingPayoutBs: { type: number }
+        counterSalesUsd: { type: number }
+        counterSalesBs: { type: number }
+        counterGrossProfitUsd: { type: number }
+        counterGrossProfitBs: { type: number }
+        cashInUsd: { type: number }
+        cashInBs: { type: number }
+        cashOutUsd: { type: number }
+        cashOutBs: { type: number }
+        cashNetUsd: { type: number }
+        cashNetBs: { type: number }
+        inventoryCostUsd: { type: number }
+        inventoryCostBs: { type: number }
+        inventoryRetailUsd: { type: number }
+        inventoryRetailBs: { type: number }
+        inventoryMarginUsd: { type: number }
+        inventoryMarginBs: { type: number }
+        webOrdersCount: { type: integer }
+        counterSaleCount: { type: integer }
+        merchantCount: { type: integer }
+    GlobalFinanceDaily:
+      type: object
+      required: [date, gmvUsd, gmvBs, platformProfitUsd, platformProfitBs, counterSalesUsd, counterSalesBs, cashNetUsd, cashNetBs]
+      properties:
+        date: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        gmvUsd: { type: number }
+        gmvBs: { type: number }
+        platformProfitUsd: { type: number }
+        platformProfitBs: { type: number }
+        counterSalesUsd: { type: number }
+        counterSalesBs: { type: number }
+        cashNetUsd: { type: number }
+        cashNetBs: { type: number }
+    GlobalFinanceMerchant:
+      type: object
+      required: [merchantId, merchantName, city, isVisible, gmvUsd, gmvBs, platformProfitUsd, platformProfitBs, merchantEarningsUsd, merchantEarningsBs, periodPayoutUsd, periodPayoutBs, outstandingPayoutUsd, outstandingPayoutBs, inventoryCostUsd, inventoryCostBs, inventoryRetailUsd, inventoryRetailBs, inventoryMarginUsd, inventoryMarginBs]
+      properties:
+        merchantId: { type: string }
+        merchantName: { type: string }
+        city: { type: string }
+        isVisible: { type: boolean }
+        gmvUsd: { type: number }
+        gmvBs: { type: number }
+        platformProfitUsd: { type: number }
+        platformProfitBs: { type: number }
+        merchantEarningsUsd: { type: number }
+        merchantEarningsBs: { type: number }
+        periodPayoutUsd: { type: number }
+        periodPayoutBs: { type: number }
+        outstandingPayoutUsd: { type: number }
+        outstandingPayoutBs: { type: number }
+        inventoryCostUsd: { type: number }
+        inventoryCostBs: { type: number }
+        inventoryRetailUsd: { type: number }
+        inventoryRetailBs: { type: number }
+        inventoryMarginUsd: { type: number }
+        inventoryMarginBs: { type: number }
+    GlobalFinanceSummary:
+      type: object
+      required: [startDate, endDate, currentRate, currentRateDate, category, categories, totals, daily, merchants, topProducts, topRequestedProducts, paymentMethods, customerActivity]
+      properties:
+        startDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        endDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        currentRate: { type: number }
+        currentRateDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        category: { type: ["string", "null"] }
+        categories:
+          type: array
+          items: { type: string }
+        totals: { $ref: "#/components/schemas/GlobalFinanceTotals" }
+        daily:
+          type: array
+          items: { $ref: "#/components/schemas/GlobalFinanceDaily" }
+        merchants:
+          type: array
+          items: { $ref: "#/components/schemas/GlobalFinanceMerchant" }
+        topProducts:
+          type: array
+          items: { $ref: "#/components/schemas/GlobalFinanceProduct" }
+        topRequestedProducts:
+          type: array
+          items: { $ref: "#/components/schemas/GlobalFinanceRequestedProduct" }
+        paymentMethods:
+          type: array
+          items: { $ref: "#/components/schemas/GlobalFinancePaymentMethod" }
+        customerActivity: { $ref: "#/components/schemas/GlobalFinanceCustomerActivity" }
+    GlobalFinanceProduct:
+      type: object
+      required: [productId, productName, merchantName, category, quantity, webQuantity, counterQuantity, webRevenueUsd, webRevenueBs, counterRevenueUsd, counterRevenueBs]
+      properties:
+        productId: { type: string }
+        productName: { type: string }
+        merchantName: { type: string }
+        category: { type: string }
+        quantity: { type: integer }
+        webQuantity: { type: integer }
+        counterQuantity: { type: integer }
+        webRevenueUsd: { type: number }
+        webRevenueBs: { type: number }
+        counterRevenueUsd: { type: number }
+        counterRevenueBs: { type: number }
+    GlobalFinanceRequestedProduct:
+      type: object
+      required: [item, requestCount, openCount, resolvedCount]
+      properties:
+        item: { type: string }
+        requestCount: { type: integer }
+        openCount: { type: integer }
+        resolvedCount: { type: integer }
+    GlobalFinancePaymentMethod:
+      type: object
+      required: [source, method, label, transactionCount, amountUsd, amountBs]
+      properties:
+        source: { type: string, enum: [web_payment, counter_payment, merchant_payout] }
+        method: { type: string }
+        label: { type: string }
+        transactionCount: { type: integer }
+        amountUsd: { type: number }
+        amountBs: { type: number }
+    GlobalFinanceCustomerActivity:
+      type: object
+      required: [activeCustomers, newCustomers, returningCustomers, partRequests, openPartRequests, resolvedPartRequests]
+      properties:
+        activeCustomers: { type: integer }
+        newCustomers: { type: integer }
+        returningCustomers: { type: integer }
+        partRequests: { type: integer }
+        openPartRequests: { type: integer }
+        resolvedPartRequests: { type: integer }
+    GlobalFinanceMovement:
+      type: object
+      required: [id, movementType, dateTime, merchantId, merchantName, category, description, amountUsd, amountBs, currency, direction, method, reference]
+      properties:
+        id: { type: string }
+        movementType: { type: string, enum: [web_sale, counter_sale, cashbook, merchant_payout] }
+        dateTime: { type: string, format: date-time }
+        merchantId: { type: string }
+        merchantName: { type: string }
+        category: { type: ["string", "null"] }
+        description: { type: string }
+        amountUsd: { type: number }
+        amountBs: { type: number }
+        currency: { type: string, enum: [USD, Bs] }
+        direction: { type: string, enum: [in, out, neutral] }
+        method: { type: string }
+        reference: { type: ["string", "null"] }
+    GlobalFinanceMovementsPage:
+      type: object
+      required: [items, page, pageSize, total, totalPages]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/GlobalFinanceMovement" }
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+    GlobalMerchantPayoutInput:
+      type: object
+      additionalProperties: false
+      required: [merchantId, amount, currency, method, reference]
+      properties:
+        merchantId: { type: string, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+        amount: { type: number, exclusiveMinimum: 0, maximum: 999999999999.99 }
+        currency: { type: string, enum: [USD, Bs] }
+        method: { type: string, enum: [bank_transfer, mobile_payment, zelle, binance_usdt, cash, other] }
+        reference: { type: string, minLength: 3, maxLength: 120 }
+        note: { type: string, maxLength: 500 }
+    GlobalMerchantPayout:
+      type: object
+      required: [id, merchantId, merchantName, amountUsd, amountBs, exchangeRate, currency, method, reference, note, createdAt]
+      properties:
+        id: { type: string }
+        merchantId: { type: string }
+        merchantName: { type: string }
+        amountUsd: { type: number }
+        amountBs: { type: number }
+        exchangeRate: { type: number }
+        currency: { type: string, enum: [USD, Bs] }
+        method: { type: string, enum: [bank_transfer, mobile_payment, zelle, binance_usdt, cash, other] }
+        reference: { type: string }
+        note: { type: string }
+        createdAt: { type: string, format: date-time }
     ErrorEnvelope:
       type: object
       required: [error]

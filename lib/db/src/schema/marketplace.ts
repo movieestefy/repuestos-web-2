@@ -38,8 +38,14 @@ export const merchantsTable = pgTable("merchants", {
   address: text("address"),
   businessHours: text("business_hours"),
   hasDelivery: boolean("has_delivery").notNull().default(false),
+  lowStockThreshold: integer("low_stock_threshold").notNull().default(5),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => ({
+  lowStockThresholdRange: check(
+    "merchants_low_stock_threshold_range",
+    sql`${table.lowStockThreshold} >= 0 AND ${table.lowStockThreshold} <= 1000000`,
+  ),
+}));
 
 export const exchangeRatesTable = pgTable("exchange_rates", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -83,6 +89,10 @@ export const productsTable = pgTable("products", {
   productsMarkupRange: check(
     "products_markup_percent_range",
     sql`${table.markupPercent} >= 0 AND ${table.markupPercent} <= 500`,
+  ),
+  productsStockRange: check(
+    "products_stock_range",
+    sql`${table.stock} >= 0 AND ${table.stock} <= 1000000`,
   ),
 }));
 

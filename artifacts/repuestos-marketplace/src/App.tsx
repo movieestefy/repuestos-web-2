@@ -36,7 +36,10 @@ const OrdersPage = lazy(() => import('@/pages/orders-page'));
 const OrderDetailPage = lazy(() => import('@/pages/order-detail-page'));
 const DashboardPage = lazy(() => import('@/pages/dashboard-page'));
 const InventoryPage = lazy(() => import('@/pages/inventory-page'));
+const MerchantErpPage = lazy(() => import('@/pages/merchant-erp-page'));
+const MerchantPosPage = lazy(() => import('@/pages/merchant-pos-page'));
 const PricingRulesPage = lazy(() => import('@/pages/pricing-rules-page'));
+const GlobalFinancePage = lazy(() => import('@/pages/global-finance-page'));
 const PaymentsPage = lazy(() => import('@/pages/payments-page'));
 const SettingsPage = lazy(() => import('@/pages/settings-page'));
 const SignInPage = lazy(() => import('@/pages/sign-in-page'));
@@ -139,6 +142,20 @@ function RoutedApp() {
             </ProtectedRoute>
           </SuspenseFrame>
         </Route>
+        <Route path="/merchant/erp">
+          <SuspenseFrame>
+            <ProtectedRoute allowedRoles={['merchant']} allowSuperAdmin={false}>
+              <MerchantErpPage />
+            </ProtectedRoute>
+          </SuspenseFrame>
+        </Route>
+        <Route path="/merchant/pos">
+          <SuspenseFrame>
+            <ProtectedRoute allowedRoles={['merchant']} allowSuperAdmin={false}>
+              <MerchantPosPage />
+            </ProtectedRoute>
+          </SuspenseFrame>
+        </Route>
         <Route path="/payments">
           <SuspenseFrame>
             <ProtectedRoute allowedRoles={['admin', 'merchant']}>
@@ -150,6 +167,13 @@ function RoutedApp() {
           <SuspenseFrame>
             <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
               <PricingRulesPage />
+            </ProtectedRoute>
+          </SuspenseFrame>
+        </Route>
+        <Route path="/admin/finance">
+          <SuspenseFrame>
+            <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
+              <GlobalFinancePage />
             </ProtectedRoute>
           </SuspenseFrame>
         </Route>

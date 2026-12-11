@@ -13,6 +13,7 @@ import {
   ChevronDown,
   ClipboardList,
   Gauge,
+  Landmark,
   LogIn,
   LogOut,
   Menu,
@@ -21,6 +22,7 @@ import {
   Settings2,
   ShieldCheck,
   ShoppingCart,
+  ShoppingBag,
   Store,
   UserCheck,
   UserCircle,
@@ -88,8 +90,17 @@ export function AppHeader() {
     ...(user?.role === 'admin' || user?.role === 'SUPER_ADMIN' || user?.role === 'merchant'
       ? [{ href: '/dashboard', label: 'Operaciones', icon: Gauge }]
       : []),
+      ...(user?.role === 'merchant'
+        ? [
+            { href: '/merchant/pos', label: 'Punto de venta', icon: ShoppingBag },
+            { href: '/merchant/erp', label: 'ERP comerciante', icon: Boxes },
+          ]
+        : []),
     ...(user?.role === 'SUPER_ADMIN'
-      ? [{ href: '/admin/pricing', label: 'Recargos', icon: Percent }]
+      ? [
+          { href: '/admin/finance', label: 'Finanzas globales', icon: Landmark },
+          { href: '/admin/pricing', label: 'Recargos', icon: Percent },
+        ]
       : []),
   ];
 

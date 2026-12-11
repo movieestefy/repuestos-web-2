@@ -9,9 +9,10 @@ import { PageLoader } from '@/components/shared/page-loader';
 interface ProtectedRouteProps {
   children: ReactNode;
   allowedRoles?: Array<'admin' | 'merchant' | 'customer' | 'SUPER_ADMIN'>;
+  allowSuperAdmin?: boolean;
 }
 
-export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
+export function ProtectedRoute({ children, allowedRoles, allowSuperAdmin = true }: ProtectedRouteProps) {
   const [location, setLocation] = useLocation();
   const { isLoaded: isClerkLoaded, isSignedIn } = useAuth();
   const { user: clerkUser } = useUser();
@@ -76,7 +77,8 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
   // 4. Check role restrictions
   if (allowedRoles && allowedRoles.length > 0) {
     const isAllowed =
-      allowedRoles.includes(effectiveUser.role as any) || effectiveUser.role === 'SUPER_ADMIN';
+      allowedRoles.includes(effectiveUser.role as any) ||
+      (allowSuperAdmin && effectiveUser.role === 'SUPER_ADMIN');
     if (!isAllowed) {
       return (
         <div className="mx-auto max-w-[600px] px-4 py-20 text-center sm:px-6" data-testid="protected-route-forbidden">

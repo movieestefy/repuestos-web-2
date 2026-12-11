@@ -13,6 +13,8 @@ import {
   ListProductsQueryParams,
   ListOrdersQueryParams,
   ListPaymentsQueryParams,
+  ListMerchantProductsQueryParams,
+  ListMerchantProductsResponse,
   SubmitPaymentBody,
   UpdateProductBody,
   UpdateProductParams,
@@ -32,6 +34,7 @@ import {
   deliveryLocationsTable,
   exchangeRatesTable,
   merchantsTable,
+  merchantInventoryMovementsTable,
   orderItemsTable,
   ordersTable,
   orderRatingsTable,
@@ -618,6 +621,63 @@ router.patch("/delivery-locations/:locationId", requireAuth, adminLimiter, async
 // Catalog / Products
 // ==========================================
 
+router.get("/merchant/products", requireAuth, async (req, res, next): Promise<void> => {
+  try {
+    const user = (req as RequestWithUser).user;
+    if (user?.role !== "merchant" || !user.merchantId) {
+      res.status(403).json({ error: "Esta lista solo está disponible para comerciantes con tienda asignada." });
+      return;
+    }
+    const parsed = ListMerchantProductsQueryParams.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Los filtros del inventario no son válidos." });
+      return;
+    }
+    const page = parsed.data.page ?? 1;
+    const pageSize = parsed.data.pageSize ?? 12;
+    const filters = [eq(productsTable.merchantId, user.merchantId)];
+    const search = parsed.data.search?.trim();
+    if (search) {
+      filters.push(or(
+        ilike(productsTable.name, `%${search}%`),
+        ilike(productsTable.sku, `%${search}%`),
+        ilike(productsTable.description, `%${search}%`),
+      )!);
+    }
+    const [rows, totals] = await Promise.all([
+      db.select().from(productsTable)
+        .where(and(...filters))
+        .orderBy(desc(productsTable.updatedAt))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
+      db.select({ value: count() }).from(productsTable).where(and(...filters)),
+    ]);
+    const total = Number(totals[0]?.value ?? 0);
+    res.json(ListMerchantProductsResponse.parse({
+      items: rows.map((product) => ({
+        id: product.id,
+        merchantId: product.merchantId,
+        merchantName: "Tu comercio",
+        name: product.name,
+        sku: product.sku,
+        category: product.category,
+        description: product.description,
+        priceUsd: Number(product.priceUsd),
+        basePriceUsd: Number(product.basePriceUsd),
+        markupPercent: Number(product.markupPercent),
+        stock: product.stock,
+        imageUrl: product.imageUrl,
+        galleryUrls: Array.isArray(product.galleryUrls) ? product.galleryUrls : [],
+        isVisible: product.isVisible,
+        condition: product.condition,
+      })),
+      ...pageInfo(page, pageSize, total),
+    }));
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get("/products", optionalUser, async (req, res, next) => {
   try {
     const viewer = (req as RequestWithUser).user;
@@ -738,6 +798,18 @@ router.post("/products", requireAuth, adminLimiter, async (req, res, next) => {
           priceUsd,
         })
         .returning();
+      if (created.stock > 0) {
+        await tx.insert(merchantInventoryMovementsTable).values({
+          merchantId: created.merchantId,
+          productId: created.id,
+          movementType: "opening",
+          quantityDelta: created.stock,
+          stockBefore: 0,
+          stockAfter: created.stock,
+          reason: "Inventario inicial del producto",
+          createdBy: user.id,
+        });
+      }
       return created;
     });
 
@@ -852,6 +924,19 @@ router.patch("/products/:productId", requireAuth, adminLimiter, async (req, res,
         })
         .where(and(...whereConditions))
         .returning();
+      const stockDelta = (updated?.stock ?? existing.stock) - existing.stock;
+      if (updated && stockDelta !== 0) {
+        await tx.insert(merchantInventoryMovementsTable).values({
+          merchantId: updated.merchantId,
+          productId: updated.id,
+          movementType: "adjustment",
+          quantityDelta: stockDelta,
+          stockBefore: existing.stock,
+          stockAfter: updated.stock,
+          reason: "Ajuste manual desde el inventario",
+          createdBy: user.id,
+        });
+      }
       return updated ?? null;
     });
 
@@ -1029,7 +1114,17 @@ router.post("/products/import", requireAuth, fileImportLimiter, async (req, res,
       for (const { product: row, brand, compatibleModels, location } of validRows) {
         const markupPercent = resolveMarkupPercent(row, rules);
         const priceUsd = calculatePublicPrice(row.basePriceUsd, markupPercent);
-        await tx
+        const [existing] = await tx.select({
+          id: productsTable.id,
+          stock: productsTable.stock,
+        }).from(productsTable)
+          .where(and(
+            eq(productsTable.merchantId, merchantId),
+            eq(productsTable.sku, row.sku),
+          ))
+          .for("update")
+          .limit(1);
+        const [upserted] = await tx
           .insert(productsTable)
           .values({
             merchantId,
@@ -1064,7 +1159,22 @@ router.post("/products/import", requireAuth, fileImportLimiter, async (req, res,
               isVisible: row.isVisible,
               updatedAt: new Date(),
             },
+          })
+          .returning({ id: productsTable.id, stock: productsTable.stock });
+        const stockBefore = existing?.stock ?? 0;
+        const quantityDelta = row.stock - stockBefore;
+        if (upserted && quantityDelta !== 0) {
+          await tx.insert(merchantInventoryMovementsTable).values({
+            merchantId,
+            productId: upserted.id,
+            movementType: existing ? "adjustment" : "opening",
+            quantityDelta,
+            stockBefore,
+            stockAfter: upserted.stock,
+            reason: existing ? "Ajuste por importación de inventario" : "Inventario inicial por importación",
+            createdBy: user.id,
           });
+        }
       }
     });
 
@@ -1364,6 +1474,21 @@ router.post("/orders", optionalUser, checkoutAndPaymentLimiter, async (req, res,
           orderId: newOrder.id,
         }))
       );
+      for (const productId of sortedProductIds) {
+        const product = lockedProducts.get(productId)!;
+        const quantity = requestedQuantities.get(productId)!;
+        await tx.insert(merchantInventoryMovementsTable).values({
+          merchantId: product.merchantId,
+          productId: product.id,
+          movementType: "sale",
+          quantityDelta: -quantity,
+          stockBefore: product.stock,
+          stockAfter: product.stock - quantity,
+          reason: `Reserva de pedido ${newOrder.id}`,
+          referenceId: newOrder.id,
+          createdBy: user?.id ?? null,
+        });
+      }
 
       return newOrder;
     });
@@ -1591,13 +1716,32 @@ router.post("/orders/:orderId/cancel", requireAuth, async (req, res, next) => {
 
       // Atomically restore stock in catalog
       for (const item of sortedItems) {
+        const [product] = await tx
+          .select()
+          .from(productsTable)
+          .where(eq(productsTable.id, item.productId))
+          .for("update")
+          .limit(1);
+        if (!product) continue;
+        const stockAfter = product.stock + item.quantity;
         await tx
           .update(productsTable)
           .set({
-            stock: sql`${productsTable.stock} + ${item.quantity}`,
+            stock: stockAfter,
             updatedAt: new Date(),
           })
-          .where(eq(productsTable.id, item.productId));
+          .where(and(eq(productsTable.id, item.productId), eq(productsTable.merchantId, product.merchantId)));
+        await tx.insert(merchantInventoryMovementsTable).values({
+          merchantId: product.merchantId,
+          productId: product.id,
+          movementType: "sale_reversal",
+          quantityDelta: item.quantity,
+          stockBefore: product.stock,
+          stockAfter,
+          reason: `Devolución de existencias del pedido ${orderId}`,
+          referenceId: orderId,
+          createdBy: user?.id ?? null,
+        });
       }
 
       return updated;

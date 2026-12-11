@@ -8,7 +8,14 @@
  */
 
 import { and, eq, lt, sql } from "drizzle-orm";
-import { db, orderItemsTable, ordersTable, paymentsTable, productsTable } from "@workspace/db";
+import {
+  db,
+  merchantInventoryMovementsTable,
+  orderItemsTable,
+  ordersTable,
+  paymentsTable,
+  productsTable,
+} from "@workspace/db";
 import { logger } from "../lib/logger";
 import { invalidateProductsCache } from "../lib/cache";
 
@@ -58,6 +65,7 @@ export async function expireStaleOrders(): Promise<number> {
           .select({ id: ordersTable.id, status: ordersTable.status })
           .from(ordersTable)
           .where(and(eq(ordersTable.id, order.id), eq(ordersTable.status, "pending_payment")))
+          .for("update")
           .limit(1);
 
         if (!targetOrder) {
@@ -82,12 +90,31 @@ export async function expireStaleOrders(): Promise<number> {
 
         // Atomically refund stock for each item
         for (const item of sortedItems) {
+          const [product] = await tx
+            .select()
+            .from(productsTable)
+            .where(eq(productsTable.id, item.productId))
+            .for("update")
+            .limit(1);
+          if (!product) continue;
+          const stockAfter = product.stock + item.quantity;
           await tx
             .update(productsTable)
             .set({
-              stock: sql`${productsTable.stock} + ${item.quantity}`,
+              stock: stockAfter,
+              updatedAt: new Date(),
             })
-            .where(eq(productsTable.id, item.productId));
+            .where(and(eq(productsTable.id, item.productId), eq(productsTable.merchantId, product.merchantId)));
+          await tx.insert(merchantInventoryMovementsTable).values({
+            merchantId: product.merchantId,
+            productId: product.id,
+            movementType: "sale_reversal",
+            quantityDelta: item.quantity,
+            stockBefore: product.stock,
+            stockAfter,
+            reason: `Liberación de reserva del pedido ${order.id}`,
+            referenceId: order.id,
+          });
         }
 
         cancelledCount++;

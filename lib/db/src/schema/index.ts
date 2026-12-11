@@ -18,3 +18,9 @@
 //   export type Post = typeof postsTable.$inferSelect;
 
 export * from "./marketplace";
+export * from "./merchant-customers";
+export * from "./merchant-suppliers";
+export * from "./merchant-inventory";
+export * from "./merchant-ledger";
+export * from "./merchant-pos";
+export * from "./platform-payouts";

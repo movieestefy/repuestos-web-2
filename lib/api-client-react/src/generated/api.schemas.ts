@@ -716,6 +716,933 @@ export interface UploadUrlResponse {
   metadata?: UploadUrlRequest;
 }
 
+export interface MerchantCustomerInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /** @maxLength 30 */
+  phone?: string;
+  /** @maxLength 254 */
+  email?: string;
+  /** @maxLength 40 */
+  taxId?: string;
+  /** @maxLength 300 */
+  address?: string;
+  /** @maxLength 1000 */
+  notes?: string;
+}
+
+export type MerchantCustomerUpdate = MerchantCustomerInput;
+
+export interface MerchantCustomer {
+  id: string;
+  merchantId: string;
+  name: string;
+  phone: string;
+  email: string;
+  taxId: string;
+  address: string;
+  notes: string;
+  /** @minimum 0 */
+  openBalanceUsd: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type MerchantLedgerAccountAccountType = typeof MerchantLedgerAccountAccountType[keyof typeof MerchantLedgerAccountAccountType];
+
+
+export const MerchantLedgerAccountAccountType = {
+  receivable: 'receivable',
+  payable: 'payable',
+} as const;
+
+export type MerchantLedgerAccountStatus = typeof MerchantLedgerAccountStatus[keyof typeof MerchantLedgerAccountStatus];
+
+
+export const MerchantLedgerAccountStatus = {
+  open: 'open',
+  paid: 'paid',
+} as const;
+
+export interface MerchantLedgerAccount {
+  id: string;
+  merchantId: string;
+  accountType: MerchantLedgerAccountAccountType;
+  /** @nullable */
+  customerId: string | null;
+  /** @nullable */
+  supplierId: string | null;
+  partyName: string;
+  description: string;
+  totalUsd: number;
+  paidUsd: number;
+  /** @minimum 0 */
+  balanceUsd: number;
+  /** @nullable */
+  dueDate: string | null;
+  status: MerchantLedgerAccountStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type MerchantCustomerDetail = MerchantCustomer & {
+  accounts: MerchantLedgerAccount[];
+};
+
+export interface MerchantSupplierInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /** @maxLength 30 */
+  phone?: string;
+  /** @maxLength 254 */
+  email?: string;
+  /** @maxLength 40 */
+  taxId?: string;
+  /** @maxLength 300 */
+  address?: string;
+  /** @maxLength 1000 */
+  notes?: string;
+}
+
+export type MerchantSupplierUpdate = MerchantSupplierInput;
+
+export interface MerchantSupplier {
+  id: string;
+  merchantId: string;
+  name: string;
+  phone: string;
+  email: string;
+  taxId: string;
+  address: string;
+  notes: string;
+  /** @minimum 0 */
+  openBalanceUsd: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type MerchantSupplierDetail = MerchantSupplier & {
+  accounts: MerchantLedgerAccount[];
+};
+
+export type MerchantInventoryVariantInputCondition = typeof MerchantInventoryVariantInputCondition[keyof typeof MerchantInventoryVariantInputCondition];
+
+
+export const MerchantInventoryVariantInputCondition = {
+  new: 'new',
+  used: 'used',
+  refurbished: 'refurbished',
+} as const;
+
+export interface MerchantInventoryVariantInput {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  sku: string;
+  /** @maxLength 80 */
+  brand?: string;
+  /** @maxLength 60 */
+  measure?: string;
+  /** @maxLength 40 */
+  side?: string;
+  /** @maxLength 40 */
+  size?: string;
+  /** @maxLength 40 */
+  color?: string;
+  condition?: MerchantInventoryVariantInputCondition;
+  /**
+     * @minimum 0
+     * @maximum 999999999.99
+     */
+  basePriceUsd: number;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  stock: number;
+}
+
+export type MerchantInventoryVariantUpdateCondition = typeof MerchantInventoryVariantUpdateCondition[keyof typeof MerchantInventoryVariantUpdateCondition];
+
+
+export const MerchantInventoryVariantUpdateCondition = {
+  new: 'new',
+  used: 'used',
+  refurbished: 'refurbished',
+} as const;
+
+export interface MerchantInventoryVariantUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  sku?: string;
+  /** @maxLength 80 */
+  brand?: string;
+  /** @maxLength 60 */
+  measure?: string;
+  /** @maxLength 40 */
+  side?: string;
+  /** @maxLength 40 */
+  size?: string;
+  /** @maxLength 40 */
+  color?: string;
+  condition?: MerchantInventoryVariantUpdateCondition;
+  /**
+     * @minimum 0
+     * @maximum 999999999.99
+     */
+  basePriceUsd?: number;
+  isActive?: boolean;
+}
+
+export interface MerchantInventoryVariant {
+  id: string;
+  merchantId: string;
+  productId: string;
+  sku: string;
+  brand: string;
+  measure: string;
+  side: string;
+  size: string;
+  color: string;
+  condition: string;
+  basePriceUsd: number;
+  priceUsd: number;
+  markupPercent: number;
+  stock: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type InventoryAdjustmentInputMovementType = typeof InventoryAdjustmentInputMovementType[keyof typeof InventoryAdjustmentInputMovementType];
+
+
+export const InventoryAdjustmentInputMovementType = {
+  adjustment: 'adjustment',
+  purchase: 'purchase',
+  damage: 'damage',
+} as const;
+
+export interface InventoryAdjustmentInput {
+  /** @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ */
+  productId: string;
+  /**
+     * @nullable
+     * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+     */
+  variantId?: string | null;
+  /**
+     * @minimum -1000000
+     * @maximum 1000000
+     */
+  quantityDelta: number;
+  movementType?: InventoryAdjustmentInputMovementType;
+  /**
+     * @minLength 3
+     * @maxLength 240
+     */
+  reason: string;
+}
+
+export interface InventoryMovement {
+  id: string;
+  merchantId: string;
+  productId: string;
+  /** @nullable */
+  variantId: string | null;
+  productName: string;
+  /** @nullable */
+  variantSku: string | null;
+  movementType: string;
+  quantityDelta: number;
+  stockBefore: number;
+  stockAfter: number;
+  reason: string;
+  /** @nullable */
+  referenceId: string | null;
+  createdAt: string;
+}
+
+export type InventoryAlertItemType = typeof InventoryAlertItemType[keyof typeof InventoryAlertItemType];
+
+
+export const InventoryAlertItemType = {
+  product: 'product',
+  variant: 'variant',
+} as const;
+
+export interface InventoryAlert {
+  itemType: InventoryAlertItemType;
+  productId: string;
+  /** @nullable */
+  variantId: string | null;
+  productName: string;
+  sku: string;
+  stock: number;
+  threshold: number;
+}
+
+export interface InventorySettingsInput {
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  lowStockThreshold: number;
+}
+
+export interface InventorySettings {
+  lowStockThreshold: number;
+}
+
+export type MerchantLedgerAccountInputAccountType = typeof MerchantLedgerAccountInputAccountType[keyof typeof MerchantLedgerAccountInputAccountType];
+
+
+export const MerchantLedgerAccountInputAccountType = {
+  receivable: 'receivable',
+  payable: 'payable',
+} as const;
+
+export interface MerchantLedgerAccountInput {
+  accountType: MerchantLedgerAccountInputAccountType;
+  /**
+     * @nullable
+     * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+     */
+  customerId?: string | null;
+  /**
+     * @nullable
+     * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+     */
+  supplierId?: string | null;
+  /**
+     * @minLength 3
+     * @maxLength 240
+     */
+  description: string;
+  /**
+     * @maximum 999999999.99
+     * @exclusiveMinimum 0
+     */
+  totalUsd: number;
+  /** @nullable */
+  dueDate?: string | null;
+}
+
+export interface MerchantLedgerSummary {
+  /** @minimum 0 */
+  receivablesUsd: number;
+  /** @minimum 0 */
+  payablesUsd: number;
+  /** @minimum 0 */
+  openReceivablesCount: number;
+  /** @minimum 0 */
+  openPayablesCount: number;
+}
+
+export type MerchantLedgerPaymentInputCurrency = typeof MerchantLedgerPaymentInputCurrency[keyof typeof MerchantLedgerPaymentInputCurrency];
+
+
+export const MerchantLedgerPaymentInputCurrency = {
+  USD: 'USD',
+  Bs: 'Bs',
+} as const;
+
+export type MerchantLedgerPaymentInputMethod = typeof MerchantLedgerPaymentInputMethod[keyof typeof MerchantLedgerPaymentInputMethod];
+
+
+export const MerchantLedgerPaymentInputMethod = {
+  cash_usd: 'cash_usd',
+  cash_bs: 'cash_bs',
+  mobile_payment: 'mobile_payment',
+  bank_transfer: 'bank_transfer',
+  zelle: 'zelle',
+  binance_usdt: 'binance_usdt',
+  pos: 'pos',
+  other: 'other',
+} as const;
+
+export interface MerchantLedgerPaymentInput {
+  /**
+     * @maximum 999999999999.99
+     * @exclusiveMinimum 0
+     */
+  amount: number;
+  currency: MerchantLedgerPaymentInputCurrency;
+  method?: MerchantLedgerPaymentInputMethod;
+  /** @maxLength 240 */
+  note?: string;
+}
+
+export interface MerchantLedgerPayment {
+  id: string;
+  accountId: string;
+  amountUsd: number;
+  amountBs: number;
+  exchangeRate: number;
+  method: string;
+  note: string;
+  createdAt: string;
+}
+
+export type MerchantLedgerAccountDetail = MerchantLedgerAccount & {
+  payments: MerchantLedgerPayment[];
+};
+
+export type MerchantPosSalePaymentInputCurrency = typeof MerchantPosSalePaymentInputCurrency[keyof typeof MerchantPosSalePaymentInputCurrency];
+
+
+export const MerchantPosSalePaymentInputCurrency = {
+  USD: 'USD',
+  Bs: 'Bs',
+} as const;
+
+export type MerchantPosSalePaymentInputMethod = typeof MerchantPosSalePaymentInputMethod[keyof typeof MerchantPosSalePaymentInputMethod];
+
+
+export const MerchantPosSalePaymentInputMethod = {
+  cash_usd: 'cash_usd',
+  cash_bs: 'cash_bs',
+  mobile_payment: 'mobile_payment',
+  bank_transfer: 'bank_transfer',
+  zelle: 'zelle',
+  binance_usdt: 'binance_usdt',
+  pos: 'pos',
+  other: 'other',
+} as const;
+
+export interface MerchantPosSalePaymentInput {
+  /**
+     * @maximum 999999999999.99
+     * @exclusiveMinimum 0
+     */
+  amount: number;
+  currency: MerchantPosSalePaymentInputCurrency;
+  method: MerchantPosSalePaymentInputMethod;
+  /** @maxLength 240 */
+  note?: string;
+}
+
+export type CreateMerchantPosSaleInputItemsItem = {
+  /** @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ */
+  productId: string;
+  /** @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ */
+  variantId?: string;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity: number;
+};
+
+export interface CreateMerchantPosSaleInput {
+  /** @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ */
+  customerId?: string;
+  /** @maxLength 120 */
+  customerName?: string;
+  /** @maxLength 30 */
+  customerPhone?: string;
+  /** @maxLength 500 */
+  notes?: string;
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  items: CreateMerchantPosSaleInputItemsItem[];
+  /** @maxItems 5 */
+  payments?: MerchantPosSalePaymentInput[];
+}
+
+export interface MerchantPosSaleItem {
+  id: string;
+  productId: string;
+  /** @nullable */
+  variantId: string | null;
+  productName: string;
+  sku: string;
+  quantity: number;
+  unitPriceUsd: number;
+  baseUnitPriceUsd: number;
+  subtotalUsd: number;
+  costUsd: number;
+  markupPercent: number;
+}
+
+export type MerchantPosPaymentCurrency = typeof MerchantPosPaymentCurrency[keyof typeof MerchantPosPaymentCurrency];
+
+
+export const MerchantPosPaymentCurrency = {
+  USD: 'USD',
+  Bs: 'Bs',
+} as const;
+
+export type MerchantPosPaymentMethod = typeof MerchantPosPaymentMethod[keyof typeof MerchantPosPaymentMethod];
+
+
+export const MerchantPosPaymentMethod = {
+  cash_usd: 'cash_usd',
+  cash_bs: 'cash_bs',
+  mobile_payment: 'mobile_payment',
+  bank_transfer: 'bank_transfer',
+  zelle: 'zelle',
+  binance_usdt: 'binance_usdt',
+  pos: 'pos',
+  other: 'other',
+} as const;
+
+export interface MerchantPosPayment {
+  id: string;
+  amountUsd: number;
+  amountBs: number;
+  exchangeRate: number;
+  currency: MerchantPosPaymentCurrency;
+  method: MerchantPosPaymentMethod;
+  note: string;
+  createdAt: string;
+}
+
+export type MerchantPosSaleStatus = typeof MerchantPosSaleStatus[keyof typeof MerchantPosSaleStatus];
+
+
+export const MerchantPosSaleStatus = {
+  paid: 'paid',
+  partial: 'partial',
+  unpaid: 'unpaid',
+  void: 'void',
+} as const;
+
+export interface MerchantPosSale {
+  id: string;
+  merchantId: string;
+  saleNumber: string;
+  /** @nullable */
+  customerId: string | null;
+  customerName: string;
+  customerPhone: string;
+  notes: string;
+  totalUsd: number;
+  totalBs: number;
+  amountPaidUsd: number;
+  balanceUsd: number;
+  exchangeRate: number;
+  status: MerchantPosSaleStatus;
+  /** @nullable */
+  ledgerAccountId: string | null;
+  items: MerchantPosSaleItem[];
+  payments: MerchantPosPayment[];
+  createdAt: string;
+}
+
+export interface MerchantPosSalesPage {
+  items: MerchantPosSale[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export type MerchantCashbookEntryInputEntryType = typeof MerchantCashbookEntryInputEntryType[keyof typeof MerchantCashbookEntryInputEntryType];
+
+
+export const MerchantCashbookEntryInputEntryType = {
+  expense: 'expense',
+  cash_in: 'cash_in',
+  cash_out: 'cash_out',
+} as const;
+
+export type MerchantCashbookEntryInputCurrency = typeof MerchantCashbookEntryInputCurrency[keyof typeof MerchantCashbookEntryInputCurrency];
+
+
+export const MerchantCashbookEntryInputCurrency = {
+  USD: 'USD',
+  Bs: 'Bs',
+} as const;
+
+export type MerchantCashbookEntryInputMethod = typeof MerchantCashbookEntryInputMethod[keyof typeof MerchantCashbookEntryInputMethod];
+
+
+export const MerchantCashbookEntryInputMethod = {
+  cash_usd: 'cash_usd',
+  cash_bs: 'cash_bs',
+  mobile_payment: 'mobile_payment',
+  bank_transfer: 'bank_transfer',
+  zelle: 'zelle',
+  binance_usdt: 'binance_usdt',
+  pos: 'pos',
+  other: 'other',
+} as const;
+
+export interface MerchantCashbookEntryInput {
+  entryType: MerchantCashbookEntryInputEntryType;
+  /**
+     * @maximum 999999999999.99
+     * @exclusiveMinimum 0
+     */
+  amount: number;
+  currency: MerchantCashbookEntryInputCurrency;
+  method?: MerchantCashbookEntryInputMethod;
+  /**
+     * @minLength 3
+     * @maxLength 240
+     */
+  note: string;
+}
+
+export type MerchantCashbookEntryEntryType = typeof MerchantCashbookEntryEntryType[keyof typeof MerchantCashbookEntryEntryType];
+
+
+export const MerchantCashbookEntryEntryType = {
+  sale_payment: 'sale_payment',
+  ledger_payment: 'ledger_payment',
+  expense: 'expense',
+  cash_in: 'cash_in',
+  cash_out: 'cash_out',
+} as const;
+
+export type MerchantCashbookEntryDirection = typeof MerchantCashbookEntryDirection[keyof typeof MerchantCashbookEntryDirection];
+
+
+export const MerchantCashbookEntryDirection = {
+  in: 'in',
+  out: 'out',
+} as const;
+
+export type MerchantCashbookEntryCurrency = typeof MerchantCashbookEntryCurrency[keyof typeof MerchantCashbookEntryCurrency];
+
+
+export const MerchantCashbookEntryCurrency = {
+  USD: 'USD',
+  Bs: 'Bs',
+} as const;
+
+export interface MerchantCashbookEntry {
+  id: string;
+  entryType: MerchantCashbookEntryEntryType;
+  direction: MerchantCashbookEntryDirection;
+  amountUsd: number;
+  amountBs: number;
+  exchangeRate: number;
+  currency: MerchantCashbookEntryCurrency;
+  method: string;
+  note: string;
+  /** @nullable */
+  saleId: string | null;
+  createdAt: string;
+}
+
+export interface MerchantCashbookSummary {
+  cashInUsd: number;
+  cashOutUsd: number;
+  netCashUsd: number;
+  cashInBs: number;
+  cashOutBs: number;
+  netCashBs: number;
+}
+
+export interface MerchantCashbookPage {
+  items: MerchantCashbookEntry[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  summary: MerchantCashbookSummary;
+}
+
+export interface MerchantPosReportDaily {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  date: string;
+  webSalesUsd: number;
+  counterSalesUsd: number;
+  expensesUsd: number;
+  netCashUsd: number;
+}
+
+export interface MerchantPosReport {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  startDate: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  endDate: string;
+  webSalesUsd: number;
+  counterSalesUsd: number;
+  totalSalesUsd: number;
+  grossProfitUsd: number;
+  expensesUsd: number;
+  cashInUsd: number;
+  cashOutUsd: number;
+  netCashUsd: number;
+  daily: MerchantPosReportDaily[];
+}
+
+export interface GlobalFinanceTotals {
+  gmvUsd: number;
+  gmvBs: number;
+  platformProfitUsd: number;
+  platformProfitBs: number;
+  merchantEarningsUsd: number;
+  merchantEarningsBs: number;
+  payoutsUsd: number;
+  payoutsBs: number;
+  outstandingPayoutUsd: number;
+  outstandingPayoutBs: number;
+  counterSalesUsd: number;
+  counterSalesBs: number;
+  counterGrossProfitUsd: number;
+  counterGrossProfitBs: number;
+  cashInUsd: number;
+  cashInBs: number;
+  cashOutUsd: number;
+  cashOutBs: number;
+  cashNetUsd: number;
+  cashNetBs: number;
+  inventoryCostUsd: number;
+  inventoryCostBs: number;
+  inventoryRetailUsd: number;
+  inventoryRetailBs: number;
+  inventoryMarginUsd: number;
+  inventoryMarginBs: number;
+  webOrdersCount: number;
+  counterSaleCount: number;
+  merchantCount: number;
+}
+
+export interface GlobalFinanceDaily {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  date: string;
+  gmvUsd: number;
+  gmvBs: number;
+  platformProfitUsd: number;
+  platformProfitBs: number;
+  counterSalesUsd: number;
+  counterSalesBs: number;
+  cashNetUsd: number;
+  cashNetBs: number;
+}
+
+export interface GlobalFinanceMerchant {
+  merchantId: string;
+  merchantName: string;
+  city: string;
+  isVisible: boolean;
+  gmvUsd: number;
+  gmvBs: number;
+  platformProfitUsd: number;
+  platformProfitBs: number;
+  merchantEarningsUsd: number;
+  merchantEarningsBs: number;
+  periodPayoutUsd: number;
+  periodPayoutBs: number;
+  outstandingPayoutUsd: number;
+  outstandingPayoutBs: number;
+  inventoryCostUsd: number;
+  inventoryCostBs: number;
+  inventoryRetailUsd: number;
+  inventoryRetailBs: number;
+  inventoryMarginUsd: number;
+  inventoryMarginBs: number;
+}
+
+export interface GlobalFinanceProduct {
+  productId: string;
+  productName: string;
+  merchantName: string;
+  category: string;
+  quantity: number;
+  webQuantity: number;
+  counterQuantity: number;
+  webRevenueUsd: number;
+  webRevenueBs: number;
+  counterRevenueUsd: number;
+  counterRevenueBs: number;
+}
+
+export interface GlobalFinanceRequestedProduct {
+  item: string;
+  requestCount: number;
+  openCount: number;
+  resolvedCount: number;
+}
+
+export type GlobalFinancePaymentMethodSource = typeof GlobalFinancePaymentMethodSource[keyof typeof GlobalFinancePaymentMethodSource];
+
+
+export const GlobalFinancePaymentMethodSource = {
+  web_payment: 'web_payment',
+  counter_payment: 'counter_payment',
+  merchant_payout: 'merchant_payout',
+} as const;
+
+export interface GlobalFinancePaymentMethod {
+  source: GlobalFinancePaymentMethodSource;
+  method: string;
+  label: string;
+  transactionCount: number;
+  amountUsd: number;
+  amountBs: number;
+}
+
+export interface GlobalFinanceCustomerActivity {
+  activeCustomers: number;
+  newCustomers: number;
+  returningCustomers: number;
+  partRequests: number;
+  openPartRequests: number;
+  resolvedPartRequests: number;
+}
+
+export interface GlobalFinanceSummary {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  startDate: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  endDate: string;
+  currentRate: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  currentRateDate: string;
+  /** @nullable */
+  category: string | null;
+  categories: string[];
+  totals: GlobalFinanceTotals;
+  daily: GlobalFinanceDaily[];
+  merchants: GlobalFinanceMerchant[];
+  topProducts: GlobalFinanceProduct[];
+  topRequestedProducts: GlobalFinanceRequestedProduct[];
+  paymentMethods: GlobalFinancePaymentMethod[];
+  customerActivity: GlobalFinanceCustomerActivity;
+}
+
+export type GlobalFinanceMovementMovementType = typeof GlobalFinanceMovementMovementType[keyof typeof GlobalFinanceMovementMovementType];
+
+
+export const GlobalFinanceMovementMovementType = {
+  web_sale: 'web_sale',
+  counter_sale: 'counter_sale',
+  cashbook: 'cashbook',
+  merchant_payout: 'merchant_payout',
+} as const;
+
+export type GlobalFinanceMovementCurrency = typeof GlobalFinanceMovementCurrency[keyof typeof GlobalFinanceMovementCurrency];
+
+
+export const GlobalFinanceMovementCurrency = {
+  USD: 'USD',
+  Bs: 'Bs',
+} as const;
+
+export type GlobalFinanceMovementDirection = typeof GlobalFinanceMovementDirection[keyof typeof GlobalFinanceMovementDirection];
+
+
+export const GlobalFinanceMovementDirection = {
+  in: 'in',
+  out: 'out',
+  neutral: 'neutral',
+} as const;
+
+export interface GlobalFinanceMovement {
+  id: string;
+  movementType: GlobalFinanceMovementMovementType;
+  dateTime: string;
+  merchantId: string;
+  merchantName: string;
+  /** @nullable */
+  category: string | null;
+  description: string;
+  amountUsd: number;
+  amountBs: number;
+  currency: GlobalFinanceMovementCurrency;
+  direction: GlobalFinanceMovementDirection;
+  method: string;
+  /** @nullable */
+  reference: string | null;
+}
+
+export interface GlobalFinanceMovementsPage {
+  items: GlobalFinanceMovement[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export type GlobalMerchantPayoutInputCurrency = typeof GlobalMerchantPayoutInputCurrency[keyof typeof GlobalMerchantPayoutInputCurrency];
+
+
+export const GlobalMerchantPayoutInputCurrency = {
+  USD: 'USD',
+  Bs: 'Bs',
+} as const;
+
+export type GlobalMerchantPayoutInputMethod = typeof GlobalMerchantPayoutInputMethod[keyof typeof GlobalMerchantPayoutInputMethod];
+
+
+export const GlobalMerchantPayoutInputMethod = {
+  bank_transfer: 'bank_transfer',
+  mobile_payment: 'mobile_payment',
+  zelle: 'zelle',
+  binance_usdt: 'binance_usdt',
+  cash: 'cash',
+  other: 'other',
+} as const;
+
+export interface GlobalMerchantPayoutInput {
+  /** @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ */
+  merchantId: string;
+  /**
+     * @maximum 999999999999.99
+     * @exclusiveMinimum 0
+     */
+  amount: number;
+  currency: GlobalMerchantPayoutInputCurrency;
+  method: GlobalMerchantPayoutInputMethod;
+  /**
+     * @minLength 3
+     * @maxLength 120
+     */
+  reference: string;
+  /** @maxLength 500 */
+  note?: string;
+}
+
+export type GlobalMerchantPayoutCurrency = typeof GlobalMerchantPayoutCurrency[keyof typeof GlobalMerchantPayoutCurrency];
+
+
+export const GlobalMerchantPayoutCurrency = {
+  USD: 'USD',
+  Bs: 'Bs',
+} as const;
+
+export type GlobalMerchantPayoutMethod = typeof GlobalMerchantPayoutMethod[keyof typeof GlobalMerchantPayoutMethod];
+
+
+export const GlobalMerchantPayoutMethod = {
+  bank_transfer: 'bank_transfer',
+  mobile_payment: 'mobile_payment',
+  zelle: 'zelle',
+  binance_usdt: 'binance_usdt',
+  cash: 'cash',
+  other: 'other',
+} as const;
+
+export interface GlobalMerchantPayout {
+  id: string;
+  merchantId: string;
+  merchantName: string;
+  amountUsd: number;
+  amountBs: number;
+  exchangeRate: number;
+  currency: GlobalMerchantPayoutCurrency;
+  method: GlobalMerchantPayoutMethod;
+  reference: string;
+  note: string;
+  createdAt: string;
+}
+
 export interface ErrorEnvelope {
   error: string;
 }
@@ -773,5 +1700,203 @@ page?: PageParameter;
  */
 pageSize?: PageSizeParameter;
 status?: PaymentStatus;
+};
+
+export type ListMerchantProductsParams = {
+/**
+ * @maxLength 100
+ */
+search?: SearchParameter;
+/**
+ * @minimum 1
+ */
+page?: PageParameter;
+/**
+ * @minimum 1
+ * @maximum 50
+ */
+pageSize?: PageSizeParameter;
+};
+
+export type ListMerchantInventoryMovementsParams = {
+/**
+ * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+ */
+productId?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+};
+
+export type ListMerchantLedgerAccountsParams = {
+accountType?: ListMerchantLedgerAccountsAccountType;
+};
+
+export type ListMerchantLedgerAccountsAccountType = typeof ListMerchantLedgerAccountsAccountType[keyof typeof ListMerchantLedgerAccountsAccountType];
+
+
+export const ListMerchantLedgerAccountsAccountType = {
+  receivable: 'receivable',
+  payable: 'payable',
+} as const;
+
+export type ListMerchantPosSalesParams = {
+/**
+ * @maxLength 100
+ */
+search?: SearchParameter;
+/**
+ * @minimum 1
+ */
+page?: PageParameter;
+/**
+ * @minimum 1
+ * @maximum 50
+ */
+pageSize?: PageSizeParameter;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+startDate?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+endDate?: string;
+status?: ListMerchantPosSalesStatus;
+};
+
+export type ListMerchantPosSalesStatus = typeof ListMerchantPosSalesStatus[keyof typeof ListMerchantPosSalesStatus];
+
+
+export const ListMerchantPosSalesStatus = {
+  paid: 'paid',
+  partial: 'partial',
+  unpaid: 'unpaid',
+  void: 'void',
+} as const;
+
+export type ListMerchantCashbookEntriesParams = {
+/**
+ * @minimum 1
+ */
+page?: PageParameter;
+/**
+ * @minimum 1
+ * @maximum 50
+ */
+pageSize?: PageSizeParameter;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+startDate?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+endDate?: string;
+};
+
+export type GetMerchantPosReportParams = {
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+startDate?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+endDate?: string;
+};
+
+export type ExportMerchantPosReportCsvParams = {
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+startDate?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+endDate?: string;
+};
+
+export type GetGlobalFinanceSummaryParams = {
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+startDate?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+endDate?: string;
+/**
+ * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+ */
+merchantId?: string;
+/**
+ * @minLength 1
+ * @maxLength 80
+ */
+category?: string;
+};
+
+export type ListGlobalFinanceMovementsParams = {
+/**
+ * @minimum 1
+ * @maximum 200
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+startDate?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+endDate?: string;
+/**
+ * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+ */
+merchantId?: string;
+/**
+ * @minLength 1
+ * @maxLength 80
+ */
+category?: string;
+movementType?: ListGlobalFinanceMovementsMovementType;
+};
+
+export type ListGlobalFinanceMovementsMovementType = typeof ListGlobalFinanceMovementsMovementType[keyof typeof ListGlobalFinanceMovementsMovementType];
+
+
+export const ListGlobalFinanceMovementsMovementType = {
+  web_sale: 'web_sale',
+  counter_sale: 'counter_sale',
+  cashbook: 'cashbook',
+  merchant_payout: 'merchant_payout',
+} as const;
+
+export type ExportGlobalFinanceCsvParams = {
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+startDate?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+endDate?: string;
+/**
+ * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+ */
+merchantId?: string;
+/**
+ * @minLength 1
+ * @maxLength 80
+ */
+category?: string;
 };
 

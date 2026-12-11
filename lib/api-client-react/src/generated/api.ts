@@ -21,6 +21,7 @@ import type {
 
 import type {
   AdminUser,
+  CreateMerchantPosSaleInput,
   CurrentUser,
   DashboardSummary,
   DeliveryLocation,
@@ -29,10 +30,50 @@ import type {
   ErrorEnvelope,
   ExchangeRate,
   ExchangeRateInput,
+  ExportGlobalFinanceCsvParams,
+  ExportMerchantPosReportCsvParams,
+  GetGlobalFinanceSummaryParams,
+  GetMerchantPosReportParams,
+  GlobalFinanceMovementsPage,
+  GlobalFinanceSummary,
+  GlobalMerchantPayout,
+  GlobalMerchantPayoutInput,
   HealthStatus,
+  InventoryAdjustmentInput,
+  InventoryAlert,
+  InventoryMovement,
+  InventorySettings,
+  InventorySettingsInput,
+  ListGlobalFinanceMovementsParams,
+  ListMerchantCashbookEntriesParams,
+  ListMerchantInventoryMovementsParams,
+  ListMerchantLedgerAccountsParams,
+  ListMerchantPosSalesParams,
+  ListMerchantProductsParams,
   ListOrdersParams,
   ListPaymentsParams,
   ListProductsParams,
+  MerchantCashbookEntry,
+  MerchantCashbookEntryInput,
+  MerchantCashbookPage,
+  MerchantCustomer,
+  MerchantCustomerDetail,
+  MerchantCustomerInput,
+  MerchantInventoryVariant,
+  MerchantInventoryVariantInput,
+  MerchantInventoryVariantUpdate,
+  MerchantLedgerAccount,
+  MerchantLedgerAccountDetail,
+  MerchantLedgerAccountInput,
+  MerchantLedgerPaymentInput,
+  MerchantLedgerSummary,
+  MerchantPosReport,
+  MerchantPosSale,
+  MerchantPosSalePaymentInput,
+  MerchantPosSalesPage,
+  MerchantSupplier,
+  MerchantSupplierDetail,
+  MerchantSupplierInput,
   Order,
   OrderInput,
   OrderPage,
@@ -2598,6 +2639,2854 @@ export const useImportProducts = <TError = ErrorType<void>,
       > => {
       return useMutation(getImportProductsMutationOptions(options));
     }
+
+export const getListMerchantCustomersUrl = () => {
+
+
+
+
+  return `/api/merchant/customers`
+}
+
+/**
+ * @summary List customers owned by the authenticated merchant
+ */
+export const listMerchantCustomers = async ( options?: Parameters<typeof customFetch>[1]): Promise<MerchantCustomer[]> => {
+
+  return customFetch<MerchantCustomer[]>(getListMerchantCustomersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMerchantCustomersQueryKey = () => {
+    return [
+    `/api/merchant/customers`
+    ] as const;
+    }
+
+
+export const getListMerchantCustomersQueryOptions = <TData = Awaited<ReturnType<typeof listMerchantCustomers>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantCustomers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMerchantCustomersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMerchantCustomers>>> = ({ signal }) => listMerchantCustomers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMerchantCustomers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMerchantCustomersQueryResult = NonNullable<Awaited<ReturnType<typeof listMerchantCustomers>>>
+export type ListMerchantCustomersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List customers owned by the authenticated merchant
+ */
+
+export function useListMerchantCustomers<TData = Awaited<ReturnType<typeof listMerchantCustomers>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantCustomers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMerchantCustomersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateMerchantCustomerUrl = () => {
+
+
+
+
+  return `/api/merchant/customers`
+}
+
+/**
+ * @summary Create a merchant customer
+ */
+export const createMerchantCustomer = async (merchantCustomerInput: MerchantCustomerInput, options?: Parameters<typeof customFetch>[1]): Promise<MerchantCustomer> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MerchantCustomer>(getCreateMerchantCustomerUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(merchantCustomerInput)
+  }
+);}
+
+
+
+
+
+export const getCreateMerchantCustomerMutationKey = () => ['createMerchantCustomer'] as const;
+
+export const getCreateMerchantCustomerMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMerchantCustomer>>, TError,CreateMerchantCustomerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMerchantCustomer>>, TError,CreateMerchantCustomerMutationVariables, TContext> => {
+
+const mutationKey = getCreateMerchantCustomerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMerchantCustomer>>, CreateMerchantCustomerMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createMerchantCustomer(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMerchantCustomerMutationResult = NonNullable<Awaited<ReturnType<typeof createMerchantCustomer>>>
+    export type CreateMerchantCustomerMutationBody = BodyType<MerchantCustomerInput>
+    export type CreateMerchantCustomerMutationError = ErrorType<unknown>
+    export type CreateMerchantCustomerMutationVariables = {data: BodyType<MerchantCustomerInput>}
+
+    /**
+ * @summary Create a merchant customer
+ */
+export const useCreateMerchantCustomer = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMerchantCustomer>>, TError,CreateMerchantCustomerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createMerchantCustomer>>,
+        TError,
+        CreateMerchantCustomerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateMerchantCustomerMutationOptions(options));
+    }
+
+export const getListMerchantProductsUrl = (params?: ListMerchantProductsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/merchant/products?${stringifiedParams}` : `/api/merchant/products`
+}
+
+/**
+ * @summary List all products owned by the authenticated merchant
+ */
+export const listMerchantProducts = async (params?: ListMerchantProductsParams, options?: Parameters<typeof customFetch>[1]): Promise<ProductPage> => {
+
+  return customFetch<ProductPage>(getListMerchantProductsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMerchantProductsQueryKey = (params?: ListMerchantProductsParams,) => {
+    return [
+    `/api/merchant/products`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListMerchantProductsQueryOptions = <TData = Awaited<ReturnType<typeof listMerchantProducts>>, TError = ErrorType<unknown>>(params?: ListMerchantProductsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantProducts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMerchantProductsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMerchantProducts>>> = ({ signal }) => listMerchantProducts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMerchantProducts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMerchantProductsQueryResult = NonNullable<Awaited<ReturnType<typeof listMerchantProducts>>>
+export type ListMerchantProductsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all products owned by the authenticated merchant
+ */
+
+export function useListMerchantProducts<TData = Awaited<ReturnType<typeof listMerchantProducts>>, TError = ErrorType<unknown>>(
+ params?: ListMerchantProductsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantProducts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMerchantProductsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMerchantCustomerUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/merchant/customers/${customerId}`
+}
+
+/**
+ * @summary Get a merchant customer and account history
+ */
+export const getMerchantCustomer = async (customerId: string, options?: Parameters<typeof customFetch>[1]): Promise<MerchantCustomerDetail> => {
+
+  return customFetch<MerchantCustomerDetail>(getGetMerchantCustomerUrl(customerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMerchantCustomerQueryKey = (customerId: string,) => {
+    return [
+    `/api/merchant/customers/${customerId}`
+    ] as const;
+    }
+
+
+export const getGetMerchantCustomerQueryOptions = <TData = Awaited<ReturnType<typeof getMerchantCustomer>>, TError = ErrorType<void>>(customerId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantCustomer>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMerchantCustomerQueryKey(customerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMerchantCustomer>>> = ({ signal }) => getMerchantCustomer(customerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: customerId !== null && customerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMerchantCustomer>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMerchantCustomerQueryResult = NonNullable<Awaited<ReturnType<typeof getMerchantCustomer>>>
+export type GetMerchantCustomerQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a merchant customer and account history
+ */
+
+export function useGetMerchantCustomer<TData = Awaited<ReturnType<typeof getMerchantCustomer>>, TError = ErrorType<void>>(
+ customerId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantCustomer>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMerchantCustomerQueryOptions(customerId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateMerchantCustomerUrl = (customerId: string,) => {
+
+
+
+
+  return `/api/merchant/customers/${customerId}`
+}
+
+/**
+ * @summary Update a merchant customer
+ */
+export const updateMerchantCustomer = async (customerId: string,
+    merchantCustomerInput: MerchantCustomerInput, options?: Parameters<typeof customFetch>[1]): Promise<MerchantCustomer> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MerchantCustomer>(getUpdateMerchantCustomerUrl(customerId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(merchantCustomerInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateMerchantCustomerMutationKey = () => ['updateMerchantCustomer'] as const;
+
+export const getUpdateMerchantCustomerMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMerchantCustomer>>, TError,UpdateMerchantCustomerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMerchantCustomer>>, TError,UpdateMerchantCustomerMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMerchantCustomerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMerchantCustomer>>, UpdateMerchantCustomerMutationVariables> = (props) => {
+          const {customerId,data} = props ?? {};
+
+          return  updateMerchantCustomer(customerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMerchantCustomerMutationResult = NonNullable<Awaited<ReturnType<typeof updateMerchantCustomer>>>
+    export type UpdateMerchantCustomerMutationBody = BodyType<MerchantCustomerInput>
+    export type UpdateMerchantCustomerMutationError = ErrorType<void>
+    export type UpdateMerchantCustomerMutationVariables = {customerId: string;data: BodyType<MerchantCustomerInput>}
+
+    /**
+ * @summary Update a merchant customer
+ */
+export const useUpdateMerchantCustomer = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMerchantCustomer>>, TError,UpdateMerchantCustomerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateMerchantCustomer>>,
+        TError,
+        UpdateMerchantCustomerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMerchantCustomerMutationOptions(options));
+    }
+
+export const getListMerchantSuppliersUrl = () => {
+
+
+
+
+  return `/api/merchant/suppliers`
+}
+
+/**
+ * @summary List suppliers owned by the authenticated merchant
+ */
+export const listMerchantSuppliers = async ( options?: Parameters<typeof customFetch>[1]): Promise<MerchantSupplier[]> => {
+
+  return customFetch<MerchantSupplier[]>(getListMerchantSuppliersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMerchantSuppliersQueryKey = () => {
+    return [
+    `/api/merchant/suppliers`
+    ] as const;
+    }
+
+
+export const getListMerchantSuppliersQueryOptions = <TData = Awaited<ReturnType<typeof listMerchantSuppliers>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantSuppliers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMerchantSuppliersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMerchantSuppliers>>> = ({ signal }) => listMerchantSuppliers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMerchantSuppliers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMerchantSuppliersQueryResult = NonNullable<Awaited<ReturnType<typeof listMerchantSuppliers>>>
+export type ListMerchantSuppliersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List suppliers owned by the authenticated merchant
+ */
+
+export function useListMerchantSuppliers<TData = Awaited<ReturnType<typeof listMerchantSuppliers>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantSuppliers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMerchantSuppliersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateMerchantSupplierUrl = () => {
+
+
+
+
+  return `/api/merchant/suppliers`
+}
+
+/**
+ * @summary Create a merchant supplier
+ */
+export const createMerchantSupplier = async (merchantSupplierInput: MerchantSupplierInput, options?: Parameters<typeof customFetch>[1]): Promise<MerchantSupplier> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MerchantSupplier>(getCreateMerchantSupplierUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(merchantSupplierInput)
+  }
+);}
+
+
+
+
+
+export const getCreateMerchantSupplierMutationKey = () => ['createMerchantSupplier'] as const;
+
+export const getCreateMerchantSupplierMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMerchantSupplier>>, TError,CreateMerchantSupplierMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMerchantSupplier>>, TError,CreateMerchantSupplierMutationVariables, TContext> => {
+
+const mutationKey = getCreateMerchantSupplierMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMerchantSupplier>>, CreateMerchantSupplierMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createMerchantSupplier(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMerchantSupplierMutationResult = NonNullable<Awaited<ReturnType<typeof createMerchantSupplier>>>
+    export type CreateMerchantSupplierMutationBody = BodyType<MerchantSupplierInput>
+    export type CreateMerchantSupplierMutationError = ErrorType<unknown>
+    export type CreateMerchantSupplierMutationVariables = {data: BodyType<MerchantSupplierInput>}
+
+    /**
+ * @summary Create a merchant supplier
+ */
+export const useCreateMerchantSupplier = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMerchantSupplier>>, TError,CreateMerchantSupplierMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createMerchantSupplier>>,
+        TError,
+        CreateMerchantSupplierMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateMerchantSupplierMutationOptions(options));
+    }
+
+export const getGetMerchantSupplierUrl = (supplierId: string,) => {
+
+
+
+
+  return `/api/merchant/suppliers/${supplierId}`
+}
+
+/**
+ * @summary Get a merchant supplier and account history
+ */
+export const getMerchantSupplier = async (supplierId: string, options?: Parameters<typeof customFetch>[1]): Promise<MerchantSupplierDetail> => {
+
+  return customFetch<MerchantSupplierDetail>(getGetMerchantSupplierUrl(supplierId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMerchantSupplierQueryKey = (supplierId: string,) => {
+    return [
+    `/api/merchant/suppliers/${supplierId}`
+    ] as const;
+    }
+
+
+export const getGetMerchantSupplierQueryOptions = <TData = Awaited<ReturnType<typeof getMerchantSupplier>>, TError = ErrorType<void>>(supplierId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantSupplier>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMerchantSupplierQueryKey(supplierId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMerchantSupplier>>> = ({ signal }) => getMerchantSupplier(supplierId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: supplierId !== null && supplierId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMerchantSupplier>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMerchantSupplierQueryResult = NonNullable<Awaited<ReturnType<typeof getMerchantSupplier>>>
+export type GetMerchantSupplierQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a merchant supplier and account history
+ */
+
+export function useGetMerchantSupplier<TData = Awaited<ReturnType<typeof getMerchantSupplier>>, TError = ErrorType<void>>(
+ supplierId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantSupplier>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMerchantSupplierQueryOptions(supplierId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateMerchantSupplierUrl = (supplierId: string,) => {
+
+
+
+
+  return `/api/merchant/suppliers/${supplierId}`
+}
+
+/**
+ * @summary Update a merchant supplier
+ */
+export const updateMerchantSupplier = async (supplierId: string,
+    merchantSupplierInput: MerchantSupplierInput, options?: Parameters<typeof customFetch>[1]): Promise<MerchantSupplier> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MerchantSupplier>(getUpdateMerchantSupplierUrl(supplierId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(merchantSupplierInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateMerchantSupplierMutationKey = () => ['updateMerchantSupplier'] as const;
+
+export const getUpdateMerchantSupplierMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMerchantSupplier>>, TError,UpdateMerchantSupplierMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMerchantSupplier>>, TError,UpdateMerchantSupplierMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMerchantSupplierMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMerchantSupplier>>, UpdateMerchantSupplierMutationVariables> = (props) => {
+          const {supplierId,data} = props ?? {};
+
+          return  updateMerchantSupplier(supplierId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMerchantSupplierMutationResult = NonNullable<Awaited<ReturnType<typeof updateMerchantSupplier>>>
+    export type UpdateMerchantSupplierMutationBody = BodyType<MerchantSupplierInput>
+    export type UpdateMerchantSupplierMutationError = ErrorType<void>
+    export type UpdateMerchantSupplierMutationVariables = {supplierId: string;data: BodyType<MerchantSupplierInput>}
+
+    /**
+ * @summary Update a merchant supplier
+ */
+export const useUpdateMerchantSupplier = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMerchantSupplier>>, TError,UpdateMerchantSupplierMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateMerchantSupplier>>,
+        TError,
+        UpdateMerchantSupplierMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMerchantSupplierMutationOptions(options));
+    }
+
+export const getListMerchantProductVariantsUrl = (productId: string,) => {
+
+
+
+
+  return `/api/merchant/products/${productId}/variants`
+}
+
+/**
+ * @summary List variants for an owned product
+ */
+export const listMerchantProductVariants = async (productId: string, options?: Parameters<typeof customFetch>[1]): Promise<MerchantInventoryVariant[]> => {
+
+  return customFetch<MerchantInventoryVariant[]>(getListMerchantProductVariantsUrl(productId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMerchantProductVariantsQueryKey = (productId: string,) => {
+    return [
+    `/api/merchant/products/${productId}/variants`
+    ] as const;
+    }
+
+
+export const getListMerchantProductVariantsQueryOptions = <TData = Awaited<ReturnType<typeof listMerchantProductVariants>>, TError = ErrorType<void>>(productId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantProductVariants>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMerchantProductVariantsQueryKey(productId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMerchantProductVariants>>> = ({ signal }) => listMerchantProductVariants(productId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: productId !== null && productId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMerchantProductVariants>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMerchantProductVariantsQueryResult = NonNullable<Awaited<ReturnType<typeof listMerchantProductVariants>>>
+export type ListMerchantProductVariantsQueryError = ErrorType<void>
+
+
+/**
+ * @summary List variants for an owned product
+ */
+
+export function useListMerchantProductVariants<TData = Awaited<ReturnType<typeof listMerchantProductVariants>>, TError = ErrorType<void>>(
+ productId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantProductVariants>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMerchantProductVariantsQueryOptions(productId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateMerchantProductVariantUrl = (productId: string,) => {
+
+
+
+
+  return `/api/merchant/products/${productId}/variants`
+}
+
+/**
+ * @summary Add an inventory variant to an owned product
+ */
+export const createMerchantProductVariant = async (productId: string,
+    merchantInventoryVariantInput: MerchantInventoryVariantInput, options?: Parameters<typeof customFetch>[1]): Promise<MerchantInventoryVariant> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MerchantInventoryVariant>(getCreateMerchantProductVariantUrl(productId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(merchantInventoryVariantInput)
+  }
+);}
+
+
+
+
+
+export const getCreateMerchantProductVariantMutationKey = () => ['createMerchantProductVariant'] as const;
+
+export const getCreateMerchantProductVariantMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMerchantProductVariant>>, TError,CreateMerchantProductVariantMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMerchantProductVariant>>, TError,CreateMerchantProductVariantMutationVariables, TContext> => {
+
+const mutationKey = getCreateMerchantProductVariantMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMerchantProductVariant>>, CreateMerchantProductVariantMutationVariables> = (props) => {
+          const {productId,data} = props ?? {};
+
+          return  createMerchantProductVariant(productId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMerchantProductVariantMutationResult = NonNullable<Awaited<ReturnType<typeof createMerchantProductVariant>>>
+    export type CreateMerchantProductVariantMutationBody = BodyType<MerchantInventoryVariantInput>
+    export type CreateMerchantProductVariantMutationError = ErrorType<unknown>
+    export type CreateMerchantProductVariantMutationVariables = {productId: string;data: BodyType<MerchantInventoryVariantInput>}
+
+    /**
+ * @summary Add an inventory variant to an owned product
+ */
+export const useCreateMerchantProductVariant = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMerchantProductVariant>>, TError,CreateMerchantProductVariantMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createMerchantProductVariant>>,
+        TError,
+        CreateMerchantProductVariantMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateMerchantProductVariantMutationOptions(options));
+    }
+
+export const getUpdateMerchantInventoryVariantUrl = (variantId: string,) => {
+
+
+
+
+  return `/api/merchant/inventory/variants/${variantId}`
+}
+
+/**
+ * @summary Update variant details without changing stock
+ */
+export const updateMerchantInventoryVariant = async (variantId: string,
+    merchantInventoryVariantUpdate: MerchantInventoryVariantUpdate, options?: Parameters<typeof customFetch>[1]): Promise<MerchantInventoryVariant> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MerchantInventoryVariant>(getUpdateMerchantInventoryVariantUrl(variantId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(merchantInventoryVariantUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateMerchantInventoryVariantMutationKey = () => ['updateMerchantInventoryVariant'] as const;
+
+export const getUpdateMerchantInventoryVariantMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMerchantInventoryVariant>>, TError,UpdateMerchantInventoryVariantMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMerchantInventoryVariant>>, TError,UpdateMerchantInventoryVariantMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMerchantInventoryVariantMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMerchantInventoryVariant>>, UpdateMerchantInventoryVariantMutationVariables> = (props) => {
+          const {variantId,data} = props ?? {};
+
+          return  updateMerchantInventoryVariant(variantId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMerchantInventoryVariantMutationResult = NonNullable<Awaited<ReturnType<typeof updateMerchantInventoryVariant>>>
+    export type UpdateMerchantInventoryVariantMutationBody = BodyType<MerchantInventoryVariantUpdate>
+    export type UpdateMerchantInventoryVariantMutationError = ErrorType<void>
+    export type UpdateMerchantInventoryVariantMutationVariables = {variantId: string;data: BodyType<MerchantInventoryVariantUpdate>}
+
+    /**
+ * @summary Update variant details without changing stock
+ */
+export const useUpdateMerchantInventoryVariant = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMerchantInventoryVariant>>, TError,UpdateMerchantInventoryVariantMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateMerchantInventoryVariant>>,
+        TError,
+        UpdateMerchantInventoryVariantMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMerchantInventoryVariantMutationOptions(options));
+    }
+
+export const getAdjustMerchantInventoryUrl = () => {
+
+
+
+
+  return `/api/merchant/inventory/adjustments`
+}
+
+/**
+ * @summary Apply a stock movement to an owned inventory item
+ */
+export const adjustMerchantInventory = async (inventoryAdjustmentInput: InventoryAdjustmentInput, options?: Parameters<typeof customFetch>[1]): Promise<InventoryMovement> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<InventoryMovement>(getAdjustMerchantInventoryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(inventoryAdjustmentInput)
+  }
+);}
+
+
+
+
+
+export const getAdjustMerchantInventoryMutationKey = () => ['adjustMerchantInventory'] as const;
+
+export const getAdjustMerchantInventoryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adjustMerchantInventory>>, TError,AdjustMerchantInventoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adjustMerchantInventory>>, TError,AdjustMerchantInventoryMutationVariables, TContext> => {
+
+const mutationKey = getAdjustMerchantInventoryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adjustMerchantInventory>>, AdjustMerchantInventoryMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  adjustMerchantInventory(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdjustMerchantInventoryMutationResult = NonNullable<Awaited<ReturnType<typeof adjustMerchantInventory>>>
+    export type AdjustMerchantInventoryMutationBody = BodyType<InventoryAdjustmentInput>
+    export type AdjustMerchantInventoryMutationError = ErrorType<void>
+    export type AdjustMerchantInventoryMutationVariables = {data: BodyType<InventoryAdjustmentInput>}
+
+    /**
+ * @summary Apply a stock movement to an owned inventory item
+ */
+export const useAdjustMerchantInventory = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adjustMerchantInventory>>, TError,AdjustMerchantInventoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adjustMerchantInventory>>,
+        TError,
+        AdjustMerchantInventoryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdjustMerchantInventoryMutationOptions(options));
+    }
+
+export const getListMerchantInventoryMovementsUrl = (params?: ListMerchantInventoryMovementsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/merchant/inventory/movements?${stringifiedParams}` : `/api/merchant/inventory/movements`
+}
+
+/**
+ * @summary List inventory movement history for the authenticated merchant
+ */
+export const listMerchantInventoryMovements = async (params?: ListMerchantInventoryMovementsParams, options?: Parameters<typeof customFetch>[1]): Promise<InventoryMovement[]> => {
+
+  return customFetch<InventoryMovement[]>(getListMerchantInventoryMovementsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMerchantInventoryMovementsQueryKey = (params?: ListMerchantInventoryMovementsParams,) => {
+    return [
+    `/api/merchant/inventory/movements`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListMerchantInventoryMovementsQueryOptions = <TData = Awaited<ReturnType<typeof listMerchantInventoryMovements>>, TError = ErrorType<unknown>>(params?: ListMerchantInventoryMovementsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantInventoryMovements>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMerchantInventoryMovementsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMerchantInventoryMovements>>> = ({ signal }) => listMerchantInventoryMovements(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMerchantInventoryMovements>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMerchantInventoryMovementsQueryResult = NonNullable<Awaited<ReturnType<typeof listMerchantInventoryMovements>>>
+export type ListMerchantInventoryMovementsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List inventory movement history for the authenticated merchant
+ */
+
+export function useListMerchantInventoryMovements<TData = Awaited<ReturnType<typeof listMerchantInventoryMovements>>, TError = ErrorType<unknown>>(
+ params?: ListMerchantInventoryMovementsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantInventoryMovements>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMerchantInventoryMovementsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListMerchantInventoryAlertsUrl = () => {
+
+
+
+
+  return `/api/merchant/inventory/alerts`
+}
+
+/**
+ * @summary List items at or below the configured low-stock threshold
+ */
+export const listMerchantInventoryAlerts = async ( options?: Parameters<typeof customFetch>[1]): Promise<InventoryAlert[]> => {
+
+  return customFetch<InventoryAlert[]>(getListMerchantInventoryAlertsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMerchantInventoryAlertsQueryKey = () => {
+    return [
+    `/api/merchant/inventory/alerts`
+    ] as const;
+    }
+
+
+export const getListMerchantInventoryAlertsQueryOptions = <TData = Awaited<ReturnType<typeof listMerchantInventoryAlerts>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantInventoryAlerts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMerchantInventoryAlertsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMerchantInventoryAlerts>>> = ({ signal }) => listMerchantInventoryAlerts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMerchantInventoryAlerts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMerchantInventoryAlertsQueryResult = NonNullable<Awaited<ReturnType<typeof listMerchantInventoryAlerts>>>
+export type ListMerchantInventoryAlertsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List items at or below the configured low-stock threshold
+ */
+
+export function useListMerchantInventoryAlerts<TData = Awaited<ReturnType<typeof listMerchantInventoryAlerts>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantInventoryAlerts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMerchantInventoryAlertsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMerchantInventorySettingsUrl = () => {
+
+
+
+
+  return `/api/merchant/inventory/settings`
+}
+
+/**
+ * @summary Get the low-stock threshold configured for the merchant
+ */
+export const getMerchantInventorySettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<InventorySettings> => {
+
+  return customFetch<InventorySettings>(getGetMerchantInventorySettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMerchantInventorySettingsQueryKey = () => {
+    return [
+    `/api/merchant/inventory/settings`
+    ] as const;
+    }
+
+
+export const getGetMerchantInventorySettingsQueryOptions = <TData = Awaited<ReturnType<typeof getMerchantInventorySettings>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantInventorySettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMerchantInventorySettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMerchantInventorySettings>>> = ({ signal }) => getMerchantInventorySettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMerchantInventorySettings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMerchantInventorySettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getMerchantInventorySettings>>>
+export type GetMerchantInventorySettingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the low-stock threshold configured for the merchant
+ */
+
+export function useGetMerchantInventorySettings<TData = Awaited<ReturnType<typeof getMerchantInventorySettings>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantInventorySettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMerchantInventorySettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateMerchantInventorySettingsUrl = () => {
+
+
+
+
+  return `/api/merchant/inventory/settings`
+}
+
+/**
+ * @summary Set the merchant-wide low-stock alert threshold
+ */
+export const updateMerchantInventorySettings = async (inventorySettingsInput: InventorySettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<InventorySettings> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<InventorySettings>(getUpdateMerchantInventorySettingsUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(inventorySettingsInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateMerchantInventorySettingsMutationKey = () => ['updateMerchantInventorySettings'] as const;
+
+export const getUpdateMerchantInventorySettingsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMerchantInventorySettings>>, TError,UpdateMerchantInventorySettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMerchantInventorySettings>>, TError,UpdateMerchantInventorySettingsMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMerchantInventorySettingsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMerchantInventorySettings>>, UpdateMerchantInventorySettingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateMerchantInventorySettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMerchantInventorySettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateMerchantInventorySettings>>>
+    export type UpdateMerchantInventorySettingsMutationBody = BodyType<InventorySettingsInput>
+    export type UpdateMerchantInventorySettingsMutationError = ErrorType<unknown>
+    export type UpdateMerchantInventorySettingsMutationVariables = {data: BodyType<InventorySettingsInput>}
+
+    /**
+ * @summary Set the merchant-wide low-stock alert threshold
+ */
+export const useUpdateMerchantInventorySettings = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMerchantInventorySettings>>, TError,UpdateMerchantInventorySettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateMerchantInventorySettings>>,
+        TError,
+        UpdateMerchantInventorySettingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMerchantInventorySettingsMutationOptions(options));
+    }
+
+export const getListMerchantLedgerAccountsUrl = (params?: ListMerchantLedgerAccountsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/merchant/ledger/accounts?${stringifiedParams}` : `/api/merchant/ledger/accounts`
+}
+
+/**
+ * @summary List merchant receivables and payables
+ */
+export const listMerchantLedgerAccounts = async (params?: ListMerchantLedgerAccountsParams, options?: Parameters<typeof customFetch>[1]): Promise<MerchantLedgerAccount[]> => {
+
+  return customFetch<MerchantLedgerAccount[]>(getListMerchantLedgerAccountsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMerchantLedgerAccountsQueryKey = (params?: ListMerchantLedgerAccountsParams,) => {
+    return [
+    `/api/merchant/ledger/accounts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListMerchantLedgerAccountsQueryOptions = <TData = Awaited<ReturnType<typeof listMerchantLedgerAccounts>>, TError = ErrorType<unknown>>(params?: ListMerchantLedgerAccountsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantLedgerAccounts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMerchantLedgerAccountsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMerchantLedgerAccounts>>> = ({ signal }) => listMerchantLedgerAccounts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMerchantLedgerAccounts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMerchantLedgerAccountsQueryResult = NonNullable<Awaited<ReturnType<typeof listMerchantLedgerAccounts>>>
+export type ListMerchantLedgerAccountsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List merchant receivables and payables
+ */
+
+export function useListMerchantLedgerAccounts<TData = Awaited<ReturnType<typeof listMerchantLedgerAccounts>>, TError = ErrorType<unknown>>(
+ params?: ListMerchantLedgerAccountsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantLedgerAccounts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMerchantLedgerAccountsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateMerchantLedgerAccountUrl = () => {
+
+
+
+
+  return `/api/merchant/ledger/accounts`
+}
+
+/**
+ * @summary Open an account receivable or payable
+ */
+export const createMerchantLedgerAccount = async (merchantLedgerAccountInput: MerchantLedgerAccountInput, options?: Parameters<typeof customFetch>[1]): Promise<MerchantLedgerAccount> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MerchantLedgerAccount>(getCreateMerchantLedgerAccountUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(merchantLedgerAccountInput)
+  }
+);}
+
+
+
+
+
+export const getCreateMerchantLedgerAccountMutationKey = () => ['createMerchantLedgerAccount'] as const;
+
+export const getCreateMerchantLedgerAccountMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMerchantLedgerAccount>>, TError,CreateMerchantLedgerAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMerchantLedgerAccount>>, TError,CreateMerchantLedgerAccountMutationVariables, TContext> => {
+
+const mutationKey = getCreateMerchantLedgerAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMerchantLedgerAccount>>, CreateMerchantLedgerAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createMerchantLedgerAccount(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMerchantLedgerAccountMutationResult = NonNullable<Awaited<ReturnType<typeof createMerchantLedgerAccount>>>
+    export type CreateMerchantLedgerAccountMutationBody = BodyType<MerchantLedgerAccountInput>
+    export type CreateMerchantLedgerAccountMutationError = ErrorType<unknown>
+    export type CreateMerchantLedgerAccountMutationVariables = {data: BodyType<MerchantLedgerAccountInput>}
+
+    /**
+ * @summary Open an account receivable or payable
+ */
+export const useCreateMerchantLedgerAccount = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMerchantLedgerAccount>>, TError,CreateMerchantLedgerAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createMerchantLedgerAccount>>,
+        TError,
+        CreateMerchantLedgerAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateMerchantLedgerAccountMutationOptions(options));
+    }
+
+export const getGetMerchantLedgerSummaryUrl = () => {
+
+
+
+
+  return `/api/merchant/ledger/summary`
+}
+
+/**
+ * @summary Get server-calculated open receivable and payable totals
+ */
+export const getMerchantLedgerSummary = async ( options?: Parameters<typeof customFetch>[1]): Promise<MerchantLedgerSummary> => {
+
+  return customFetch<MerchantLedgerSummary>(getGetMerchantLedgerSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMerchantLedgerSummaryQueryKey = () => {
+    return [
+    `/api/merchant/ledger/summary`
+    ] as const;
+    }
+
+
+export const getGetMerchantLedgerSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getMerchantLedgerSummary>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantLedgerSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMerchantLedgerSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMerchantLedgerSummary>>> = ({ signal }) => getMerchantLedgerSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMerchantLedgerSummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMerchantLedgerSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getMerchantLedgerSummary>>>
+export type GetMerchantLedgerSummaryQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get server-calculated open receivable and payable totals
+ */
+
+export function useGetMerchantLedgerSummary<TData = Awaited<ReturnType<typeof getMerchantLedgerSummary>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantLedgerSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMerchantLedgerSummaryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMerchantLedgerAccountUrl = (accountId: string,) => {
+
+
+
+
+  return `/api/merchant/ledger/accounts/${accountId}`
+}
+
+/**
+ * @summary Get a ledger account and its payment history
+ */
+export const getMerchantLedgerAccount = async (accountId: string, options?: Parameters<typeof customFetch>[1]): Promise<MerchantLedgerAccountDetail> => {
+
+  return customFetch<MerchantLedgerAccountDetail>(getGetMerchantLedgerAccountUrl(accountId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMerchantLedgerAccountQueryKey = (accountId: string,) => {
+    return [
+    `/api/merchant/ledger/accounts/${accountId}`
+    ] as const;
+    }
+
+
+export const getGetMerchantLedgerAccountQueryOptions = <TData = Awaited<ReturnType<typeof getMerchantLedgerAccount>>, TError = ErrorType<void>>(accountId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantLedgerAccount>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMerchantLedgerAccountQueryKey(accountId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMerchantLedgerAccount>>> = ({ signal }) => getMerchantLedgerAccount(accountId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: accountId !== null && accountId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMerchantLedgerAccount>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMerchantLedgerAccountQueryResult = NonNullable<Awaited<ReturnType<typeof getMerchantLedgerAccount>>>
+export type GetMerchantLedgerAccountQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a ledger account and its payment history
+ */
+
+export function useGetMerchantLedgerAccount<TData = Awaited<ReturnType<typeof getMerchantLedgerAccount>>, TError = ErrorType<void>>(
+ accountId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantLedgerAccount>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMerchantLedgerAccountQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddMerchantLedgerPaymentUrl = (accountId: string,) => {
+
+
+
+
+  return `/api/merchant/ledger/accounts/${accountId}/payments`
+}
+
+/**
+ * @summary Record a partial or final account payment
+ */
+export const addMerchantLedgerPayment = async (accountId: string,
+    merchantLedgerPaymentInput: MerchantLedgerPaymentInput, options?: Parameters<typeof customFetch>[1]): Promise<MerchantLedgerAccountDetail> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MerchantLedgerAccountDetail>(getAddMerchantLedgerPaymentUrl(accountId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(merchantLedgerPaymentInput)
+  }
+);}
+
+
+
+
+
+export const getAddMerchantLedgerPaymentMutationKey = () => ['addMerchantLedgerPayment'] as const;
+
+export const getAddMerchantLedgerPaymentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addMerchantLedgerPayment>>, TError,AddMerchantLedgerPaymentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addMerchantLedgerPayment>>, TError,AddMerchantLedgerPaymentMutationVariables, TContext> => {
+
+const mutationKey = getAddMerchantLedgerPaymentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addMerchantLedgerPayment>>, AddMerchantLedgerPaymentMutationVariables> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  addMerchantLedgerPayment(accountId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddMerchantLedgerPaymentMutationResult = NonNullable<Awaited<ReturnType<typeof addMerchantLedgerPayment>>>
+    export type AddMerchantLedgerPaymentMutationBody = BodyType<MerchantLedgerPaymentInput>
+    export type AddMerchantLedgerPaymentMutationError = ErrorType<void>
+    export type AddMerchantLedgerPaymentMutationVariables = {accountId: string;data: BodyType<MerchantLedgerPaymentInput>}
+
+    /**
+ * @summary Record a partial or final account payment
+ */
+export const useAddMerchantLedgerPayment = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addMerchantLedgerPayment>>, TError,AddMerchantLedgerPaymentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addMerchantLedgerPayment>>,
+        TError,
+        AddMerchantLedgerPaymentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddMerchantLedgerPaymentMutationOptions(options));
+    }
+
+export const getListMerchantPosSalesUrl = (params?: ListMerchantPosSalesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/merchant/pos/sales?${stringifiedParams}` : `/api/merchant/pos/sales`
+}
+
+/**
+ * @summary List point-of-sale transactions
+ */
+export const listMerchantPosSales = async (params?: ListMerchantPosSalesParams, options?: Parameters<typeof customFetch>[1]): Promise<MerchantPosSalesPage> => {
+
+  return customFetch<MerchantPosSalesPage>(getListMerchantPosSalesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMerchantPosSalesQueryKey = (params?: ListMerchantPosSalesParams,) => {
+    return [
+    `/api/merchant/pos/sales`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListMerchantPosSalesQueryOptions = <TData = Awaited<ReturnType<typeof listMerchantPosSales>>, TError = ErrorType<unknown>>(params?: ListMerchantPosSalesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantPosSales>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMerchantPosSalesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMerchantPosSales>>> = ({ signal }) => listMerchantPosSales(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMerchantPosSales>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMerchantPosSalesQueryResult = NonNullable<Awaited<ReturnType<typeof listMerchantPosSales>>>
+export type ListMerchantPosSalesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List point-of-sale transactions
+ */
+
+export function useListMerchantPosSales<TData = Awaited<ReturnType<typeof listMerchantPosSales>>, TError = ErrorType<unknown>>(
+ params?: ListMerchantPosSalesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantPosSales>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMerchantPosSalesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateMerchantPosSaleUrl = () => {
+
+
+
+
+  return `/api/merchant/pos/sales`
+}
+
+/**
+ * @summary Create a counter sale with atomic inventory and payment updates
+ */
+export const createMerchantPosSale = async (createMerchantPosSaleInput: CreateMerchantPosSaleInput, options?: Parameters<typeof customFetch>[1]): Promise<MerchantPosSale> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MerchantPosSale>(getCreateMerchantPosSaleUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createMerchantPosSaleInput)
+  }
+);}
+
+
+
+
+
+export const getCreateMerchantPosSaleMutationKey = () => ['createMerchantPosSale'] as const;
+
+export const getCreateMerchantPosSaleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMerchantPosSale>>, TError,CreateMerchantPosSaleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMerchantPosSale>>, TError,CreateMerchantPosSaleMutationVariables, TContext> => {
+
+const mutationKey = getCreateMerchantPosSaleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMerchantPosSale>>, CreateMerchantPosSaleMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createMerchantPosSale(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMerchantPosSaleMutationResult = NonNullable<Awaited<ReturnType<typeof createMerchantPosSale>>>
+    export type CreateMerchantPosSaleMutationBody = BodyType<CreateMerchantPosSaleInput>
+    export type CreateMerchantPosSaleMutationError = ErrorType<void>
+    export type CreateMerchantPosSaleMutationVariables = {data: BodyType<CreateMerchantPosSaleInput>}
+
+    /**
+ * @summary Create a counter sale with atomic inventory and payment updates
+ */
+export const useCreateMerchantPosSale = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMerchantPosSale>>, TError,CreateMerchantPosSaleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createMerchantPosSale>>,
+        TError,
+        CreateMerchantPosSaleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateMerchantPosSaleMutationOptions(options));
+    }
+
+export const getGetMerchantPosSaleUrl = (saleId: string,) => {
+
+
+
+
+  return `/api/merchant/pos/sales/${saleId}`
+}
+
+/**
+ * @summary Get a sale and printable receipt data
+ */
+export const getMerchantPosSale = async (saleId: string, options?: Parameters<typeof customFetch>[1]): Promise<MerchantPosSale> => {
+
+  return customFetch<MerchantPosSale>(getGetMerchantPosSaleUrl(saleId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMerchantPosSaleQueryKey = (saleId: string,) => {
+    return [
+    `/api/merchant/pos/sales/${saleId}`
+    ] as const;
+    }
+
+
+export const getGetMerchantPosSaleQueryOptions = <TData = Awaited<ReturnType<typeof getMerchantPosSale>>, TError = ErrorType<void>>(saleId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantPosSale>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMerchantPosSaleQueryKey(saleId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMerchantPosSale>>> = ({ signal }) => getMerchantPosSale(saleId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: saleId !== null && saleId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMerchantPosSale>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMerchantPosSaleQueryResult = NonNullable<Awaited<ReturnType<typeof getMerchantPosSale>>>
+export type GetMerchantPosSaleQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a sale and printable receipt data
+ */
+
+export function useGetMerchantPosSale<TData = Awaited<ReturnType<typeof getMerchantPosSale>>, TError = ErrorType<void>>(
+ saleId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantPosSale>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMerchantPosSaleQueryOptions(saleId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddMerchantPosSalePaymentUrl = (saleId: string,) => {
+
+
+
+
+  return `/api/merchant/pos/sales/${saleId}/payments`
+}
+
+/**
+ * @summary Collect a partial or final point-of-sale balance
+ */
+export const addMerchantPosSalePayment = async (saleId: string,
+    merchantPosSalePaymentInput: MerchantPosSalePaymentInput, options?: Parameters<typeof customFetch>[1]): Promise<MerchantPosSale> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MerchantPosSale>(getAddMerchantPosSalePaymentUrl(saleId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(merchantPosSalePaymentInput)
+  }
+);}
+
+
+
+
+
+export const getAddMerchantPosSalePaymentMutationKey = () => ['addMerchantPosSalePayment'] as const;
+
+export const getAddMerchantPosSalePaymentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addMerchantPosSalePayment>>, TError,AddMerchantPosSalePaymentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addMerchantPosSalePayment>>, TError,AddMerchantPosSalePaymentMutationVariables, TContext> => {
+
+const mutationKey = getAddMerchantPosSalePaymentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addMerchantPosSalePayment>>, AddMerchantPosSalePaymentMutationVariables> = (props) => {
+          const {saleId,data} = props ?? {};
+
+          return  addMerchantPosSalePayment(saleId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddMerchantPosSalePaymentMutationResult = NonNullable<Awaited<ReturnType<typeof addMerchantPosSalePayment>>>
+    export type AddMerchantPosSalePaymentMutationBody = BodyType<MerchantPosSalePaymentInput>
+    export type AddMerchantPosSalePaymentMutationError = ErrorType<void>
+    export type AddMerchantPosSalePaymentMutationVariables = {saleId: string;data: BodyType<MerchantPosSalePaymentInput>}
+
+    /**
+ * @summary Collect a partial or final point-of-sale balance
+ */
+export const useAddMerchantPosSalePayment = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addMerchantPosSalePayment>>, TError,AddMerchantPosSalePaymentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addMerchantPosSalePayment>>,
+        TError,
+        AddMerchantPosSalePaymentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddMerchantPosSalePaymentMutationOptions(options));
+    }
+
+export const getListMerchantCashbookEntriesUrl = (params?: ListMerchantCashbookEntriesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/merchant/pos/cashbook?${stringifiedParams}` : `/api/merchant/pos/cashbook`
+}
+
+/**
+ * @summary List cashbook movements for a date range
+ */
+export const listMerchantCashbookEntries = async (params?: ListMerchantCashbookEntriesParams, options?: Parameters<typeof customFetch>[1]): Promise<MerchantCashbookPage> => {
+
+  return customFetch<MerchantCashbookPage>(getListMerchantCashbookEntriesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMerchantCashbookEntriesQueryKey = (params?: ListMerchantCashbookEntriesParams,) => {
+    return [
+    `/api/merchant/pos/cashbook`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListMerchantCashbookEntriesQueryOptions = <TData = Awaited<ReturnType<typeof listMerchantCashbookEntries>>, TError = ErrorType<unknown>>(params?: ListMerchantCashbookEntriesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantCashbookEntries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMerchantCashbookEntriesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMerchantCashbookEntries>>> = ({ signal }) => listMerchantCashbookEntries(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMerchantCashbookEntries>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMerchantCashbookEntriesQueryResult = NonNullable<Awaited<ReturnType<typeof listMerchantCashbookEntries>>>
+export type ListMerchantCashbookEntriesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List cashbook movements for a date range
+ */
+
+export function useListMerchantCashbookEntries<TData = Awaited<ReturnType<typeof listMerchantCashbookEntries>>, TError = ErrorType<unknown>>(
+ params?: ListMerchantCashbookEntriesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantCashbookEntries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMerchantCashbookEntriesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateMerchantCashbookEntryUrl = () => {
+
+
+
+
+  return `/api/merchant/pos/cashbook/entries`
+}
+
+/**
+ * @summary Record an expense or manual cash movement
+ */
+export const createMerchantCashbookEntry = async (merchantCashbookEntryInput: MerchantCashbookEntryInput, options?: Parameters<typeof customFetch>[1]): Promise<MerchantCashbookEntry> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MerchantCashbookEntry>(getCreateMerchantCashbookEntryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(merchantCashbookEntryInput)
+  }
+);}
+
+
+
+
+
+export const getCreateMerchantCashbookEntryMutationKey = () => ['createMerchantCashbookEntry'] as const;
+
+export const getCreateMerchantCashbookEntryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMerchantCashbookEntry>>, TError,CreateMerchantCashbookEntryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMerchantCashbookEntry>>, TError,CreateMerchantCashbookEntryMutationVariables, TContext> => {
+
+const mutationKey = getCreateMerchantCashbookEntryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMerchantCashbookEntry>>, CreateMerchantCashbookEntryMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createMerchantCashbookEntry(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMerchantCashbookEntryMutationResult = NonNullable<Awaited<ReturnType<typeof createMerchantCashbookEntry>>>
+    export type CreateMerchantCashbookEntryMutationBody = BodyType<MerchantCashbookEntryInput>
+    export type CreateMerchantCashbookEntryMutationError = ErrorType<unknown>
+    export type CreateMerchantCashbookEntryMutationVariables = {data: BodyType<MerchantCashbookEntryInput>}
+
+    /**
+ * @summary Record an expense or manual cash movement
+ */
+export const useCreateMerchantCashbookEntry = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMerchantCashbookEntry>>, TError,CreateMerchantCashbookEntryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createMerchantCashbookEntry>>,
+        TError,
+        CreateMerchantCashbookEntryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateMerchantCashbookEntryMutationOptions(options));
+    }
+
+export const getGetMerchantPosReportUrl = (params?: GetMerchantPosReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/merchant/pos/reports?${stringifiedParams}` : `/api/merchant/pos/reports`
+}
+
+/**
+ * @summary Get web sales, counter sales, margins, and cash totals
+ */
+export const getMerchantPosReport = async (params?: GetMerchantPosReportParams, options?: Parameters<typeof customFetch>[1]): Promise<MerchantPosReport> => {
+
+  return customFetch<MerchantPosReport>(getGetMerchantPosReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMerchantPosReportQueryKey = (params?: GetMerchantPosReportParams,) => {
+    return [
+    `/api/merchant/pos/reports`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetMerchantPosReportQueryOptions = <TData = Awaited<ReturnType<typeof getMerchantPosReport>>, TError = ErrorType<unknown>>(params?: GetMerchantPosReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantPosReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMerchantPosReportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMerchantPosReport>>> = ({ signal }) => getMerchantPosReport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMerchantPosReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMerchantPosReportQueryResult = NonNullable<Awaited<ReturnType<typeof getMerchantPosReport>>>
+export type GetMerchantPosReportQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get web sales, counter sales, margins, and cash totals
+ */
+
+export function useGetMerchantPosReport<TData = Awaited<ReturnType<typeof getMerchantPosReport>>, TError = ErrorType<unknown>>(
+ params?: GetMerchantPosReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMerchantPosReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMerchantPosReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getExportMerchantPosReportCsvUrl = (params?: ExportMerchantPosReportCsvParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/merchant/pos/reports/export?${stringifiedParams}` : `/api/merchant/pos/reports/export`
+}
+
+/**
+ * @summary Export the local finance report as CSV
+ */
+export const exportMerchantPosReportCsv = async (params?: ExportMerchantPosReportCsvParams, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
+
+  return customFetch<string>(getExportMerchantPosReportCsvUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportMerchantPosReportCsvQueryKey = (params?: ExportMerchantPosReportCsvParams,) => {
+    return [
+    `/api/merchant/pos/reports/export`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getExportMerchantPosReportCsvQueryOptions = <TData = Awaited<ReturnType<typeof exportMerchantPosReportCsv>>, TError = ErrorType<unknown>>(params?: ExportMerchantPosReportCsvParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportMerchantPosReportCsv>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportMerchantPosReportCsvQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportMerchantPosReportCsv>>> = ({ signal }) => exportMerchantPosReportCsv(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportMerchantPosReportCsv>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ExportMerchantPosReportCsvQueryResult = NonNullable<Awaited<ReturnType<typeof exportMerchantPosReportCsv>>>
+export type ExportMerchantPosReportCsvQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Export the local finance report as CSV
+ */
+
+export function useExportMerchantPosReportCsv<TData = Awaited<ReturnType<typeof exportMerchantPosReportCsv>>, TError = ErrorType<unknown>>(
+ params?: ExportMerchantPosReportCsvParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportMerchantPosReportCsv>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getExportMerchantPosReportCsvQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetGlobalFinanceSummaryUrl = (params?: GetGlobalFinanceSummaryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/global-finance?${stringifiedParams}` : `/api/admin/global-finance`
+}
+
+/**
+ * @summary Get marketplace finance totals, trends, and merchant balances
+ */
+export const getGlobalFinanceSummary = async (params?: GetGlobalFinanceSummaryParams, options?: Parameters<typeof customFetch>[1]): Promise<GlobalFinanceSummary> => {
+
+  return customFetch<GlobalFinanceSummary>(getGetGlobalFinanceSummaryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGlobalFinanceSummaryQueryKey = (params?: GetGlobalFinanceSummaryParams,) => {
+    return [
+    `/api/admin/global-finance`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetGlobalFinanceSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getGlobalFinanceSummary>>, TError = ErrorType<void>>(params?: GetGlobalFinanceSummaryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGlobalFinanceSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGlobalFinanceSummaryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGlobalFinanceSummary>>> = ({ signal }) => getGlobalFinanceSummary(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGlobalFinanceSummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetGlobalFinanceSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getGlobalFinanceSummary>>>
+export type GetGlobalFinanceSummaryQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get marketplace finance totals, trends, and merchant balances
+ */
+
+export function useGetGlobalFinanceSummary<TData = Awaited<ReturnType<typeof getGlobalFinanceSummary>>, TError = ErrorType<void>>(
+ params?: GetGlobalFinanceSummaryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGlobalFinanceSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetGlobalFinanceSummaryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListGlobalFinanceMovementsUrl = (params?: ListGlobalFinanceMovementsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/global-finance/movements?${stringifiedParams}` : `/api/admin/global-finance/movements`
+}
+
+/**
+ * @summary List global marketplace financial movements
+ */
+export const listGlobalFinanceMovements = async (params?: ListGlobalFinanceMovementsParams, options?: Parameters<typeof customFetch>[1]): Promise<GlobalFinanceMovementsPage> => {
+
+  return customFetch<GlobalFinanceMovementsPage>(getListGlobalFinanceMovementsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListGlobalFinanceMovementsQueryKey = (params?: ListGlobalFinanceMovementsParams,) => {
+    return [
+    `/api/admin/global-finance/movements`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListGlobalFinanceMovementsQueryOptions = <TData = Awaited<ReturnType<typeof listGlobalFinanceMovements>>, TError = ErrorType<void>>(params?: ListGlobalFinanceMovementsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listGlobalFinanceMovements>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListGlobalFinanceMovementsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGlobalFinanceMovements>>> = ({ signal }) => listGlobalFinanceMovements(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGlobalFinanceMovements>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListGlobalFinanceMovementsQueryResult = NonNullable<Awaited<ReturnType<typeof listGlobalFinanceMovements>>>
+export type ListGlobalFinanceMovementsQueryError = ErrorType<void>
+
+
+/**
+ * @summary List global marketplace financial movements
+ */
+
+export function useListGlobalFinanceMovements<TData = Awaited<ReturnType<typeof listGlobalFinanceMovements>>, TError = ErrorType<void>>(
+ params?: ListGlobalFinanceMovementsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listGlobalFinanceMovements>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListGlobalFinanceMovementsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateGlobalMerchantPayoutUrl = () => {
+
+
+
+
+  return `/api/admin/global-finance/payouts`
+}
+
+/**
+ * @summary Record a merchant payout against its outstanding web-sale balance
+ */
+export const createGlobalMerchantPayout = async (globalMerchantPayoutInput: GlobalMerchantPayoutInput, options?: Parameters<typeof customFetch>[1]): Promise<GlobalMerchantPayout> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<GlobalMerchantPayout>(getCreateGlobalMerchantPayoutUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(globalMerchantPayoutInput)
+  }
+);}
+
+
+
+
+
+export const getCreateGlobalMerchantPayoutMutationKey = () => ['createGlobalMerchantPayout'] as const;
+
+export const getCreateGlobalMerchantPayoutMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGlobalMerchantPayout>>, TError,CreateGlobalMerchantPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGlobalMerchantPayout>>, TError,CreateGlobalMerchantPayoutMutationVariables, TContext> => {
+
+const mutationKey = getCreateGlobalMerchantPayoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGlobalMerchantPayout>>, CreateGlobalMerchantPayoutMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createGlobalMerchantPayout(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGlobalMerchantPayoutMutationResult = NonNullable<Awaited<ReturnType<typeof createGlobalMerchantPayout>>>
+    export type CreateGlobalMerchantPayoutMutationBody = BodyType<GlobalMerchantPayoutInput>
+    export type CreateGlobalMerchantPayoutMutationError = ErrorType<void>
+    export type CreateGlobalMerchantPayoutMutationVariables = {data: BodyType<GlobalMerchantPayoutInput>}
+
+    /**
+ * @summary Record a merchant payout against its outstanding web-sale balance
+ */
+export const useCreateGlobalMerchantPayout = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGlobalMerchantPayout>>, TError,CreateGlobalMerchantPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createGlobalMerchantPayout>>,
+        TError,
+        CreateGlobalMerchantPayoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateGlobalMerchantPayoutMutationOptions(options));
+    }
+
+export const getExportGlobalFinanceCsvUrl = (params?: ExportGlobalFinanceCsvParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/global-finance/export?${stringifiedParams}` : `/api/admin/global-finance/export`
+}
+
+/**
+ * @summary Export global finance totals and merchant balances as CSV
+ */
+export const exportGlobalFinanceCsv = async (params?: ExportGlobalFinanceCsvParams, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
+
+  return customFetch<string>(getExportGlobalFinanceCsvUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportGlobalFinanceCsvQueryKey = (params?: ExportGlobalFinanceCsvParams,) => {
+    return [
+    `/api/admin/global-finance/export`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getExportGlobalFinanceCsvQueryOptions = <TData = Awaited<ReturnType<typeof exportGlobalFinanceCsv>>, TError = ErrorType<void>>(params?: ExportGlobalFinanceCsvParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportGlobalFinanceCsv>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportGlobalFinanceCsvQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportGlobalFinanceCsv>>> = ({ signal }) => exportGlobalFinanceCsv(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportGlobalFinanceCsv>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ExportGlobalFinanceCsvQueryResult = NonNullable<Awaited<ReturnType<typeof exportGlobalFinanceCsv>>>
+export type ExportGlobalFinanceCsvQueryError = ErrorType<void>
+
+
+/**
+ * @summary Export global finance totals and merchant balances as CSV
+ */
+
+export function useExportGlobalFinanceCsv<TData = Awaited<ReturnType<typeof exportGlobalFinanceCsv>>, TError = ErrorType<void>>(
+ params?: ExportGlobalFinanceCsvParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportGlobalFinanceCsv>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getExportGlobalFinanceCsvQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getRequestUploadUrlUrl = () => {
 

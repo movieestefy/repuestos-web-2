@@ -1175,6 +1175,1510 @@ export const ImportProductsResponse = zod.object({
 
 
 /**
+ * @summary List customers owned by the authenticated merchant
+ */
+export const listMerchantCustomersResponseOpenBalanceUsdMin = 0;
+
+
+
+export const ListMerchantCustomersResponseItem = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string(),
+  "taxId": zod.string(),
+  "address": zod.string(),
+  "notes": zod.string(),
+  "openBalanceUsd": zod.number().min(listMerchantCustomersResponseOpenBalanceUsdMin),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListMerchantCustomersResponse = zod.array(ListMerchantCustomersResponseItem)
+
+
+/**
+ * @summary Create a merchant customer
+ */
+export const createMerchantCustomerBodyNameMin = 2;
+export const createMerchantCustomerBodyNameMax = 120;
+
+export const createMerchantCustomerBodyPhoneMax = 30;
+
+export const createMerchantCustomerBodyEmailMax = 254;
+
+export const createMerchantCustomerBodyTaxIdMax = 40;
+
+export const createMerchantCustomerBodyAddressMax = 300;
+
+export const createMerchantCustomerBodyNotesMax = 1000;
+
+
+
+export const CreateMerchantCustomerBody = zod.object({
+  "name": zod.string().min(createMerchantCustomerBodyNameMin).max(createMerchantCustomerBodyNameMax),
+  "phone": zod.string().max(createMerchantCustomerBodyPhoneMax).optional(),
+  "email": zod.string().max(createMerchantCustomerBodyEmailMax).optional(),
+  "taxId": zod.string().max(createMerchantCustomerBodyTaxIdMax).optional(),
+  "address": zod.string().max(createMerchantCustomerBodyAddressMax).optional(),
+  "notes": zod.string().max(createMerchantCustomerBodyNotesMax).optional()
+})
+
+export const createMerchantCustomerResponseOpenBalanceUsdMin = 0;
+
+
+
+export const CreateMerchantCustomerResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string(),
+  "taxId": zod.string(),
+  "address": zod.string(),
+  "notes": zod.string(),
+  "openBalanceUsd": zod.number().min(createMerchantCustomerResponseOpenBalanceUsdMin),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List all products owned by the authenticated merchant
+ */
+export const listMerchantProductsQuerySearchMax = 100;
+
+export const listMerchantProductsQueryPageDefault = 1;
+
+export const listMerchantProductsQueryPageSizeDefault = 12;
+export const listMerchantProductsQueryPageSizeMax = 50;
+
+
+
+export const ListMerchantProductsQueryParams = zod.object({
+  "search": zod.coerce.string().max(listMerchantProductsQuerySearchMax).optional(),
+  "page": zod.coerce.number().int().min(1).default(listMerchantProductsQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(listMerchantProductsQueryPageSizeMax).default(listMerchantProductsQueryPageSizeDefault)
+})
+
+export const listMerchantProductsResponseItemsItemBasePriceUsdMin = 0;
+
+export const listMerchantProductsResponseItemsItemMarkupPercentMin = 0;
+export const listMerchantProductsResponseItemsItemMarkupPercentMax = 500;
+
+export const listMerchantProductsResponseItemsItemGalleryUrlsItemMax = 300;
+
+export const listMerchantProductsResponseItemsItemGalleryUrlsMax = 6;
+
+
+
+export const ListMerchantProductsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "merchantName": zod.string(),
+  "merchantRating": zod.number().optional(),
+  "merchantRatingsCount": zod.number().int().optional(),
+  "name": zod.string(),
+  "sku": zod.string(),
+  "category": zod.string(),
+  "description": zod.string(),
+  "priceUsd": zod.number(),
+  "basePriceUsd": zod.number().min(listMerchantProductsResponseItemsItemBasePriceUsdMin).optional(),
+  "markupPercent": zod.number().min(listMerchantProductsResponseItemsItemMarkupPercentMin).max(listMerchantProductsResponseItemsItemMarkupPercentMax).optional(),
+  "stock": zod.number().int(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string().max(listMerchantProductsResponseItemsItemGalleryUrlsItemMax)).max(listMerchantProductsResponseItemsItemGalleryUrlsMax).optional(),
+  "isVisible": zod.boolean(),
+  "condition": zod.string()
+})),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "total": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+/**
+ * @summary Get a merchant customer and account history
+ */
+export const getMerchantCustomerPathCustomerIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
+export const GetMerchantCustomerParams = zod.object({
+  "customerId": zod.coerce.string().regex(getMerchantCustomerPathCustomerIdRegExp)
+})
+
+export const getMerchantCustomerResponseOneOpenBalanceUsdMin = 0;
+
+export const getMerchantCustomerResponseTwoAccountsItemBalanceUsdMin = 0;
+
+
+
+export const GetMerchantCustomerResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string(),
+  "taxId": zod.string(),
+  "address": zod.string(),
+  "notes": zod.string(),
+  "openBalanceUsd": zod.number().min(getMerchantCustomerResponseOneOpenBalanceUsdMin),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "accounts": zod.array(zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "accountType": zod.enum(['receivable', 'payable']),
+  "customerId": zod.string().nullable(),
+  "supplierId": zod.string().nullable(),
+  "partyName": zod.string(),
+  "description": zod.string(),
+  "totalUsd": zod.number(),
+  "paidUsd": zod.number(),
+  "balanceUsd": zod.number().min(getMerchantCustomerResponseTwoAccountsItemBalanceUsdMin),
+  "dueDate": zod.coerce.date().nullable(),
+  "status": zod.enum(['open', 'paid']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+}))
+
+
+/**
+ * @summary Update a merchant customer
+ */
+export const updateMerchantCustomerPathCustomerIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
+export const UpdateMerchantCustomerParams = zod.object({
+  "customerId": zod.coerce.string().regex(updateMerchantCustomerPathCustomerIdRegExp)
+})
+
+export const updateMerchantCustomerBodyNameMin = 2;
+export const updateMerchantCustomerBodyNameMax = 120;
+
+export const updateMerchantCustomerBodyPhoneMax = 30;
+
+export const updateMerchantCustomerBodyEmailMax = 254;
+
+export const updateMerchantCustomerBodyTaxIdMax = 40;
+
+export const updateMerchantCustomerBodyAddressMax = 300;
+
+export const updateMerchantCustomerBodyNotesMax = 1000;
+
+
+
+export const UpdateMerchantCustomerBody = zod.object({
+  "name": zod.string().min(updateMerchantCustomerBodyNameMin).max(updateMerchantCustomerBodyNameMax),
+  "phone": zod.string().max(updateMerchantCustomerBodyPhoneMax).optional(),
+  "email": zod.string().max(updateMerchantCustomerBodyEmailMax).optional(),
+  "taxId": zod.string().max(updateMerchantCustomerBodyTaxIdMax).optional(),
+  "address": zod.string().max(updateMerchantCustomerBodyAddressMax).optional(),
+  "notes": zod.string().max(updateMerchantCustomerBodyNotesMax).optional()
+})
+
+export const updateMerchantCustomerResponseOpenBalanceUsdMin = 0;
+
+
+
+export const UpdateMerchantCustomerResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string(),
+  "taxId": zod.string(),
+  "address": zod.string(),
+  "notes": zod.string(),
+  "openBalanceUsd": zod.number().min(updateMerchantCustomerResponseOpenBalanceUsdMin),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List suppliers owned by the authenticated merchant
+ */
+export const listMerchantSuppliersResponseOpenBalanceUsdMin = 0;
+
+
+
+export const ListMerchantSuppliersResponseItem = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string(),
+  "taxId": zod.string(),
+  "address": zod.string(),
+  "notes": zod.string(),
+  "openBalanceUsd": zod.number().min(listMerchantSuppliersResponseOpenBalanceUsdMin),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListMerchantSuppliersResponse = zod.array(ListMerchantSuppliersResponseItem)
+
+
+/**
+ * @summary Create a merchant supplier
+ */
+export const createMerchantSupplierBodyNameMin = 2;
+export const createMerchantSupplierBodyNameMax = 120;
+
+export const createMerchantSupplierBodyPhoneMax = 30;
+
+export const createMerchantSupplierBodyEmailMax = 254;
+
+export const createMerchantSupplierBodyTaxIdMax = 40;
+
+export const createMerchantSupplierBodyAddressMax = 300;
+
+export const createMerchantSupplierBodyNotesMax = 1000;
+
+
+
+export const CreateMerchantSupplierBody = zod.object({
+  "name": zod.string().min(createMerchantSupplierBodyNameMin).max(createMerchantSupplierBodyNameMax),
+  "phone": zod.string().max(createMerchantSupplierBodyPhoneMax).optional(),
+  "email": zod.string().max(createMerchantSupplierBodyEmailMax).optional(),
+  "taxId": zod.string().max(createMerchantSupplierBodyTaxIdMax).optional(),
+  "address": zod.string().max(createMerchantSupplierBodyAddressMax).optional(),
+  "notes": zod.string().max(createMerchantSupplierBodyNotesMax).optional()
+})
+
+export const createMerchantSupplierResponseOpenBalanceUsdMin = 0;
+
+
+
+export const CreateMerchantSupplierResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string(),
+  "taxId": zod.string(),
+  "address": zod.string(),
+  "notes": zod.string(),
+  "openBalanceUsd": zod.number().min(createMerchantSupplierResponseOpenBalanceUsdMin),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get a merchant supplier and account history
+ */
+export const getMerchantSupplierPathSupplierIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
+export const GetMerchantSupplierParams = zod.object({
+  "supplierId": zod.coerce.string().regex(getMerchantSupplierPathSupplierIdRegExp)
+})
+
+export const getMerchantSupplierResponseOneOpenBalanceUsdMin = 0;
+
+export const getMerchantSupplierResponseTwoAccountsItemBalanceUsdMin = 0;
+
+
+
+export const GetMerchantSupplierResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string(),
+  "taxId": zod.string(),
+  "address": zod.string(),
+  "notes": zod.string(),
+  "openBalanceUsd": zod.number().min(getMerchantSupplierResponseOneOpenBalanceUsdMin),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "accounts": zod.array(zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "accountType": zod.enum(['receivable', 'payable']),
+  "customerId": zod.string().nullable(),
+  "supplierId": zod.string().nullable(),
+  "partyName": zod.string(),
+  "description": zod.string(),
+  "totalUsd": zod.number(),
+  "paidUsd": zod.number(),
+  "balanceUsd": zod.number().min(getMerchantSupplierResponseTwoAccountsItemBalanceUsdMin),
+  "dueDate": zod.coerce.date().nullable(),
+  "status": zod.enum(['open', 'paid']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+}))
+
+
+/**
+ * @summary Update a merchant supplier
+ */
+export const updateMerchantSupplierPathSupplierIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
+export const UpdateMerchantSupplierParams = zod.object({
+  "supplierId": zod.coerce.string().regex(updateMerchantSupplierPathSupplierIdRegExp)
+})
+
+export const updateMerchantSupplierBodyNameMin = 2;
+export const updateMerchantSupplierBodyNameMax = 120;
+
+export const updateMerchantSupplierBodyPhoneMax = 30;
+
+export const updateMerchantSupplierBodyEmailMax = 254;
+
+export const updateMerchantSupplierBodyTaxIdMax = 40;
+
+export const updateMerchantSupplierBodyAddressMax = 300;
+
+export const updateMerchantSupplierBodyNotesMax = 1000;
+
+
+
+export const UpdateMerchantSupplierBody = zod.object({
+  "name": zod.string().min(updateMerchantSupplierBodyNameMin).max(updateMerchantSupplierBodyNameMax),
+  "phone": zod.string().max(updateMerchantSupplierBodyPhoneMax).optional(),
+  "email": zod.string().max(updateMerchantSupplierBodyEmailMax).optional(),
+  "taxId": zod.string().max(updateMerchantSupplierBodyTaxIdMax).optional(),
+  "address": zod.string().max(updateMerchantSupplierBodyAddressMax).optional(),
+  "notes": zod.string().max(updateMerchantSupplierBodyNotesMax).optional()
+})
+
+export const updateMerchantSupplierResponseOpenBalanceUsdMin = 0;
+
+
+
+export const UpdateMerchantSupplierResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string(),
+  "taxId": zod.string(),
+  "address": zod.string(),
+  "notes": zod.string(),
+  "openBalanceUsd": zod.number().min(updateMerchantSupplierResponseOpenBalanceUsdMin),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List variants for an owned product
+ */
+export const listMerchantProductVariantsPathProductIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
+export const ListMerchantProductVariantsParams = zod.object({
+  "productId": zod.coerce.string().regex(listMerchantProductVariantsPathProductIdRegExp)
+})
+
+export const ListMerchantProductVariantsResponseItem = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "productId": zod.string(),
+  "sku": zod.string(),
+  "brand": zod.string(),
+  "measure": zod.string(),
+  "side": zod.string(),
+  "size": zod.string(),
+  "color": zod.string(),
+  "condition": zod.string(),
+  "basePriceUsd": zod.number(),
+  "priceUsd": zod.number(),
+  "markupPercent": zod.number(),
+  "stock": zod.number().int(),
+  "isActive": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListMerchantProductVariantsResponse = zod.array(ListMerchantProductVariantsResponseItem)
+
+
+/**
+ * @summary Add an inventory variant to an owned product
+ */
+export const createMerchantProductVariantPathProductIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
+export const CreateMerchantProductVariantParams = zod.object({
+  "productId": zod.coerce.string().regex(createMerchantProductVariantPathProductIdRegExp)
+})
+
+export const createMerchantProductVariantBodySkuMax = 60;
+
+export const createMerchantProductVariantBodyBrandMax = 80;
+
+export const createMerchantProductVariantBodyMeasureMax = 60;
+
+export const createMerchantProductVariantBodySideMax = 40;
+
+export const createMerchantProductVariantBodySizeMax = 40;
+
+export const createMerchantProductVariantBodyColorMax = 40;
+
+export const createMerchantProductVariantBodyBasePriceUsdMin = 0;
+export const createMerchantProductVariantBodyBasePriceUsdMax = 999999999.99;
+
+export const createMerchantProductVariantBodyStockMin = 0;
+export const createMerchantProductVariantBodyStockMax = 1000000;
+
+
+
+export const CreateMerchantProductVariantBody = zod.object({
+  "sku": zod.string().min(1).max(createMerchantProductVariantBodySkuMax),
+  "brand": zod.string().max(createMerchantProductVariantBodyBrandMax).optional(),
+  "measure": zod.string().max(createMerchantProductVariantBodyMeasureMax).optional(),
+  "side": zod.string().max(createMerchantProductVariantBodySideMax).optional(),
+  "size": zod.string().max(createMerchantProductVariantBodySizeMax).optional(),
+  "color": zod.string().max(createMerchantProductVariantBodyColorMax).optional(),
+  "condition": zod.enum(['new', 'used', 'refurbished']).optional(),
+  "basePriceUsd": zod.number().min(createMerchantProductVariantBodyBasePriceUsdMin).max(createMerchantProductVariantBodyBasePriceUsdMax),
+  "stock": zod.number().int().min(createMerchantProductVariantBodyStockMin).max(createMerchantProductVariantBodyStockMax)
+})
+
+export const CreateMerchantProductVariantResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "productId": zod.string(),
+  "sku": zod.string(),
+  "brand": zod.string(),
+  "measure": zod.string(),
+  "side": zod.string(),
+  "size": zod.string(),
+  "color": zod.string(),
+  "condition": zod.string(),
+  "basePriceUsd": zod.number(),
+  "priceUsd": zod.number(),
+  "markupPercent": zod.number(),
+  "stock": zod.number().int(),
+  "isActive": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Update variant details without changing stock
+ */
+export const updateMerchantInventoryVariantPathVariantIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
+export const UpdateMerchantInventoryVariantParams = zod.object({
+  "variantId": zod.coerce.string().regex(updateMerchantInventoryVariantPathVariantIdRegExp)
+})
+
+export const updateMerchantInventoryVariantBodySkuMax = 60;
+
+export const updateMerchantInventoryVariantBodyBrandMax = 80;
+
+export const updateMerchantInventoryVariantBodyMeasureMax = 60;
+
+export const updateMerchantInventoryVariantBodySideMax = 40;
+
+export const updateMerchantInventoryVariantBodySizeMax = 40;
+
+export const updateMerchantInventoryVariantBodyColorMax = 40;
+
+export const updateMerchantInventoryVariantBodyBasePriceUsdMin = 0;
+export const updateMerchantInventoryVariantBodyBasePriceUsdMax = 999999999.99;
+
+
+
+export const UpdateMerchantInventoryVariantBody = zod.object({
+  "sku": zod.string().min(1).max(updateMerchantInventoryVariantBodySkuMax).optional(),
+  "brand": zod.string().max(updateMerchantInventoryVariantBodyBrandMax).optional(),
+  "measure": zod.string().max(updateMerchantInventoryVariantBodyMeasureMax).optional(),
+  "side": zod.string().max(updateMerchantInventoryVariantBodySideMax).optional(),
+  "size": zod.string().max(updateMerchantInventoryVariantBodySizeMax).optional(),
+  "color": zod.string().max(updateMerchantInventoryVariantBodyColorMax).optional(),
+  "condition": zod.enum(['new', 'used', 'refurbished']).optional(),
+  "basePriceUsd": zod.number().min(updateMerchantInventoryVariantBodyBasePriceUsdMin).max(updateMerchantInventoryVariantBodyBasePriceUsdMax).optional(),
+  "isActive": zod.boolean().optional()
+})
+
+export const UpdateMerchantInventoryVariantResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "productId": zod.string(),
+  "sku": zod.string(),
+  "brand": zod.string(),
+  "measure": zod.string(),
+  "side": zod.string(),
+  "size": zod.string(),
+  "color": zod.string(),
+  "condition": zod.string(),
+  "basePriceUsd": zod.number(),
+  "priceUsd": zod.number(),
+  "markupPercent": zod.number(),
+  "stock": zod.number().int(),
+  "isActive": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Apply a stock movement to an owned inventory item
+ */
+export const adjustMerchantInventoryBodyProductIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+export const adjustMerchantInventoryBodyVariantIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+export const adjustMerchantInventoryBodyQuantityDeltaMin = -1000000;
+export const adjustMerchantInventoryBodyQuantityDeltaMax = 1000000;
+
+export const adjustMerchantInventoryBodyReasonMin = 3;
+export const adjustMerchantInventoryBodyReasonMax = 240;
+
+
+
+export const AdjustMerchantInventoryBody = zod.object({
+  "productId": zod.string().regex(adjustMerchantInventoryBodyProductIdRegExp),
+  "variantId": zod.string().regex(adjustMerchantInventoryBodyVariantIdRegExp).nullish(),
+  "quantityDelta": zod.number().int().min(adjustMerchantInventoryBodyQuantityDeltaMin).max(adjustMerchantInventoryBodyQuantityDeltaMax),
+  "movementType": zod.enum(['adjustment', 'purchase', 'damage']).optional(),
+  "reason": zod.string().min(adjustMerchantInventoryBodyReasonMin).max(adjustMerchantInventoryBodyReasonMax)
+})
+
+export const AdjustMerchantInventoryResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "productId": zod.string(),
+  "variantId": zod.string().nullable(),
+  "productName": zod.string(),
+  "variantSku": zod.string().nullable(),
+  "movementType": zod.string(),
+  "quantityDelta": zod.number().int(),
+  "stockBefore": zod.number().int(),
+  "stockAfter": zod.number().int(),
+  "reason": zod.string(),
+  "referenceId": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List inventory movement history for the authenticated merchant
+ */
+export const listMerchantInventoryMovementsQueryProductIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+export const listMerchantInventoryMovementsQueryLimitDefault = 50;
+export const listMerchantInventoryMovementsQueryLimitMax = 100;
+
+
+
+export const ListMerchantInventoryMovementsQueryParams = zod.object({
+  "productId": zod.coerce.string().regex(listMerchantInventoryMovementsQueryProductIdRegExp).optional(),
+  "limit": zod.coerce.number().int().min(1).max(listMerchantInventoryMovementsQueryLimitMax).default(listMerchantInventoryMovementsQueryLimitDefault)
+})
+
+export const ListMerchantInventoryMovementsResponseItem = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "productId": zod.string(),
+  "variantId": zod.string().nullable(),
+  "productName": zod.string(),
+  "variantSku": zod.string().nullable(),
+  "movementType": zod.string(),
+  "quantityDelta": zod.number().int(),
+  "stockBefore": zod.number().int(),
+  "stockAfter": zod.number().int(),
+  "reason": zod.string(),
+  "referenceId": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+export const ListMerchantInventoryMovementsResponse = zod.array(ListMerchantInventoryMovementsResponseItem)
+
+
+/**
+ * @summary List items at or below the configured low-stock threshold
+ */
+export const ListMerchantInventoryAlertsResponseItem = zod.object({
+  "itemType": zod.enum(['product', 'variant']),
+  "productId": zod.string(),
+  "variantId": zod.string().nullable(),
+  "productName": zod.string(),
+  "sku": zod.string(),
+  "stock": zod.number().int(),
+  "threshold": zod.number().int()
+})
+export const ListMerchantInventoryAlertsResponse = zod.array(ListMerchantInventoryAlertsResponseItem)
+
+
+/**
+ * @summary Get the low-stock threshold configured for the merchant
+ */
+export const GetMerchantInventorySettingsResponse = zod.object({
+  "lowStockThreshold": zod.number().int()
+})
+
+
+/**
+ * @summary Set the merchant-wide low-stock alert threshold
+ */
+export const updateMerchantInventorySettingsBodyLowStockThresholdMin = 0;
+export const updateMerchantInventorySettingsBodyLowStockThresholdMax = 1000000;
+
+
+
+export const UpdateMerchantInventorySettingsBody = zod.object({
+  "lowStockThreshold": zod.number().int().min(updateMerchantInventorySettingsBodyLowStockThresholdMin).max(updateMerchantInventorySettingsBodyLowStockThresholdMax)
+})
+
+export const UpdateMerchantInventorySettingsResponse = zod.object({
+  "lowStockThreshold": zod.number().int()
+})
+
+
+/**
+ * @summary List merchant receivables and payables
+ */
+export const ListMerchantLedgerAccountsQueryParams = zod.object({
+  "accountType": zod.enum(['receivable', 'payable']).optional()
+})
+
+export const listMerchantLedgerAccountsResponseBalanceUsdMin = 0;
+
+
+
+export const ListMerchantLedgerAccountsResponseItem = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "accountType": zod.enum(['receivable', 'payable']),
+  "customerId": zod.string().nullable(),
+  "supplierId": zod.string().nullable(),
+  "partyName": zod.string(),
+  "description": zod.string(),
+  "totalUsd": zod.number(),
+  "paidUsd": zod.number(),
+  "balanceUsd": zod.number().min(listMerchantLedgerAccountsResponseBalanceUsdMin),
+  "dueDate": zod.coerce.date().nullable(),
+  "status": zod.enum(['open', 'paid']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListMerchantLedgerAccountsResponse = zod.array(ListMerchantLedgerAccountsResponseItem)
+
+
+/**
+ * @summary Open an account receivable or payable
+ */
+export const createMerchantLedgerAccountBodyCustomerIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+export const createMerchantLedgerAccountBodySupplierIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+export const createMerchantLedgerAccountBodyDescriptionMin = 3;
+export const createMerchantLedgerAccountBodyDescriptionMax = 240;
+
+export const createMerchantLedgerAccountBodyTotalUsdExclusiveMin = 0;
+export const createMerchantLedgerAccountBodyTotalUsdMax = 999999999.99;
+
+
+
+export const CreateMerchantLedgerAccountBody = zod.object({
+  "accountType": zod.enum(['receivable', 'payable']),
+  "customerId": zod.string().regex(createMerchantLedgerAccountBodyCustomerIdRegExp).nullish(),
+  "supplierId": zod.string().regex(createMerchantLedgerAccountBodySupplierIdRegExp).nullish(),
+  "description": zod.string().min(createMerchantLedgerAccountBodyDescriptionMin).max(createMerchantLedgerAccountBodyDescriptionMax),
+  "totalUsd": zod.number().gt(createMerchantLedgerAccountBodyTotalUsdExclusiveMin).max(createMerchantLedgerAccountBodyTotalUsdMax),
+  "dueDate": zod.coerce.date().nullish()
+})
+
+export const createMerchantLedgerAccountResponseBalanceUsdMin = 0;
+
+
+
+export const CreateMerchantLedgerAccountResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "accountType": zod.enum(['receivable', 'payable']),
+  "customerId": zod.string().nullable(),
+  "supplierId": zod.string().nullable(),
+  "partyName": zod.string(),
+  "description": zod.string(),
+  "totalUsd": zod.number(),
+  "paidUsd": zod.number(),
+  "balanceUsd": zod.number().min(createMerchantLedgerAccountResponseBalanceUsdMin),
+  "dueDate": zod.coerce.date().nullable(),
+  "status": zod.enum(['open', 'paid']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get server-calculated open receivable and payable totals
+ */
+export const getMerchantLedgerSummaryResponseReceivablesUsdMin = 0;
+
+export const getMerchantLedgerSummaryResponsePayablesUsdMin = 0;
+
+export const getMerchantLedgerSummaryResponseOpenReceivablesCountMin = 0;
+
+export const getMerchantLedgerSummaryResponseOpenPayablesCountMin = 0;
+
+
+
+export const GetMerchantLedgerSummaryResponse = zod.object({
+  "receivablesUsd": zod.number().min(getMerchantLedgerSummaryResponseReceivablesUsdMin),
+  "payablesUsd": zod.number().min(getMerchantLedgerSummaryResponsePayablesUsdMin),
+  "openReceivablesCount": zod.number().int().min(getMerchantLedgerSummaryResponseOpenReceivablesCountMin),
+  "openPayablesCount": zod.number().int().min(getMerchantLedgerSummaryResponseOpenPayablesCountMin)
+})
+
+
+/**
+ * @summary Get a ledger account and its payment history
+ */
+export const getMerchantLedgerAccountPathAccountIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
+export const GetMerchantLedgerAccountParams = zod.object({
+  "accountId": zod.coerce.string().regex(getMerchantLedgerAccountPathAccountIdRegExp)
+})
+
+export const getMerchantLedgerAccountResponseOneBalanceUsdMin = 0;
+
+
+
+export const GetMerchantLedgerAccountResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "accountType": zod.enum(['receivable', 'payable']),
+  "customerId": zod.string().nullable(),
+  "supplierId": zod.string().nullable(),
+  "partyName": zod.string(),
+  "description": zod.string(),
+  "totalUsd": zod.number(),
+  "paidUsd": zod.number(),
+  "balanceUsd": zod.number().min(getMerchantLedgerAccountResponseOneBalanceUsdMin),
+  "dueDate": zod.coerce.date().nullable(),
+  "status": zod.enum(['open', 'paid']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "payments": zod.array(zod.object({
+  "id": zod.string(),
+  "accountId": zod.string(),
+  "amountUsd": zod.number(),
+  "amountBs": zod.number(),
+  "exchangeRate": zod.number(),
+  "method": zod.string(),
+  "note": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+}))
+
+
+/**
+ * @summary Record a partial or final account payment
+ */
+export const addMerchantLedgerPaymentPathAccountIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
+export const AddMerchantLedgerPaymentParams = zod.object({
+  "accountId": zod.coerce.string().regex(addMerchantLedgerPaymentPathAccountIdRegExp)
+})
+
+export const addMerchantLedgerPaymentBodyAmountExclusiveMin = 0;
+export const addMerchantLedgerPaymentBodyAmountMax = 999999999999.99;
+
+export const addMerchantLedgerPaymentBodyNoteMax = 240;
+
+
+
+export const AddMerchantLedgerPaymentBody = zod.object({
+  "amount": zod.number().gt(addMerchantLedgerPaymentBodyAmountExclusiveMin).max(addMerchantLedgerPaymentBodyAmountMax),
+  "currency": zod.enum(['USD', 'Bs']),
+  "method": zod.enum(['cash_usd', 'cash_bs', 'mobile_payment', 'bank_transfer', 'zelle', 'binance_usdt', 'pos', 'other']).optional(),
+  "note": zod.string().max(addMerchantLedgerPaymentBodyNoteMax).optional()
+})
+
+export const addMerchantLedgerPaymentResponseOneBalanceUsdMin = 0;
+
+
+
+export const AddMerchantLedgerPaymentResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "accountType": zod.enum(['receivable', 'payable']),
+  "customerId": zod.string().nullable(),
+  "supplierId": zod.string().nullable(),
+  "partyName": zod.string(),
+  "description": zod.string(),
+  "totalUsd": zod.number(),
+  "paidUsd": zod.number(),
+  "balanceUsd": zod.number().min(addMerchantLedgerPaymentResponseOneBalanceUsdMin),
+  "dueDate": zod.coerce.date().nullable(),
+  "status": zod.enum(['open', 'paid']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "payments": zod.array(zod.object({
+  "id": zod.string(),
+  "accountId": zod.string(),
+  "amountUsd": zod.number(),
+  "amountBs": zod.number(),
+  "exchangeRate": zod.number(),
+  "method": zod.string(),
+  "note": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+}))
+
+
+/**
+ * @summary List point-of-sale transactions
+ */
+export const listMerchantPosSalesQuerySearchMax = 100;
+
+export const listMerchantPosSalesQueryPageDefault = 1;
+
+export const listMerchantPosSalesQueryPageSizeDefault = 12;
+export const listMerchantPosSalesQueryPageSizeMax = 50;
+
+export const listMerchantPosSalesQueryStartDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listMerchantPosSalesQueryEndDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ListMerchantPosSalesQueryParams = zod.object({
+  "search": zod.coerce.string().max(listMerchantPosSalesQuerySearchMax).optional(),
+  "page": zod.coerce.number().int().min(1).default(listMerchantPosSalesQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(listMerchantPosSalesQueryPageSizeMax).default(listMerchantPosSalesQueryPageSizeDefault),
+  "startDate": zod.coerce.string().regex(listMerchantPosSalesQueryStartDateRegExp).optional(),
+  "endDate": zod.coerce.string().regex(listMerchantPosSalesQueryEndDateRegExp).optional(),
+  "status": zod.enum(['paid', 'partial', 'unpaid', 'void']).optional()
+})
+
+export const ListMerchantPosSalesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "saleNumber": zod.string(),
+  "customerId": zod.string().nullable(),
+  "customerName": zod.string(),
+  "customerPhone": zod.string(),
+  "notes": zod.string(),
+  "totalUsd": zod.number(),
+  "totalBs": zod.number(),
+  "amountPaidUsd": zod.number(),
+  "balanceUsd": zod.number(),
+  "exchangeRate": zod.number(),
+  "status": zod.enum(['paid', 'partial', 'unpaid', 'void']),
+  "ledgerAccountId": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "variantId": zod.string().nullable(),
+  "productName": zod.string(),
+  "sku": zod.string(),
+  "quantity": zod.number().int(),
+  "unitPriceUsd": zod.number(),
+  "baseUnitPriceUsd": zod.number(),
+  "subtotalUsd": zod.number(),
+  "costUsd": zod.number(),
+  "markupPercent": zod.number()
+})),
+  "payments": zod.array(zod.object({
+  "id": zod.string(),
+  "amountUsd": zod.number(),
+  "amountBs": zod.number(),
+  "exchangeRate": zod.number(),
+  "currency": zod.enum(['USD', 'Bs']),
+  "method": zod.enum(['cash_usd', 'cash_bs', 'mobile_payment', 'bank_transfer', 'zelle', 'binance_usdt', 'pos', 'other']),
+  "note": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date()
+})),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "total": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+/**
+ * @summary Create a counter sale with atomic inventory and payment updates
+ */
+export const createMerchantPosSaleBodyCustomerIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+export const createMerchantPosSaleBodyCustomerNameMax = 120;
+
+export const createMerchantPosSaleBodyCustomerPhoneMax = 30;
+
+export const createMerchantPosSaleBodyNotesMax = 500;
+
+export const createMerchantPosSaleBodyItemsItemProductIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+export const createMerchantPosSaleBodyItemsItemVariantIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+export const createMerchantPosSaleBodyItemsItemQuantityMax = 1000;
+
+export const createMerchantPosSaleBodyItemsMax = 100;
+
+export const createMerchantPosSaleBodyPaymentsItemAmountExclusiveMin = 0;
+export const createMerchantPosSaleBodyPaymentsItemAmountMax = 999999999999.99;
+
+export const createMerchantPosSaleBodyPaymentsItemNoteMax = 240;
+
+export const createMerchantPosSaleBodyPaymentsMax = 5;
+
+
+
+export const CreateMerchantPosSaleBody = zod.object({
+  "customerId": zod.string().regex(createMerchantPosSaleBodyCustomerIdRegExp).optional(),
+  "customerName": zod.string().max(createMerchantPosSaleBodyCustomerNameMax).optional(),
+  "customerPhone": zod.string().max(createMerchantPosSaleBodyCustomerPhoneMax).optional(),
+  "notes": zod.string().max(createMerchantPosSaleBodyNotesMax).optional(),
+  "items": zod.array(zod.object({
+  "productId": zod.string().regex(createMerchantPosSaleBodyItemsItemProductIdRegExp),
+  "variantId": zod.string().regex(createMerchantPosSaleBodyItemsItemVariantIdRegExp).optional(),
+  "quantity": zod.number().int().min(1).max(createMerchantPosSaleBodyItemsItemQuantityMax)
+})).min(1).max(createMerchantPosSaleBodyItemsMax),
+  "payments": zod.array(zod.object({
+  "amount": zod.number().gt(createMerchantPosSaleBodyPaymentsItemAmountExclusiveMin).max(createMerchantPosSaleBodyPaymentsItemAmountMax),
+  "currency": zod.enum(['USD', 'Bs']),
+  "method": zod.enum(['cash_usd', 'cash_bs', 'mobile_payment', 'bank_transfer', 'zelle', 'binance_usdt', 'pos', 'other']),
+  "note": zod.string().max(createMerchantPosSaleBodyPaymentsItemNoteMax).optional()
+})).max(createMerchantPosSaleBodyPaymentsMax).optional()
+})
+
+export const CreateMerchantPosSaleResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "saleNumber": zod.string(),
+  "customerId": zod.string().nullable(),
+  "customerName": zod.string(),
+  "customerPhone": zod.string(),
+  "notes": zod.string(),
+  "totalUsd": zod.number(),
+  "totalBs": zod.number(),
+  "amountPaidUsd": zod.number(),
+  "balanceUsd": zod.number(),
+  "exchangeRate": zod.number(),
+  "status": zod.enum(['paid', 'partial', 'unpaid', 'void']),
+  "ledgerAccountId": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "variantId": zod.string().nullable(),
+  "productName": zod.string(),
+  "sku": zod.string(),
+  "quantity": zod.number().int(),
+  "unitPriceUsd": zod.number(),
+  "baseUnitPriceUsd": zod.number(),
+  "subtotalUsd": zod.number(),
+  "costUsd": zod.number(),
+  "markupPercent": zod.number()
+})),
+  "payments": zod.array(zod.object({
+  "id": zod.string(),
+  "amountUsd": zod.number(),
+  "amountBs": zod.number(),
+  "exchangeRate": zod.number(),
+  "currency": zod.enum(['USD', 'Bs']),
+  "method": zod.enum(['cash_usd', 'cash_bs', 'mobile_payment', 'bank_transfer', 'zelle', 'binance_usdt', 'pos', 'other']),
+  "note": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get a sale and printable receipt data
+ */
+export const getMerchantPosSalePathSaleIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
+export const GetMerchantPosSaleParams = zod.object({
+  "saleId": zod.coerce.string().regex(getMerchantPosSalePathSaleIdRegExp)
+})
+
+export const GetMerchantPosSaleResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "saleNumber": zod.string(),
+  "customerId": zod.string().nullable(),
+  "customerName": zod.string(),
+  "customerPhone": zod.string(),
+  "notes": zod.string(),
+  "totalUsd": zod.number(),
+  "totalBs": zod.number(),
+  "amountPaidUsd": zod.number(),
+  "balanceUsd": zod.number(),
+  "exchangeRate": zod.number(),
+  "status": zod.enum(['paid', 'partial', 'unpaid', 'void']),
+  "ledgerAccountId": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "variantId": zod.string().nullable(),
+  "productName": zod.string(),
+  "sku": zod.string(),
+  "quantity": zod.number().int(),
+  "unitPriceUsd": zod.number(),
+  "baseUnitPriceUsd": zod.number(),
+  "subtotalUsd": zod.number(),
+  "costUsd": zod.number(),
+  "markupPercent": zod.number()
+})),
+  "payments": zod.array(zod.object({
+  "id": zod.string(),
+  "amountUsd": zod.number(),
+  "amountBs": zod.number(),
+  "exchangeRate": zod.number(),
+  "currency": zod.enum(['USD', 'Bs']),
+  "method": zod.enum(['cash_usd', 'cash_bs', 'mobile_payment', 'bank_transfer', 'zelle', 'binance_usdt', 'pos', 'other']),
+  "note": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Collect a partial or final point-of-sale balance
+ */
+export const addMerchantPosSalePaymentPathSaleIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
+export const AddMerchantPosSalePaymentParams = zod.object({
+  "saleId": zod.coerce.string().regex(addMerchantPosSalePaymentPathSaleIdRegExp)
+})
+
+export const addMerchantPosSalePaymentBodyAmountExclusiveMin = 0;
+export const addMerchantPosSalePaymentBodyAmountMax = 999999999999.99;
+
+export const addMerchantPosSalePaymentBodyNoteMax = 240;
+
+
+
+export const AddMerchantPosSalePaymentBody = zod.object({
+  "amount": zod.number().gt(addMerchantPosSalePaymentBodyAmountExclusiveMin).max(addMerchantPosSalePaymentBodyAmountMax),
+  "currency": zod.enum(['USD', 'Bs']),
+  "method": zod.enum(['cash_usd', 'cash_bs', 'mobile_payment', 'bank_transfer', 'zelle', 'binance_usdt', 'pos', 'other']),
+  "note": zod.string().max(addMerchantPosSalePaymentBodyNoteMax).optional()
+})
+
+export const AddMerchantPosSalePaymentResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "saleNumber": zod.string(),
+  "customerId": zod.string().nullable(),
+  "customerName": zod.string(),
+  "customerPhone": zod.string(),
+  "notes": zod.string(),
+  "totalUsd": zod.number(),
+  "totalBs": zod.number(),
+  "amountPaidUsd": zod.number(),
+  "balanceUsd": zod.number(),
+  "exchangeRate": zod.number(),
+  "status": zod.enum(['paid', 'partial', 'unpaid', 'void']),
+  "ledgerAccountId": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "variantId": zod.string().nullable(),
+  "productName": zod.string(),
+  "sku": zod.string(),
+  "quantity": zod.number().int(),
+  "unitPriceUsd": zod.number(),
+  "baseUnitPriceUsd": zod.number(),
+  "subtotalUsd": zod.number(),
+  "costUsd": zod.number(),
+  "markupPercent": zod.number()
+})),
+  "payments": zod.array(zod.object({
+  "id": zod.string(),
+  "amountUsd": zod.number(),
+  "amountBs": zod.number(),
+  "exchangeRate": zod.number(),
+  "currency": zod.enum(['USD', 'Bs']),
+  "method": zod.enum(['cash_usd', 'cash_bs', 'mobile_payment', 'bank_transfer', 'zelle', 'binance_usdt', 'pos', 'other']),
+  "note": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List cashbook movements for a date range
+ */
+export const listMerchantCashbookEntriesQueryPageDefault = 1;
+
+export const listMerchantCashbookEntriesQueryPageSizeDefault = 12;
+export const listMerchantCashbookEntriesQueryPageSizeMax = 50;
+
+export const listMerchantCashbookEntriesQueryStartDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listMerchantCashbookEntriesQueryEndDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ListMerchantCashbookEntriesQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).default(listMerchantCashbookEntriesQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(listMerchantCashbookEntriesQueryPageSizeMax).default(listMerchantCashbookEntriesQueryPageSizeDefault),
+  "startDate": zod.coerce.string().regex(listMerchantCashbookEntriesQueryStartDateRegExp).optional(),
+  "endDate": zod.coerce.string().regex(listMerchantCashbookEntriesQueryEndDateRegExp).optional()
+})
+
+export const ListMerchantCashbookEntriesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "entryType": zod.enum(['sale_payment', 'ledger_payment', 'expense', 'cash_in', 'cash_out']),
+  "direction": zod.enum(['in', 'out']),
+  "amountUsd": zod.number(),
+  "amountBs": zod.number(),
+  "exchangeRate": zod.number(),
+  "currency": zod.enum(['USD', 'Bs']),
+  "method": zod.string(),
+  "note": zod.string(),
+  "saleId": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "total": zod.number().int(),
+  "totalPages": zod.number().int(),
+  "summary": zod.object({
+  "cashInUsd": zod.number(),
+  "cashOutUsd": zod.number(),
+  "netCashUsd": zod.number(),
+  "cashInBs": zod.number(),
+  "cashOutBs": zod.number(),
+  "netCashBs": zod.number()
+})
+})
+
+
+/**
+ * @summary Record an expense or manual cash movement
+ */
+export const createMerchantCashbookEntryBodyAmountExclusiveMin = 0;
+export const createMerchantCashbookEntryBodyAmountMax = 999999999999.99;
+
+export const createMerchantCashbookEntryBodyNoteMin = 3;
+export const createMerchantCashbookEntryBodyNoteMax = 240;
+
+
+
+export const CreateMerchantCashbookEntryBody = zod.object({
+  "entryType": zod.enum(['expense', 'cash_in', 'cash_out']),
+  "amount": zod.number().gt(createMerchantCashbookEntryBodyAmountExclusiveMin).max(createMerchantCashbookEntryBodyAmountMax),
+  "currency": zod.enum(['USD', 'Bs']),
+  "method": zod.enum(['cash_usd', 'cash_bs', 'mobile_payment', 'bank_transfer', 'zelle', 'binance_usdt', 'pos', 'other']).optional(),
+  "note": zod.string().min(createMerchantCashbookEntryBodyNoteMin).max(createMerchantCashbookEntryBodyNoteMax)
+})
+
+export const CreateMerchantCashbookEntryResponse = zod.object({
+  "id": zod.string(),
+  "entryType": zod.enum(['sale_payment', 'ledger_payment', 'expense', 'cash_in', 'cash_out']),
+  "direction": zod.enum(['in', 'out']),
+  "amountUsd": zod.number(),
+  "amountBs": zod.number(),
+  "exchangeRate": zod.number(),
+  "currency": zod.enum(['USD', 'Bs']),
+  "method": zod.string(),
+  "note": zod.string(),
+  "saleId": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get web sales, counter sales, margins, and cash totals
+ */
+export const getMerchantPosReportQueryStartDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getMerchantPosReportQueryEndDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetMerchantPosReportQueryParams = zod.object({
+  "startDate": zod.coerce.string().regex(getMerchantPosReportQueryStartDateRegExp).optional(),
+  "endDate": zod.coerce.string().regex(getMerchantPosReportQueryEndDateRegExp).optional()
+})
+
+export const getMerchantPosReportResponseStartDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getMerchantPosReportResponseEndDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getMerchantPosReportResponseDailyItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetMerchantPosReportResponse = zod.object({
+  "startDate": zod.string().regex(getMerchantPosReportResponseStartDateRegExp),
+  "endDate": zod.string().regex(getMerchantPosReportResponseEndDateRegExp),
+  "webSalesUsd": zod.number(),
+  "counterSalesUsd": zod.number(),
+  "totalSalesUsd": zod.number(),
+  "grossProfitUsd": zod.number(),
+  "expensesUsd": zod.number(),
+  "cashInUsd": zod.number(),
+  "cashOutUsd": zod.number(),
+  "netCashUsd": zod.number(),
+  "daily": zod.array(zod.object({
+  "date": zod.string().regex(getMerchantPosReportResponseDailyItemDateRegExp),
+  "webSalesUsd": zod.number(),
+  "counterSalesUsd": zod.number(),
+  "expensesUsd": zod.number(),
+  "netCashUsd": zod.number()
+}))
+})
+
+
+/**
+ * @summary Export the local finance report as CSV
+ */
+export const exportMerchantPosReportCsvQueryStartDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const exportMerchantPosReportCsvQueryEndDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ExportMerchantPosReportCsvQueryParams = zod.object({
+  "startDate": zod.coerce.string().regex(exportMerchantPosReportCsvQueryStartDateRegExp).optional(),
+  "endDate": zod.coerce.string().regex(exportMerchantPosReportCsvQueryEndDateRegExp).optional()
+})
+
+export const ExportMerchantPosReportCsvResponse = zod.unknown()
+
+
+/**
+ * @summary Get marketplace finance totals, trends, and merchant balances
+ */
+export const getGlobalFinanceSummaryQueryStartDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getGlobalFinanceSummaryQueryEndDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getGlobalFinanceSummaryQueryMerchantIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+export const getGlobalFinanceSummaryQueryCategoryMax = 80;
+
+
+
+export const GetGlobalFinanceSummaryQueryParams = zod.object({
+  "startDate": zod.coerce.string().regex(getGlobalFinanceSummaryQueryStartDateRegExp).optional(),
+  "endDate": zod.coerce.string().regex(getGlobalFinanceSummaryQueryEndDateRegExp).optional(),
+  "merchantId": zod.coerce.string().regex(getGlobalFinanceSummaryQueryMerchantIdRegExp).optional(),
+  "category": zod.coerce.string().min(1).max(getGlobalFinanceSummaryQueryCategoryMax).optional()
+})
+
+export const getGlobalFinanceSummaryResponseStartDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getGlobalFinanceSummaryResponseEndDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getGlobalFinanceSummaryResponseCurrentRateDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getGlobalFinanceSummaryResponseDailyItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetGlobalFinanceSummaryResponse = zod.object({
+  "startDate": zod.string().regex(getGlobalFinanceSummaryResponseStartDateRegExp),
+  "endDate": zod.string().regex(getGlobalFinanceSummaryResponseEndDateRegExp),
+  "currentRate": zod.number(),
+  "currentRateDate": zod.string().regex(getGlobalFinanceSummaryResponseCurrentRateDateRegExp),
+  "category": zod.string().nullable(),
+  "categories": zod.array(zod.string()),
+  "totals": zod.object({
+  "gmvUsd": zod.number(),
+  "gmvBs": zod.number(),
+  "platformProfitUsd": zod.number(),
+  "platformProfitBs": zod.number(),
+  "merchantEarningsUsd": zod.number(),
+  "merchantEarningsBs": zod.number(),
+  "payoutsUsd": zod.number(),
+  "payoutsBs": zod.number(),
+  "outstandingPayoutUsd": zod.number(),
+  "outstandingPayoutBs": zod.number(),
+  "counterSalesUsd": zod.number(),
+  "counterSalesBs": zod.number(),
+  "counterGrossProfitUsd": zod.number(),
+  "counterGrossProfitBs": zod.number(),
+  "cashInUsd": zod.number(),
+  "cashInBs": zod.number(),
+  "cashOutUsd": zod.number(),
+  "cashOutBs": zod.number(),
+  "cashNetUsd": zod.number(),
+  "cashNetBs": zod.number(),
+  "inventoryCostUsd": zod.number(),
+  "inventoryCostBs": zod.number(),
+  "inventoryRetailUsd": zod.number(),
+  "inventoryRetailBs": zod.number(),
+  "inventoryMarginUsd": zod.number(),
+  "inventoryMarginBs": zod.number(),
+  "webOrdersCount": zod.number().int(),
+  "counterSaleCount": zod.number().int(),
+  "merchantCount": zod.number().int()
+}),
+  "daily": zod.array(zod.object({
+  "date": zod.string().regex(getGlobalFinanceSummaryResponseDailyItemDateRegExp),
+  "gmvUsd": zod.number(),
+  "gmvBs": zod.number(),
+  "platformProfitUsd": zod.number(),
+  "platformProfitBs": zod.number(),
+  "counterSalesUsd": zod.number(),
+  "counterSalesBs": zod.number(),
+  "cashNetUsd": zod.number(),
+  "cashNetBs": zod.number()
+})),
+  "merchants": zod.array(zod.object({
+  "merchantId": zod.string(),
+  "merchantName": zod.string(),
+  "city": zod.string(),
+  "isVisible": zod.boolean(),
+  "gmvUsd": zod.number(),
+  "gmvBs": zod.number(),
+  "platformProfitUsd": zod.number(),
+  "platformProfitBs": zod.number(),
+  "merchantEarningsUsd": zod.number(),
+  "merchantEarningsBs": zod.number(),
+  "periodPayoutUsd": zod.number(),
+  "periodPayoutBs": zod.number(),
+  "outstandingPayoutUsd": zod.number(),
+  "outstandingPayoutBs": zod.number(),
+  "inventoryCostUsd": zod.number(),
+  "inventoryCostBs": zod.number(),
+  "inventoryRetailUsd": zod.number(),
+  "inventoryRetailBs": zod.number(),
+  "inventoryMarginUsd": zod.number(),
+  "inventoryMarginBs": zod.number()
+})),
+  "topProducts": zod.array(zod.object({
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "merchantName": zod.string(),
+  "category": zod.string(),
+  "quantity": zod.number().int(),
+  "webQuantity": zod.number().int(),
+  "counterQuantity": zod.number().int(),
+  "webRevenueUsd": zod.number(),
+  "webRevenueBs": zod.number(),
+  "counterRevenueUsd": zod.number(),
+  "counterRevenueBs": zod.number()
+})),
+  "topRequestedProducts": zod.array(zod.object({
+  "item": zod.string(),
+  "requestCount": zod.number().int(),
+  "openCount": zod.number().int(),
+  "resolvedCount": zod.number().int()
+})),
+  "paymentMethods": zod.array(zod.object({
+  "source": zod.enum(['web_payment', 'counter_payment', 'merchant_payout']),
+  "method": zod.string(),
+  "label": zod.string(),
+  "transactionCount": zod.number().int(),
+  "amountUsd": zod.number(),
+  "amountBs": zod.number()
+})),
+  "customerActivity": zod.object({
+  "activeCustomers": zod.number().int(),
+  "newCustomers": zod.number().int(),
+  "returningCustomers": zod.number().int(),
+  "partRequests": zod.number().int(),
+  "openPartRequests": zod.number().int(),
+  "resolvedPartRequests": zod.number().int()
+})
+})
+
+
+/**
+ * @summary List global marketplace financial movements
+ */
+export const listGlobalFinanceMovementsQueryPageDefault = 1;
+export const listGlobalFinanceMovementsQueryPageMax = 200;
+
+export const listGlobalFinanceMovementsQueryPageSizeDefault = 25;
+export const listGlobalFinanceMovementsQueryPageSizeMax = 100;
+
+export const listGlobalFinanceMovementsQueryStartDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listGlobalFinanceMovementsQueryEndDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listGlobalFinanceMovementsQueryMerchantIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+export const listGlobalFinanceMovementsQueryCategoryMax = 80;
+
+
+
+export const ListGlobalFinanceMovementsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(listGlobalFinanceMovementsQueryPageMax).default(listGlobalFinanceMovementsQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(listGlobalFinanceMovementsQueryPageSizeMax).default(listGlobalFinanceMovementsQueryPageSizeDefault),
+  "startDate": zod.coerce.string().regex(listGlobalFinanceMovementsQueryStartDateRegExp).optional(),
+  "endDate": zod.coerce.string().regex(listGlobalFinanceMovementsQueryEndDateRegExp).optional(),
+  "merchantId": zod.coerce.string().regex(listGlobalFinanceMovementsQueryMerchantIdRegExp).optional(),
+  "category": zod.coerce.string().min(1).max(listGlobalFinanceMovementsQueryCategoryMax).optional(),
+  "movementType": zod.enum(['web_sale', 'counter_sale', 'cashbook', 'merchant_payout']).optional()
+})
+
+export const ListGlobalFinanceMovementsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "movementType": zod.enum(['web_sale', 'counter_sale', 'cashbook', 'merchant_payout']),
+  "dateTime": zod.coerce.date(),
+  "merchantId": zod.string(),
+  "merchantName": zod.string(),
+  "category": zod.string().nullable(),
+  "description": zod.string(),
+  "amountUsd": zod.number(),
+  "amountBs": zod.number(),
+  "currency": zod.enum(['USD', 'Bs']),
+  "direction": zod.enum(['in', 'out', 'neutral']),
+  "method": zod.string(),
+  "reference": zod.string().nullable()
+})),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "total": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+/**
+ * @summary Record a merchant payout against its outstanding web-sale balance
+ */
+export const createGlobalMerchantPayoutBodyMerchantIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+export const createGlobalMerchantPayoutBodyAmountExclusiveMin = 0;
+export const createGlobalMerchantPayoutBodyAmountMax = 999999999999.99;
+
+export const createGlobalMerchantPayoutBodyReferenceMin = 3;
+export const createGlobalMerchantPayoutBodyReferenceMax = 120;
+
+export const createGlobalMerchantPayoutBodyNoteMax = 500;
+
+
+
+export const CreateGlobalMerchantPayoutBody = zod.object({
+  "merchantId": zod.string().regex(createGlobalMerchantPayoutBodyMerchantIdRegExp),
+  "amount": zod.number().gt(createGlobalMerchantPayoutBodyAmountExclusiveMin).max(createGlobalMerchantPayoutBodyAmountMax),
+  "currency": zod.enum(['USD', 'Bs']),
+  "method": zod.enum(['bank_transfer', 'mobile_payment', 'zelle', 'binance_usdt', 'cash', 'other']),
+  "reference": zod.string().min(createGlobalMerchantPayoutBodyReferenceMin).max(createGlobalMerchantPayoutBodyReferenceMax),
+  "note": zod.string().max(createGlobalMerchantPayoutBodyNoteMax).optional()
+})
+
+export const CreateGlobalMerchantPayoutResponse = zod.object({
+  "id": zod.string(),
+  "merchantId": zod.string(),
+  "merchantName": zod.string(),
+  "amountUsd": zod.number(),
+  "amountBs": zod.number(),
+  "exchangeRate": zod.number(),
+  "currency": zod.enum(['USD', 'Bs']),
+  "method": zod.enum(['bank_transfer', 'mobile_payment', 'zelle', 'binance_usdt', 'cash', 'other']),
+  "reference": zod.string(),
+  "note": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Export global finance totals and merchant balances as CSV
+ */
+export const exportGlobalFinanceCsvQueryStartDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const exportGlobalFinanceCsvQueryEndDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const exportGlobalFinanceCsvQueryMerchantIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+export const exportGlobalFinanceCsvQueryCategoryMax = 80;
+
+
+
+export const ExportGlobalFinanceCsvQueryParams = zod.object({
+  "startDate": zod.coerce.string().regex(exportGlobalFinanceCsvQueryStartDateRegExp).optional(),
+  "endDate": zod.coerce.string().regex(exportGlobalFinanceCsvQueryEndDateRegExp).optional(),
+  "merchantId": zod.coerce.string().regex(exportGlobalFinanceCsvQueryMerchantIdRegExp).optional(),
+  "category": zod.coerce.string().min(1).max(exportGlobalFinanceCsvQueryCategoryMax).optional()
+})
+
+export const ExportGlobalFinanceCsvResponse = zod.unknown()
+
+
+/**
  * @summary Request a presigned URL for product image upload
  */
 export const requestUploadUrlBodyNameMax = 180;

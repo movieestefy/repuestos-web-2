@@ -177,3 +177,81 @@
     transform: translateY(0);
   }
 }
+
+.global-finance-page[data-theme="dark"] {
+  color-scheme: dark;
+  background-color: #101d1f !important;
+  color: #e8e5da !important;
+}
+
+.global-finance-page[data-theme="dark"] [class*="bg-[#fffef9]"],
+.global-finance-page[data-theme="dark"] [class*="bg-[#f8f7f0]"],
+.global-finance-page[data-theme="dark"] [class*="bg-[#f6f5ee]"],
+.global-finance-page[data-theme="dark"] [class*="bg-[#f0efe6]"],
+.global-finance-page[data-theme="dark"] [class*="bg-[#f7f3e8]"],
+.global-finance-page[data-theme="dark"] [class*="bg-[#faf5e9]"],
+.global-finance-page[data-theme="dark"] [class*="bg-[#efe7d3]"],
+.global-finance-page[data-theme="dark"] [class*="bg-[#e4e2d8]"],
+.global-finance-page[data-theme="dark"] [class*="bg-[#e9e8dd]"],
+.global-finance-page[data-theme="dark"] [class*="bg-[#e8e6dc]"],
+.global-finance-page[data-theme="dark"] [class*="bg-[#f2f0e8]"],
+.global-finance-page[data-theme="dark"] [class*="bg-[#e8f1e9]"],
+.global-finance-page[data-theme="dark"] [class*="bg-[#f8e9e3]"] {
+  background-color: #1b2b2d !important;
+}
+
+.global-finance-page[data-theme="dark"] [class*="border-[#"] {
+  border-color: #344749 !important;
+}
+
+.global-finance-page[data-theme="dark"] [class*="text-[#"] {
+  color: #d6dfd9 !important;
+}
+
+.global-finance-page[data-theme="dark"] [class*="text-[#9a4738]"],
+.global-finance-page[data-theme="dark"] [class*="text-[#963f32]"],
+.global-finance-page[data-theme="dark"] [class*="text-[#984b3c]"],
+.global-finance-page[data-theme="dark"] [class*="text-[#a64c3d]"] {
+  color: #f0a091 !important;
+}
+
+.global-finance-page[data-theme="dark"] [class*="text-[#28694c]"],
+.global-finance-page[data-theme="dark"] [class*="text-[#326b4c]"],
+.global-finance-page[data-theme="dark"] [class*="text-[#36704f]"],
+.global-finance-page[data-theme="dark"] [class*="text-[#285c43]"] {
+  color: #8bd1a8 !important;
+}
+
+.global-finance-page[data-theme="dark"] [class*="text-[#977229]"],
+.global-finance-page[data-theme="dark"] [class*="text-[#9a752c]"] {
+  color: #e0c174 !important;
+}
+
+@media print {
+  @page {
+    margin: 0.5in;
+  }
+
+  body {
+    margin: 0 !important;
+  }
+
+  .global-finance-page {
+    min-height: 0 !important;
+    background: #fff !important;
+    color: #1a1a1a !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .global-finance-page .overflow-y-auto,
+  .global-finance-page .overflow-x-auto {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .global-finance-page article,
+  .global-finance-page section {
+    break-inside: avoid;
+  }
+}

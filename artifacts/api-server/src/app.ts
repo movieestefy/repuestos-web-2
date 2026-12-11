@@ -134,9 +134,6 @@ app.use(
   })
 );
 
-const DEFAULT_CLERK_PUBLISHABLE_KEY = "pk_test_ZmFzdC1sYWItODQzNS5jbGVyay5hY2NvdW50cy5kZXYk";
-
-const clerkPublishableKey = process.env.CLERK_PUBLISHABLE_KEY || DEFAULT_CLERK_PUBLISHABLE_KEY;
 const clerkSecretKey = process.env.CLERK_SECRET_KEY;
 if (!clerkSecretKey) {
   throw new Error("CLERK_SECRET_KEY must be configured on the server.");

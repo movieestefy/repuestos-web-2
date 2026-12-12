@@ -28,6 +28,7 @@ export type CurrentUser = {
   name: string;
   role: UserRole;
   isMaster: boolean;
+  canManagePlatformSettings: boolean;
   /** @nullable */
   merchantId: string | null;
 } | null;
@@ -127,6 +128,7 @@ export interface AdminUser {
   name: string;
   role: UserRole;
   isMaster: boolean;
+  canManagePlatformSettings: boolean;
   /** @nullable */
   merchantId: string | null;
 }
@@ -135,6 +137,10 @@ export interface UserRoleInput {
   role: AssignableUserRole;
   /** @nullable */
   merchantId?: string | null;
+}
+
+export interface AdminUserPlatformSettingsAccessInput {
+  enabled: boolean;
 }
 
 export interface Product {

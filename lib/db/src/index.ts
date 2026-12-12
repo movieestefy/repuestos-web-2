@@ -40,3 +40,4 @@ export * from "./schema";
 export { ensurePricingSchema } from "./migrations/pricing";
 export { ensureMerchantErpSchema } from "./migrations/merchant-erp";
 export { ensurePlatformPayoutsSchema } from "./migrations/platform-payouts";
+export { ensureAdminSettingsAccessSchema } from "./migrations/admin-settings-access";

@@ -35,6 +35,32 @@ test("solo admins de plataforma pueden revisar pagos de la cuenta global", () =>
   assert.equal(authorization.hasPlatformAdminRole({ role: "SUPER_ADMIN" }), true);
 });
 
+test("solo Super Admin y admins delegados pueden configurar la plataforma", () => {
+  assert.equal(authorization.hasPlatformSettingsAccess({ role: "SUPER_ADMIN" }), true);
+  assert.equal(authorization.hasPlatformSettingsAccess({ role: "admin" }), false);
+  assert.equal(
+    authorization.hasPlatformSettingsAccess({
+      role: "admin",
+      canManagePlatformSettings: true,
+    }),
+    true,
+  );
+  assert.equal(
+    authorization.hasPlatformSettingsAccess({
+      role: "merchant",
+      canManagePlatformSettings: true,
+    }),
+    false,
+  );
+  assert.equal(
+    authorization.hasPlatformSettingsAccess({
+      role: "customer",
+      canManagePlatformSettings: true,
+    }),
+    false,
+  );
+});
+
 test("los comerciantes solo pueden iniciar preparación después del pago verificado", () => {
   assert.equal(authorization.canMerchantChangeOrderStatus("preparing"), true);
   assert.equal(authorization.canMerchantChangeOrderStatus("ready"), true);

@@ -576,6 +576,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminUser"
+  /admin/users/{userId}/platform-settings-access:
+    patch:
+      operationId: updateAdminUserPlatformSettingsAccess
+      tags: [administration]
+      summary: Grant or revoke delegated platform settings access
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUserPlatformSettingsAccessInput"
+      responses:
+        "200":
+          description: Platform settings access updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
   /admin/pricing/rules:
     get:
       operationId: listPriceMarkupRules
@@ -1464,9 +1490,10 @@ components:
         role:
           $ref: "#/components/schemas/UserRole"
         isMaster: { type: boolean }
+        canManagePlatformSettings: { type: boolean }
         merchantId:
           type: ["string", "null"]
-      required: [id, email, name, role, isMaster, merchantId]
+      required: [id, email, name, role, isMaster, canManagePlatformSettings, merchantId]
     UserRole:
       type: string
       enum: [customer, merchant, admin, SUPER_ADMIN]
@@ -1537,14 +1564,20 @@ components:
         name: { type: string }
         role: { $ref: "#/components/schemas/UserRole" }
         isMaster: { type: boolean }
+        canManagePlatformSettings: { type: boolean }
         merchantId: { type: ["string", "null"] }
-      required: [id, email, name, role, isMaster, merchantId]
+      required: [id, email, name, role, isMaster, canManagePlatformSettings, merchantId]
     UserRoleInput:
       type: object
       properties:
         role: { $ref: "#/components/schemas/AssignableUserRole" }
         merchantId: { type: ["string", "null"], format: uuid }
       required: [role]
+    AdminUserPlatformSettingsAccessInput:
+      type: object
+      properties:
+        enabled: { type: boolean }
+      required: [enabled]
     Product:
       type: object
       properties:

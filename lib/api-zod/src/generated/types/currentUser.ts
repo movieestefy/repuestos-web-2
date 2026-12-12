@@ -16,6 +16,7 @@ export type CurrentUser = {
   name: string;
   role: UserRole;
   isMaster: boolean;
+  canManagePlatformSettings: boolean;
   /** @nullable */
   merchantId: string | null;
 } | null;

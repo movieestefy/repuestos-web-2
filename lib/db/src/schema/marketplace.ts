@@ -22,6 +22,7 @@ export const usersTable = pgTable("users", {
   name: text("name").notNull(),
   role: text("role").notNull().default("customer"),
   isMaster: boolean("is_master").notNull().default(false),
+  canManagePlatformSettings: boolean("can_manage_platform_settings").notNull().default(false),
   merchantId: uuid("merchant_id"),
   walletBalanceBs: numeric("wallet_balance_bs", { precision: 14, scale: 2, mode: "number" }).notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

@@ -13,7 +13,9 @@ Clerk remains the source of authentication credentials; the database stores only
 
 **Why:** Public metadata and client payloads can be changed outside the trusted server. Re-keying a user by email can also detach historical records that reference the original ID.
 
-**How to apply:** Keep public registration mapped to `customer`; allow role changes, payment receiver settings, and delivery-location administration only to the verified `SUPER_ADMIN`. Revoke former elevated roles in place instead of deleting or re-keying user rows.
+**How to apply:** Keep public registration mapped to `customer`; the verified `SUPER_ADMIN` alone grants or revokes delegated platform-settings access. Selected admins may change the daily rate, global Pago Móvil receiver, and customer/merchant/admin roles, but cannot grant access, create a `SUPER_ADMIN`, or change delivery locations. Enforce these rules on the server, not through menu visibility or Clerk metadata.
+
+**Why:** The user requested access for only the admins they select while retaining sole control over further delegation and Super Admin privileges.
 
 Buyer Pago Móvil transfers go to Ruta 44's global receiver. Platform admins verify that funds arrived before an order becomes paid; merchants can start fulfillment only after that verification.
 

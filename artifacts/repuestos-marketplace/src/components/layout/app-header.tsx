@@ -57,6 +57,9 @@ export function AppHeader() {
   });
 
   const isAuthenticated = Boolean(user || isSignedIn);
+  const canManagePlatformSettings =
+    user?.role === 'SUPER_ADMIN' ||
+    (user?.role === 'admin' && user.canManagePlatformSettings);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -220,8 +223,8 @@ export function AppHeader() {
                       <div className="mt-2.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                         <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.5} />
                         <span>
-                          {user?.role === 'SUPER_ADMIN'
-                            ? 'Superadministrador'
+                          {canManagePlatformSettings
+                            ? user?.role === 'SUPER_ADMIN' ? 'Superadministrador' : 'Admin autorizado'
                             : user?.role === 'merchant'
                               ? 'Comerciante'
                               : 'Cliente'}
@@ -243,7 +246,7 @@ export function AppHeader() {
                       >
                         <Settings className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                         <span>
-                          {user?.role === 'SUPER_ADMIN' ? 'Ajustes de Super Admin' : 'Ajustes del usuario'}
+                          {canManagePlatformSettings ? 'Ajustes de Super Admin' : 'Ajustes del usuario'}
                         </span>
                       </button>
 
@@ -427,7 +430,7 @@ export function AppHeader() {
               </Link>
             )}
 
-            {user?.role === 'SUPER_ADMIN' && (
+            {canManagePlatformSettings && (
               <Link
                 href="/settings"
                 onClick={() => setMobileOpen(false)}
@@ -452,8 +455,10 @@ export function AppHeader() {
                     <p className="truncate text-xs text-sidebar-foreground/65">
                       {user?.email ?? clerkUser?.primaryEmailAddress?.emailAddress ?? ''}
                     </p>
-                    {user?.role === 'SUPER_ADMIN' && (
-                      <p className="mt-0.5 text-[11px] font-medium text-secondary">Superadministrador</p>
+                    {canManagePlatformSettings && (
+                      <p className="mt-0.5 text-[11px] font-medium text-secondary">
+                        {user?.role === 'SUPER_ADMIN' ? 'Superadministrador' : 'Admin autorizado'}
+                      </p>
                     )}
                   </div>
                 </div>
@@ -464,7 +469,7 @@ export function AppHeader() {
                 >
                   <Settings className="h-4 w-4 text-sidebar-foreground/60" strokeWidth={1.5} />
                   <span>
-                    {user?.role === 'SUPER_ADMIN' ? 'Ajustes de Super Admin' : 'Ajustes del usuario'}
+                    {canManagePlatformSettings ? 'Ajustes de Super Admin' : 'Ajustes del usuario'}
                   </span>
                 </Link>
                 <button

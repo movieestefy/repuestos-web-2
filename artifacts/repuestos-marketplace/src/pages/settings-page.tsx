@@ -20,6 +20,7 @@ import {
   useListAdminUsers,
   useListDeliveryLocations,
   useUpdatePaymentReceiver,
+  useUpdateAdminUserPlatformSettingsAccess,
   useUpdateUserRole,
   type AssignableUserRole,
   type AdminUser,
@@ -63,6 +64,9 @@ export default function SettingsPage() {
     query: { queryKey: getGetCurrentUserQueryKey(), retry: false },
   });
   const isSuperAdmin = user?.role === 'SUPER_ADMIN' && user.isMaster;
+  const canManagePlatformSettings =
+    isSuperAdmin ||
+    (user?.role === 'admin' && user.canManagePlatformSettings);
   const { data: rate, isLoading, isError, refetch } = useGetTodayRate({
     query: { queryKey: getGetTodayRateQueryKey() },
   });
@@ -75,7 +79,7 @@ export default function SettingsPage() {
   const usersQuery = useListAdminUsers({
     query: {
       queryKey: getListAdminUsersQueryKey(),
-      enabled: isSuperAdmin,
+      enabled: canManagePlatformSettings,
       retry: false,
     },
   });
@@ -84,6 +88,7 @@ export default function SettingsPage() {
   const updateReceiver = useUpdatePaymentReceiver();
   const createLocation = useCreateDeliveryLocation();
   const updateRole = useUpdateUserRole();
+  const updateSettingsAccess = useUpdateAdminUserPlatformSettingsAccess();
   const client = useQueryClient();
 
   const handleSignOut = async () => {
@@ -325,6 +330,31 @@ export default function SettingsPage() {
     );
   };
 
+  const changeSettingsAccess = (target: AdminUser, enabled: boolean) => {
+    if (!isSuperAdmin || target.role !== 'admin') return;
+    updateSettingsAccess.mutate(
+      { userId: target.id, data: { enabled } },
+      {
+        onSuccess: (updated) => {
+          client.setQueryData<AdminUser[]>(
+            getListAdminUsersQueryKey(),
+            (current) => current?.map((userEntry) =>
+              userEntry.id === updated.id ? updated : userEntry,
+            ),
+          );
+          setNotice({
+            tone: 'success',
+            text: enabled
+              ? `Acceso administrativo habilitado para ${target.name}.`
+              : `Acceso administrativo retirado a ${target.name}.`,
+          });
+        },
+        onError: () =>
+          setNotice({ tone: 'error', text: 'No se pudo cambiar el acceso administrativo.' }),
+      },
+    );
+  };
+
   return (
     <div className="mx-auto max-w-[1000px] px-4 py-10 sm:px-6 lg:py-14">
       <div>
@@ -373,59 +403,65 @@ export default function SettingsPage() {
           </Button>
         </section>
       )}
-      {user && !isSuperAdmin && (
+      {user && !canManagePlatformSettings && (
         <section
           className="mt-5 rounded-lg border border-border bg-muted/40 p-4 text-sm"
           role="status"
           data-testid="status-settings-access"
         >
           <p className="font-semibold text-foreground">
-            Los controles de Super Admin no están habilitados para esta cuenta.
+            Los ajustes de plataforma no están habilitados para esta cuenta.
           </p>
           <p className="mt-1 text-muted-foreground">
-            Rol reconocido: {user.role === 'SUPER_ADMIN'
-              ? 'Super Admin, sin permiso maestro confirmado'
+              Rol reconocido: {user.role === 'SUPER_ADMIN'
+                ? 'Super Admin, sin permiso maestro confirmado'
               : user.role === 'admin'
                 ? 'Administrador'
                 : user.role === 'merchant'
                   ? 'Comerciante'
                   : 'Cliente'}.
-            Para cambiar la tasa, los roles y los datos de pago, el servidor también debe reconocer el permiso maestro.
+            El Super Admin puede habilitar este acceso para una cuenta Admin.
           </p>
         </section>
       )}
 
-      {isSuperAdmin && (
+      {canManagePlatformSettings && (
         <section
           className="mt-7 rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-7"
           data-testid="super-admin-shortcuts"
         >
           <div>
-            <p className="text-xs font-medium text-accent">Superadministrador</p>
+            <p className="text-xs font-medium text-accent">
+              {isSuperAdmin ? 'Superadministrador' : 'Administrador autorizado'}
+            </p>
             <h2 className="mt-1 font-display text-xl font-medium">
-              Accesos de la plataforma
+              Ajustes de la plataforma
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Administra inventario, pagos y la tasa oficial desde aquí.
+              Cambia la tasa, el Pago Móvil global y los roles autorizados.
             </p>
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <Link
-              href="/inventory"
-              className="flex min-h-12 items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm font-medium transition-colors hover:border-accent hover:bg-muted"
-              data-testid="link-super-admin-inventory"
-            >
-              <Building2 className="h-4 w-4 text-accent" />
-              Inventario
-            </Link>
-            <Link
-              href="/payments"
-              className="flex min-h-12 items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm font-medium transition-colors hover:border-accent hover:bg-muted"
-              data-testid="link-super-admin-payments"
-            >
-              <CreditCard className="h-4 w-4 text-accent" />
-              Pagos móviles
-            </Link>
+            {isSuperAdmin && (
+              <>
+                <Link
+                  href="/inventory"
+                  className="flex min-h-12 items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm font-medium transition-colors hover:border-accent hover:bg-muted"
+                  data-testid="link-super-admin-inventory"
+                >
+                  <Building2 className="h-4 w-4 text-accent" />
+                  Inventario
+                </Link>
+                <Link
+                  href="/payments"
+                  className="flex min-h-12 items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm font-medium transition-colors hover:border-accent hover:bg-muted"
+                  data-testid="link-super-admin-payments"
+                >
+                  <CreditCard className="h-4 w-4 text-accent" />
+                  Pagos móviles
+                </Link>
+              </>
+            )}
             <a
               href="#settings-exchange-rate"
               className="flex min-h-12 items-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm font-medium transition-colors hover:border-accent hover:bg-muted"
@@ -578,7 +614,7 @@ export default function SettingsPage() {
               {rate ? dateLabel(rate.effectiveDate) : 'pendiente'}
             </p>
           )}
-          {isSuperAdmin ? (
+          {canManagePlatformSettings ? (
             <form
               onSubmit={saveRate}
               className="mt-6 space-y-3"
@@ -619,7 +655,7 @@ export default function SettingsPage() {
                 Solo lectura
               </p>
               <p className="mt-1 leading-relaxed">
-                Solo el Admin Master puede configurar la tasa oficial del día. Los comerciantes no pueden alterarla.
+                Solo el Super Admin y los admins autorizados pueden configurar la tasa oficial del día.
               </p>
             </div>
           )}
@@ -757,7 +793,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {isSuperAdmin && (
+      {canManagePlatformSettings && (
         <div className="mt-7 space-y-7">
           <section
             id="settings-mobile-payment"
@@ -770,7 +806,7 @@ export default function SettingsPage() {
               </span>
               <div>
                 <p className="text-xs font-medium text-accent">
-                  Admin Master
+                  {isSuperAdmin ? 'Super Admin' : 'Admin autorizado'}
                 </p>
                 <h2 className="font-display text-2xl font-medium">
                   Datos receptores de pago
@@ -928,10 +964,11 @@ export default function SettingsPage() {
             </form>
           </section>
 
+          {isSuperAdmin && (
           <section
-            id="settings-user-roles"
+            id="settings-delivery-locations"
             className="rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-8"
-            data-testid="section-settings-user-roles"
+            data-testid="section-settings-delivery-locations"
           >
             <div>
               <p className="text-xs font-medium text-accent">
@@ -995,8 +1032,13 @@ export default function SettingsPage() {
               </Button>
             </form>
           </section>
+          )}
 
-          <section className="rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-8">
+          <section
+            id="settings-user-roles"
+            className="rounded-xl border border-card-border bg-card p-6 shadow-xs sm:p-8"
+            data-testid="section-settings-user-roles"
+          >
             <div>
               <p className="text-xs font-medium text-accent">
                 Accesos
@@ -1005,8 +1047,8 @@ export default function SettingsPage() {
                 Usuarios y roles
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Los registros públicos nacen como clientes. Aquí puedes asignar
-                comerciante o administración.
+                Los registros públicos nacen como clientes. Aquí puedes asignar comerciante o administración.
+                Solo el Super Admin puede delegar estos mismos controles a otros admins.
               </p>
             </div>
             <div className="mt-6 divide-y divide-border">
@@ -1016,7 +1058,7 @@ export default function SettingsPage() {
                 </p>
               ) : usersQuery.isError ? (
                 <div className="flex flex-col gap-3 py-5 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between" role="alert">
-                  <p>No se pudo cargar la lista de usuarios. Verifica el acceso de Super Admin.</p>
+                  <p>No se pudo cargar la lista de usuarios. Verifica el permiso de administración.</p>
                   <Button
                     type="button"
                     size="sm"
@@ -1041,7 +1083,7 @@ export default function SettingsPage() {
                       <p className="font-medium">{target.name}</p>
                       <p className="text-xs text-muted-foreground">{target.email}</p>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
                       <span className="text-xs text-muted-foreground">
                         {target.role === 'SUPER_ADMIN' ? 'Superadministrador' : 'Rol'}
                       </span>
@@ -1060,6 +1102,21 @@ export default function SettingsPage() {
                           <option value="merchant">Comerciante</option>
                           <option value="admin">Admin</option>
                         </select>
+                      )}
+                      {isSuperAdmin && target.role === 'admin' && (
+                        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <input
+                            type="checkbox"
+                            checked={target.canManagePlatformSettings}
+                            onChange={(event) =>
+                              changeSettingsAccess(target, event.target.checked)
+                            }
+                            disabled={updateSettingsAccess.isPending}
+                            className="h-4 w-4 rounded border-input text-accent focus:ring-accent"
+                            data-testid={`checkbox-settings-access-${target.id}`}
+                          />
+                          <span>Acceso a tasa, Pago Móvil y roles</span>
+                        </label>
                       )}
                     </div>
                   </div>

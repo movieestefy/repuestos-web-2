@@ -1,4 +1,8 @@
-export type RolePrincipal = { role: string; merchantId?: string | null } | null | undefined;
+export type RolePrincipal = {
+  role: string;
+  merchantId?: string | null;
+  canManagePlatformSettings?: boolean | null;
+} | null | undefined;
 
 export function hasSuperAdminRole(user: RolePrincipal): boolean {
   return user?.role === "SUPER_ADMIN";
@@ -6,6 +10,11 @@ export function hasSuperAdminRole(user: RolePrincipal): boolean {
 
 export function hasPlatformAdminRole(user: RolePrincipal): boolean {
   return user?.role === "admin" || hasSuperAdminRole(user);
+}
+
+export function hasPlatformSettingsAccess(user: RolePrincipal): boolean {
+  return hasSuperAdminRole(user) ||
+    (user?.role === "admin" && user.canManagePlatformSettings === true);
 }
 
 const merchantOrderTransitions: Record<string, readonly string[]> = {

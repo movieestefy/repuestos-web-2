@@ -23,6 +23,8 @@ import {
   UpdateDeliveryLocationParams,
   UpdateUserRoleBody,
   UpdateUserRoleParams,
+  UpdateAdminUserPlatformSettingsAccessBody,
+  UpdateAdminUserPlatformSettingsAccessParams,
 } from "@workspace/api-zod";
 import {
   db,
@@ -54,6 +56,7 @@ import { checkoutAndPaymentLimiter, adminLimiter } from "../middlewares/rateLimi
 import {
   canMerchantChangeOrderStatus,
   canMerchantTransitionOrder,
+  hasPlatformSettingsAccess,
   hasPlatformAdminRole,
   hasSuperAdminRole,
 } from "../lib/authorization";
@@ -125,6 +128,7 @@ function publicUser(user: typeof usersTable.$inferSelect) {
     name: user.name,
     role: user.role,
     isMaster: isSuperAdmin(user),
+    canManagePlatformSettings: hasPlatformSettingsAccess(user),
     merchantId: user.merchantId,
   };
 }
@@ -408,14 +412,14 @@ router.get("/rates/today", async (_req, res, next) => {
 
 /**
  * SECURITY HARDENING:
- * Restricted to Admin Master only (isMaster === true).
- * Merchants and regular users strictly receive 403 Forbidden.
+ * Restricted to Super Admin and explicitly delegated admin users.
+ * Merchants and non-delegated admins strictly receive 403 Forbidden.
  */
 const setExchangeRateHandler = async (req: any, res: any, next: any) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (!isSuperAdmin(user)) {
-      res.status(403).json({ error: "Solo el Superadministrador puede configurar la tasa de cambio." });
+    if (!hasPlatformSettingsAccess(user)) {
+      res.status(403).json({ error: "No tienes permiso para configurar la tasa de cambio." });
       return;
     }
 
@@ -485,8 +489,8 @@ router.get("/payment-receiver", async (_req, res, next) => {
 router.put("/payment-receiver", requireAuth, adminLimiter, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (!isSuperAdmin(user)) {
-      res.status(403).json({ error: "Solo el Superadministrador puede editar los datos receptores." });
+    if (!hasPlatformSettingsAccess(user)) {
+      res.status(403).json({ error: "No tienes permiso para editar los datos receptores." });
       return;
     }
     const body = UpdatePaymentReceiverBody.parse(req.body);
@@ -2785,8 +2789,8 @@ router.get("/merchant/reputation", requireAuth, async (req, res, next) => {
 router.get("/admin/users", requireAuth, adminLimiter, async (req, res, next) => {
   try {
     const user = (req as RequestWithUser).user;
-    if (!isSuperAdmin(user)) {
-      res.status(403).json({ error: "Solo el Superadministrador puede administrar usuarios." });
+    if (!hasPlatformSettingsAccess(user)) {
+      res.status(403).json({ error: "No tienes permiso para administrar usuarios." });
       return;
     }
     const users = await db.select().from(usersTable).orderBy(usersTable.createdAt);
@@ -2799,8 +2803,8 @@ router.get("/admin/users", requireAuth, adminLimiter, async (req, res, next) => 
 router.patch("/admin/users/:userId/role", requireAuth, adminLimiter, async (req, res, next) => {
   try {
     const currentUser = (req as RequestWithUser).user;
-    if (!isSuperAdmin(currentUser)) {
-      res.status(403).json({ error: "Solo el Superadministrador puede cambiar roles." });
+    if (!hasPlatformSettingsAccess(currentUser)) {
+      res.status(403).json({ error: "No tienes permiso para cambiar roles." });
       return;
     }
     const params = UpdateUserRoleParams.safeParse(req.params);
@@ -2847,6 +2851,10 @@ router.patch("/admin/users/:userId/role", requireAuth, adminLimiter, async (req,
       .set({
         role: body.role,
         merchantId: body.role === "merchant" ? merchantId : null,
+        canManagePlatformSettings:
+          body.role === "admin" && target.role === "admin"
+            ? target.canManagePlatformSettings
+            : false,
       })
       .where(eq(usersTable.id, target.id))
       .returning();
@@ -2861,6 +2869,59 @@ router.patch("/admin/users/:userId/role", requireAuth, adminLimiter, async (req,
     next(error);
   }
 });
+
+router.patch(
+  "/admin/users/:userId/platform-settings-access",
+  requireAuth,
+  adminLimiter,
+  async (req, res, next) => {
+    try {
+      const currentUser = (req as RequestWithUser).user;
+      if (!isSuperAdmin(currentUser)) {
+        res.status(403).json({ error: "Solo el Super Admin puede delegar este acceso." });
+        return;
+      }
+
+      const params = UpdateAdminUserPlatformSettingsAccessParams.safeParse(req.params);
+      if (!params.success) {
+        res.status(400).json({ error: "Identificador de usuario inválido." });
+        return;
+      }
+      const parsedBody = UpdateAdminUserPlatformSettingsAccessBody.strict().safeParse(req.body);
+      if (!parsedBody.success) {
+        res.status(400).json({ error: "Estado de acceso inválido." });
+        return;
+      }
+
+      const [target] = await db
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.id, params.data.userId))
+        .limit(1);
+      if (!target) {
+        res.status(404).json({ error: "Usuario no encontrado." });
+        return;
+      }
+      if (isSuperAdmin(target) || target.email.trim().toLowerCase() === SUPER_ADMIN_EMAIL) {
+        res.status(400).json({ error: "El acceso del Super Admin no se puede cambiar." });
+        return;
+      }
+      if (parsedBody.data.enabled && target.role !== "admin") {
+        res.status(400).json({ error: "Solo se puede habilitar este acceso para usuarios con rol Admin." });
+        return;
+      }
+
+      const [updated] = await db
+        .update(usersTable)
+        .set({ canManagePlatformSettings: parsedBody.data.enabled })
+        .where(eq(usersTable.id, target.id))
+        .returning();
+      res.json(publicUser(updated));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 // ------------------------------------------
 // Merchant Profile Management

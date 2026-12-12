@@ -21,6 +21,7 @@ import type {
 
 import type {
   AdminUser,
+  AdminUserPlatformSettingsAccessInput,
   CreateMerchantPosSaleInput,
   CurrentUser,
   DashboardSummary,
@@ -2889,6 +2890,95 @@ export const useUpdateUserRole = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdateUserRoleMutationOptions(options));
+    }
+
+export const getUpdateAdminUserPlatformSettingsAccessUrl = (userId: string,) => {
+
+
+
+
+  return `/api/admin/users/${userId}/platform-settings-access`
+}
+
+/**
+ * @summary Grant or revoke delegated platform settings access
+ */
+export const updateAdminUserPlatformSettingsAccess = async (userId: string,
+    adminUserPlatformSettingsAccessInput: AdminUserPlatformSettingsAccessInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminUser> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminUser>(getUpdateAdminUserPlatformSettingsAccessUrl(userId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminUserPlatformSettingsAccessInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateAdminUserPlatformSettingsAccessMutationKey = () => ['updateAdminUserPlatformSettingsAccess'] as const;
+
+export const getUpdateAdminUserPlatformSettingsAccessMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminUserPlatformSettingsAccess>>, TError,UpdateAdminUserPlatformSettingsAccessMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAdminUserPlatformSettingsAccess>>, TError,UpdateAdminUserPlatformSettingsAccessMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAdminUserPlatformSettingsAccessMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAdminUserPlatformSettingsAccess>>, UpdateAdminUserPlatformSettingsAccessMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  updateAdminUserPlatformSettingsAccess(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAdminUserPlatformSettingsAccessMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminUserPlatformSettingsAccess>>>
+    export type UpdateAdminUserPlatformSettingsAccessMutationBody = BodyType<AdminUserPlatformSettingsAccessInput>
+    export type UpdateAdminUserPlatformSettingsAccessMutationError = ErrorType<unknown>
+    export type UpdateAdminUserPlatformSettingsAccessMutationVariables = {userId: string;data: BodyType<AdminUserPlatformSettingsAccessInput>}
+
+    /**
+ * @summary Grant or revoke delegated platform settings access
+ */
+export const useUpdateAdminUserPlatformSettingsAccess = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminUserPlatformSettingsAccess>>, TError,UpdateAdminUserPlatformSettingsAccessMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAdminUserPlatformSettingsAccess>>,
+        TError,
+        UpdateAdminUserPlatformSettingsAccessMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAdminUserPlatformSettingsAccessMutationOptions(options));
     }
 
 export const getListPriceMarkupRulesUrl = () => {

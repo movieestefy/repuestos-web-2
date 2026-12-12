@@ -7,6 +7,7 @@
  */
 
 export * from './adminUser';
+export * from './adminUserPlatformSettingsAccessInput';
 export * from './assignableUserRole';
 export * from './categoryParameter';
 export * from './createMerchantPosSaleInput';

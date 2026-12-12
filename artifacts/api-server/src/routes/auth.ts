@@ -167,6 +167,9 @@ router.get("/auth/me", optionalUser, (req, res) => {
     name: user.name,
     role: user.role,
     isMaster: user.role === SUPER_ADMIN_ROLE,
+    canManagePlatformSettings:
+      user.role === SUPER_ADMIN_ROLE ||
+      (user.role === "admin" && user.canManagePlatformSettings),
     merchantId: user.merchantId,
   }));
 });

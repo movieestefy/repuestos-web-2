@@ -59,6 +59,7 @@ export const GetCurrentUserResponse = zod.object({
   "name": zod.string(),
   "role": zod.enum(['customer', 'merchant', 'admin', 'SUPER_ADMIN']),
   "isMaster": zod.boolean(),
+  "canManagePlatformSettings": zod.boolean(),
   "merchantId": zod.string().nullable()
 }).nullable()
 
@@ -1311,6 +1312,7 @@ export const ListAdminUsersResponseItem = zod.object({
   "name": zod.string(),
   "role": zod.enum(['customer', 'merchant', 'admin', 'SUPER_ADMIN']),
   "isMaster": zod.boolean(),
+  "canManagePlatformSettings": zod.boolean(),
   "merchantId": zod.string().nullable()
 })
 export const ListAdminUsersResponse = zod.array(ListAdminUsersResponseItem)
@@ -1338,6 +1340,33 @@ export const UpdateUserRoleResponse = zod.object({
   "name": zod.string(),
   "role": zod.enum(['customer', 'merchant', 'admin', 'SUPER_ADMIN']),
   "isMaster": zod.boolean(),
+  "canManagePlatformSettings": zod.boolean(),
+  "merchantId": zod.string().nullable()
+})
+
+
+/**
+ * @summary Grant or revoke delegated platform settings access
+ */
+export const updateAdminUserPlatformSettingsAccessPathUserIdMax = 255;
+
+
+
+export const UpdateAdminUserPlatformSettingsAccessParams = zod.object({
+  "userId": zod.coerce.string().min(1).max(updateAdminUserPlatformSettingsAccessPathUserIdMax)
+})
+
+export const UpdateAdminUserPlatformSettingsAccessBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const UpdateAdminUserPlatformSettingsAccessResponse = zod.object({
+  "id": zod.string(),
+  "email": zod.string(),
+  "name": zod.string(),
+  "role": zod.enum(['customer', 'merchant', 'admin', 'SUPER_ADMIN']),
+  "isMaster": zod.boolean(),
+  "canManagePlatformSettings": zod.boolean(),
   "merchantId": zod.string().nullable()
 })
 

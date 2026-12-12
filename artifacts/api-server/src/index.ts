@@ -3,6 +3,7 @@ import app from "./app";
 import {
   ensureMerchantErpSchema,
   ensurePlatformPayoutsSchema,
+  ensureAdminSettingsAccessSchema,
   ensurePricingSchema,
   pool,
 } from "@workspace/db";
@@ -30,6 +31,7 @@ async function initializeDatabaseWithRetry(): Promise<void> {
       await ensurePricingSchema();
       await ensureMerchantErpSchema();
       await ensurePlatformPayoutsSchema();
+      await ensureAdminSettingsAccessSchema();
       await ensureMarketplaceSeed();
       return;
     } catch (err) {

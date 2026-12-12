@@ -242,7 +242,9 @@ export function AppHeader() {
                         data-testid="button-account-settings"
                       >
                         <Settings className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
-                        <span>Ajustes del usuario</span>
+                        <span>
+                          {user?.role === 'SUPER_ADMIN' ? 'Ajustes de Super Admin' : 'Ajustes del usuario'}
+                        </span>
                       </button>
 
                       <button
@@ -425,6 +427,18 @@ export function AppHeader() {
               </Link>
             )}
 
+            {user?.role === 'SUPER_ADMIN' && (
+              <Link
+                href="/settings"
+                onClick={() => setMobileOpen(false)}
+                className="flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-secondary transition-colors duration-150 hover:bg-sidebar-accent"
+                data-testid="link-mobile-super-admin-settings"
+              >
+                <Settings className="h-4 w-4" strokeWidth={1.5} />
+                <span>Ajustes de Super Admin</span>
+              </Link>
+            )}
+
             <div className="my-2 h-px bg-sidebar-border" />
 
             {isAuthenticated ? (
@@ -438,6 +452,9 @@ export function AppHeader() {
                     <p className="truncate text-xs text-sidebar-foreground/65">
                       {user?.email ?? clerkUser?.primaryEmailAddress?.emailAddress ?? ''}
                     </p>
+                    {user?.role === 'SUPER_ADMIN' && (
+                      <p className="mt-0.5 text-[11px] font-medium text-secondary">Superadministrador</p>
+                    )}
                   </div>
                 </div>
                 <Link
@@ -446,7 +463,9 @@ export function AppHeader() {
                   className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent"
                 >
                   <Settings className="h-4 w-4 text-sidebar-foreground/60" strokeWidth={1.5} />
-                  <span>Ajustes del usuario</span>
+                  <span>
+                    {user?.role === 'SUPER_ADMIN' ? 'Ajustes de Super Admin' : 'Ajustes del usuario'}
+                  </span>
                 </Link>
                 <button
                   type="button"
